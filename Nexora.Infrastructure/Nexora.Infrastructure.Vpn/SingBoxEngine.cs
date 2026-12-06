@@ -101,6 +101,33 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				throw new VpnException(VpnErrorCode.ElevationDenied, "TUN mode needs administrator rights, and this process is not elevated.");
 			}
 			if (options.ExclusiveConnection) await Nexora.Infrastructure.Network.ExclusiveVpnSession.DisconnectOthersAsync(_logger, cancellationToken).ConfigureAwait(false);
+            if (options.Mode == TunnelMode.Tun && server.Protocol != VpnProtocol.OpenVPN)
+            {
+                options = options with { LoopbackInterface = NetworkInterface.GetAllNetworkInterfaces()
+                    .FirstOrDefault(adapter => adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)?.Name ?? string.Empty };
+                // Exclude the remote transport before installing TUN routes. Xray is
+                // another process; relying only on process detection can loop its own
+                // encrypted connection back into the SOCKS bridge.
+                var host = server.Host.Trim('[', ']');
+                using var resolve = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                resolve.CancelAfter(TimeSpan.FromSeconds(8));
+                try
+                {
+                    var addresses = System.Net.IPAddress.TryParse(host, out var literal) ? new[] { literal }
+                        : await System.Net.Dns.GetHostAddressesAsync(host, resolve.Token).ConfigureAwait(false);
+                    options = options with { TunnelRouteExclusions = addresses.Select(ip => ip + (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32")).ToArray() };
+                    if (vpnCoreKind == VpnCoreKind.Xray && !System.Net.IPAddress.TryParse(host, out _))
+                    {
+                        var chosen = addresses.FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork) ?? addresses.First();
+                        var transport = server.Transport.ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+                        if (!transport.ContainsKey("sni")) transport["sni"] = host;
+                        if (!transport.ContainsKey("host")) transport["host"] = host;
+                        server = server with { Host = chosen.ToString(), Transport = transport };
+                    }
+                }
+                catch (Exception exception) when (exception is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+                { throw new VpnException(VpnErrorCode.DnsResolutionFailed, "The VPN server address could not be resolved before creating the tunnel.", exception); }
+            }
 			if (server.Protocol == VpnProtocol.OpenVPN)
 			{
 				if (options.Mode != TunnelMode.Tun) throw new VpnException(VpnErrorCode.UnsupportedProtocol, "OpenVPN currently connects in whole-system TUN mode; select TUN before connecting.");
@@ -109,7 +136,12 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				await StartOpenVpnAsync(server, options, cancellationToken).ConfigureAwait(false);
 				return;
 			}
-            foreach (int port in new[] { options.SocksPort, options.HttpPort, options.StatsPort }.Distinct())
+            var requiredPorts = options.Mode == TunnelMode.Tun && vpnCoreKind != VpnCoreKind.Xray
+                ? new[] { options.StatsPort }
+                : options.Mode == TunnelMode.Tun
+                    ? new[] { options.SocksPort, options.HttpPort, options.StatsPort, options.BridgeStatsPort }
+                    : new[] { options.SocksPort, options.HttpPort, options.StatsPort };
+            foreach (int port in requiredPorts.Distinct())
             {
                 var probe = new TcpListener(System.Net.IPAddress.Loopback, port);
                 try { probe.Server.ExclusiveAddressUse = true; probe.Start(); }

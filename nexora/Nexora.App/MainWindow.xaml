@@ -211,7 +211,7 @@
                         <Button Style="{StaticResource Button.Round}" Content="+" Command="{Binding AddSourceCommand}" ToolTip="{loc:Str Paste.Hint}" />
                       </StackPanel>
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding SyncFromMobileCommand}" Content="{loc:Str Sync.Button}" ToolTip="{loc:Str Sync.Hint}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}" />
-                      <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding UpdateSubscriptionsCommand}" Content="{loc:Str Servers.UpdateNow}" ToolTip="{loc:Str Servers.UpdateHint}" IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBool}}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}" />
+                      <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding UpdateSubscriptionsCommand}" Content="{loc:Str Servers.UpdateNow}" ToolTip="{loc:Str Servers.UpdateHint}" IsEnabled="{Binding IsUpdatingSubscriptions, Converter={StaticResource InverseBool}}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}" />
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding RefreshServersCommand}" IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBool}}">
                         <TextBlock>
                           <FrameworkElement.Style>
@@ -307,10 +307,29 @@
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
                           <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
                           <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Caption}"/><TextBlock Text="{Binding Updated}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0"/></StackPanel>
-                          <ProgressBar Height="6" Margin="0,12,0,8" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Surface.Raised}" BorderThickness="0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}"/>
-                          <WrapPanel Margin="0,8,0,0"><TextBlock Text="{Binding Volume}" Foreground="{DynamicResource Brush.Text}" FontSize="12" Margin="0,0,18,0"/><TextBlock Text="{Binding Expiry}" Foreground="{DynamicResource Brush.Accent}" FontSize="12"/></WrapPanel>
+                          <Grid Margin="0,14,0,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="{loc:Str SubCard.Consumed}" Style="{StaticResource Text.Caption}"/>
+                              <TextBlock Text="{Binding UsedAmount}" FlowDirection="LeftToRight" HorizontalAlignment="Left" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="{loc:Str SubCard.Total}" Style="{StaticResource Text.Caption}"/>
+                              <TextBlock Text="{Binding TotalAmount}" FlowDirection="LeftToRight" HorizontalAlignment="Left" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                          </Grid>
+                          <ProgressBar Height="12" FlowDirection="LeftToRight" Margin="0,12,0,8" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Surface.Raised}" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding PercentLabel}">
+                            <ProgressBar.Template><ControlTemplate TargetType="ProgressBar">
+                              <Grid x:Name="PART_Track"><Border Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"/>
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="6"/>
+                              </Grid>
+                            </ControlTemplate></ProgressBar.Template>
+                          </ProgressBar>
+                          <WrapPanel Margin="0,4,0,0">
+                            <TextBlock Text="{Binding PercentLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" Margin="0,0,18,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}"/>
+                            <TextBlock Text="{Binding RemainingLabel}" Foreground="{DynamicResource Brush.Text}" FontSize="13" Margin="0,0,18,0"/>
+                            <TextBlock Text="{Binding Expiry}" Foreground="{DynamicResource Brush.Accent}" FontSize="13"/>
+                          </WrapPanel>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Button.Round}" Content="↻" FontSize="24" VerticalAlignment="Top" ToolTip="{loc:Str Servers.UpdateNow}" Command="{Binding DataContext.UpdateSubscriptionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Button.Round}" Content="↻" FontSize="24" VerticalAlignment="Top" ToolTip="{loc:Str Servers.UpdateNow}" IsEnabled="{Binding DataContext.IsUpdatingSubscriptions, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}" Command="{Binding DataContext.UpdateSubscriptionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                       </Grid>
                     </Border>
                   </DataTemplate></ItemsControl.ItemTemplate>
@@ -384,7 +403,7 @@
                               </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
-                              <Button Style="{StaticResource Button.PingValue}" ToolTip="{loc:Str Servers.Ping}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+                              <Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding HealthDetail}" Content="{Binding QualityText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
                               
                             </StackPanel>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
@@ -403,7 +422,7 @@
                             </TextBlock>
                             <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,7,6,0" VerticalAlignment="Center">
                               <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Protocol}" Style="{StaticResource Text.RowTag}"/><TextBlock Text="{Binding ConnectionLabel}" Foreground="{DynamicResource Brush.Accent}" FontSize="10" Margin="6,0,0,0"/></StackPanel>
-                              <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Button.PingValue}" ToolTip="{loc:Str Servers.Ping}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/></StackPanel>
+                              <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding HealthDetail}" Content="{Binding QualityText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/></StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,7,0,0" Orientation="Horizontal" VerticalAlignment="Center">
                               <Button Content="✎" Style="{StaticResource Button.ChipClose}" Width="26" Height="26" FontSize="13" ToolTip="{loc:Str Servers.Edit}" Visibility="{Binding DataContext.AllowOwnSources, Converter={StaticResource BoolToVisibility}, RelativeSource={RelativeSource AncestorType=ListBox}}" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>

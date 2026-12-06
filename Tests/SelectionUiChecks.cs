@@ -59,13 +59,24 @@ internal static class SelectionUiChecks
         var summary=new ServerRowViewModel(a with {Id="summary",Name="🧍🏻: demo-account | ⏳: 83 𝐃𝐀𝐘 | 🔋: 41.11 GB"}){SourceId=source.Id};
         var subRow=new ServerRowViewModel(a with {Id="actual-sub",Name="Germany1"}){SourceId=source.Id};
         rows.Add(summary);rows.Add(subRow);
+        int restarts = 0;
+        settings.RestartRequested += (_, _) => { restarts++; check(coordinator.Current.TranslateServerNames == settings.TranslateServerNames, "Translation preference is persisted before mandatory restart"); };
         settings.TranslateServerNames=!settings.TranslateServerNames;
+        check(restarts == 1, "Changing name translation requests a mandatory restart");
+        var notice = new ServerRowViewModel(a with { Id="disabled", Name="سرویس شما غیرفعال شده است، به پشتیبانی پیام دهید." }) {SourceId=source.Id};
+        rows.Add(notice);
         dashboard.SelectSourceCommand.Execute(source.Id);
         check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Title=="demo-account" && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card shows account metadata while retaining only real configs in the server list");
+        check(dashboard.Servers.Contains(notice) && !notice.IsLocation, "Disabled-service configuration stays visible without being treated as a usable location");
         dashboard.SelectSourceCommand.Execute(manual.Id);
         check(!dashboard.HasSubscriptionCards,"Manual configuration groups hide the subscription card");
         dashboard.SelectSourceCommand.Execute(null);
         settings.TranslateServerNames=true;
+        int beforeLanguage = restarts;
+        var languageBefore = Nexora.App.Localization.Strings.Current.Language;
+        settings.IsPersian = !settings.IsPersian;
+        check(restarts == beforeLanguage + 1 && coordinator.Current.Language == (settings.IsPersian ? AppLanguage.Persian : AppLanguage.English)
+            && Nexora.App.Localization.Strings.Current.Language == languageBefore, "Language is saved and requires restart without mutating the live translation tree");
         ServerRowViewModel.Translate=true;
         dashboard.SelectedServer = new ServerRowViewModel(a);
         check(engine.Started == 0, "Selecting a disconnected server starts no engine");

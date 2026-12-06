@@ -2,9 +2,9 @@
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Download 0.9.7
+## Download 0.9.8
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.7/Nexora-Setup-0.9.7-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.7/Nexora-Setup-0.9.7-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 
 ## Build
 
@@ -29,7 +29,7 @@ Core downloads are pinned by version and SHA-256 in `eng/cores.json`. DNSTT sour
 dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release
 ```
 
-Regression checks use synthetic configurations and an isolated data directory. They include real Trojan/VMess/VLESS TLS handshakes through loopback core servers and synthetic checks. They do not install the application, change system proxy/DNS/firewall settings, or reset network adapters. Real connections, TUN, driver behaviour and public server availability require manual checks by the owner.
+Regression checks use synthetic configurations and an isolated data directory. They include real Trojan/VMess/VLESS TLS handshakes through loopback core servers and synthetic checks. They do not install the application, change system proxy/DNS/firewall settings, or reset network adapters. Real connections, TUN, driver behaviour and public server availability also require an elevated live check. The regression harness supports `--private-tun DATA_DIRECTORY OUTPUT_DIRECTORY` for local owner diagnostics; personal configurations and its private log must never be published.
 
 ## Included changes
 
@@ -39,7 +39,7 @@ Regression checks use synthetic configurations and an isolated data directory. T
 - Subscription cache retained per source after temporary HTTP or parsing failures.
 - Structured Clash/sing-box/Xray imports preserve TLS, Reality and supported transport fields.
 - Separate selected, connecting and connected presentation across themes.
-- Immediate language switching, country/known-label localisation and US flag fixes.
+- Language and server-name translation preferences are saved before a mandatory clean restart; country labels and flags remain localised.
 - Optional Xray TLS fragmentation and optional closure of recognised competing VPN clients.
 - Optional public GitHub subscriptions; no private accounts or subscription credentials on first launch.
 - DNSTT links accept a server public key, tunnel domain and HTTPS DNS resolver; Cloudflare DoH is a default, not a bundled service. Choose SSH or SOCKS5 as the service behind the tunnel.
@@ -60,7 +60,7 @@ The project owner has not selected a source-code licence in this preview. Third-
 
 See [the Android handoff](ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
 
-System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping measures only the TCP connection latency and sends no speed-test traffic. Best selects the reachable server with the lowest measured latency. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.
+System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Quality tests launch isolated loopback proxies, verify three HTTPS responses and download at most 256 KiB per configuration. The quality score includes successful responses, throughput, response time and jitter. Tests run on demand with at most three cores at once. Best ranks measured quality and verifies the selected connection, trying up to three candidates. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.
 
 ## Small in-app updates
 

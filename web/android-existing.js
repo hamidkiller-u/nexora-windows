@@ -114,6 +114,35 @@ var worker_default = {
     if ((path === APK || path === LEGACY_APK) && (request.method === "GET" || request.method === "HEAD")) return download(request, env);
     if (path === "/downloads/Nexora-2.3.0-build204-source.zip" && (request.method === "GET" || request.method === "HEAD"))
       return download(request, env, "/downloads/source-manifest.json", "application/zip");
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/android-update.json" || path === "/downloads/Nexora-Android-2.3.1.apk" || path === "/downloads/Nexora-2.3.1-build205-source.zip")) {
+      const target = new URL(request.url);
+      target.protocol = "https:";
+      target.host = "nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target, request));
+    }
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/android-update.json" || path === "/downloads/Nexora-Android-2.3.1.apk" || path === "/downloads/Nexora-2.3.1-build205-source.zip")) {
+      const target = new URL(request.url);
+      target.protocol = "https:";
+      target.host = "nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target, request));
+    }
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/downloads/Nexora-Android-2.4.0.apk" || path === "/downloads/Nexora-2.4.0-build206-source.zip" || /^\/downloads\/Nexora-delta-\d+-206\.nxd$/.test(path))) {
+      const target = new URL(request.url); target.protocol="https:"; target.host="nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target, request));
+    }
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/downloads/Nexora-Android-2.4.1.apk" || path === "/downloads/Nexora-2.4.1-build207-source.zip" || /^\/downloads\/Nexora-delta-\d+-207\.nxd$/.test(path))) {
+      const target = new URL(request.url); target.protocol="https:"; target.host="nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target, request));
+    }
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/downloads/Nexora-Android-2.4.2.apk" || path === "/downloads/Nexora-2.4.2-build208-source.zip" || /^\/downloads\/Nexora-delta-(206|207)-208\.nxd$/.test(path))) {
+      const target=new URL(request.url);target.protocol="https:";target.host="nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target,request));
+    }
     const response = await env.ASSETS.fetch(request);
     const result = new Response(response.body, response);
     result.headers.set("X-Content-Type-Options", "nosniff");

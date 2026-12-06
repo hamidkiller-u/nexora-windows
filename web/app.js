@@ -1,6 +1,8 @@
 "use strict";
 const translations = {
   en: {
+    androidPlatformTitle: "Android version",
+    androidUpdateNote: "Structured profile editing without disconnecting, a recycled fast server list, and right-side country flags. Builds206 and207 update in-app with a small changes package.",
     teaserTitle: "Nexora in 30 seconds",
     teaserBody: "QR Sync, server ping, app routing and themes. See Nexora Android in action.",
     sourceDownload: "Download application and GPL sources ↙",
@@ -14,8 +16,8 @@ const translations = {
       "Manage your connections with Nexora. On your phone today, and soon on your desktop. Add your configuration, choose a server, and connect with one tap.",
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
-    githubDownload: "Get it on GitHub (sign-in required)",
-    releaseNote: "Version 2.3.1 · Android 7+ · ARM",
+    githubDownload: "Download Android from GitHub ↗",
+    releaseNote: "Version 2.4.2 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",
     tagControl: "Control in one tap",
@@ -36,10 +38,10 @@ const translations = {
       "From your first configuration to your next server. Make the everyday feel effortless.",
     f1Title: "Every connection, together",
     f1Body:
-      "Keep subscriptions, individual links, and JSON configurations in one organized list. Rename, search, and star your favorite servers.",
+      "Paste many configurations into one automatic group. Browse large lists in pages, search, rename and keep favourites.",
     f2Title: "Import it your way",
     f2Body:
-      "Start with a QR code, your clipboard, a file, or a subscription link. Share configurations with a link or QR code, too.",
+      "Import from clipboard, QR, file or a subscription. Multi-profile transfers stay together in one configuration group.",
     f3Title: "Choose with a little more clarity",
     f3Body:
       "Measure HTTPS response through the configuration itself. Compare latency, failed requests and download throughput separately, then choose a verified connection.",
@@ -64,9 +66,9 @@ const translations = {
     downloadOverline: "READY FOR YOUR NEXT CONNECTION",
     downloadTitle: "Take Nexora with you.",
     downloadIntro: "Android for now. A Windows version is in the works.",
-    androidRelease: "Version 2.3.1",
+    androidRelease: "Version 2.4.2",
     androidDetails:
-      "Version 2.3.1 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.4.2 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidInstallNote:
       "One APK for ARM64 and ARMv7. Confirm installation with Android.",
@@ -80,9 +82,9 @@ const translations = {
     q1: "Does Nexora include VPN servers?",
     a1: "Nexora is a connection management client. It does not include ready-made servers or sell subscriptions. You will need a valid configuration or subscription link from your own provider.",
     q2: "Can I update my old installation directly?",
-    a2: "This release uses a new signing key. If you have Nexora 1.0.1 installed, export your configurations first. You must remove the old version before installing this one.",
+    a2: "Builds203 and later share the signing certificate. Builds206 and207 can update to208 using an exact changes package. Verified downloads are reused. Android may still require installation or scan confirmation; unattended installation is not guaranteed.",
     q3: "What does the latency number actually measure?",
-    a3: "Latency is the HTTPS response time through the connection. Download throughput is measured separately with a sample up to one MiB. This is a momentary estimate, not a permanent speed guarantee.",
+    a3: "Ping the list concurrently, then try successful endpoints in ascending latency order. Failed connection checks move to the next candidate. UDP-only configurations require a real connection check; TCP ping alone does not prove internet access.",
     q4: "Are other platforms on the way?",
     a4: "The Android download is available on this page for now. A Windows version is being prepared and will be added here when it is ready.",
     syncTitle: "From phone to Windows.\nFrom Windows to phone.",
@@ -106,21 +108,21 @@ Object.assign(translations.en, {
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.4 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.4",
+  "a4": "Yes. Nexora for Windows 0.9.8 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.8",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
   "windowsGithub": "Features and guide on GitHub ↗",
   "windowsNote": "Choose 64-bit for most PCs. Run the EXE and follow the installation steps.",
   "winTitle": "Your connection.\nNow on your desktop.",
-  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, latency-based server selection, and QR, link or file transfers.",
+  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, quality-based server selection, and QR, link or file transfers.",
   "winGet": "Download for Windows",
   "winWatch": "30 seconds with Nexora for Windows",
   "winQrTitle": "Take your configs with you",
   "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
-  "winPingTitle": "Choose by latency",
-  "winPingBody": "Measure connection latency. Best selects the reachable server with the lowest ping.",
+  "winPingTitle": "Choose by quality",
+  "winPingBody": "Compare verified internet access, download speed, failed requests and response stability. Best chooses by measured quality.",
   "winThemeTitle": "Make it yours",
   "winThemeBody": "Multiple themes, six server layouts, and Persian and English interfaces. A clear view that fits your style.",
   "winModeTitle": "Choose your connection mode",
@@ -162,8 +164,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.4 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۴ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.8 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۸ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

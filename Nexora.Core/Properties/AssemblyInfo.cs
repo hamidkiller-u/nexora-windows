@@ -6,9 +6,9 @@ using System.Runtime.Versioning;
 
 [assembly: AssemblyCompany("Nexora")]
 [assembly: AssemblyConfiguration("Release")]
-[assembly: AssemblyFileVersion("0.9.7.0")]
+[assembly: AssemblyFileVersion("0.9.8.0")]
 [assembly: AssemblyInformationalVersion("0.9.2-preview.4")]
 [assembly: AssemblyProduct("Nexora")]
 [assembly: AssemblyTitle("Nexora.Core")]
 [assembly: NeutralResourcesLanguage("en")]
-[assembly: AssemblyVersion("0.9.7.0")]
+[assembly: AssemblyVersion("0.9.8.0")]

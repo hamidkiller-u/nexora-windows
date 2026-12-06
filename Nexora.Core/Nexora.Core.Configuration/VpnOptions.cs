@@ -42,6 +42,8 @@ public sealed record VpnOptions
 	public bool KillSwitch { get; init; }
     public bool FragmentTls { get; init; }
     public bool ExclusiveConnection { get; init; }
+    public IReadOnlyList<string> TunnelRouteExclusions { get; init; } = Array.Empty<string>();
+    public string LoopbackInterface { get; init; } = string.Empty;
 
 	public IReadOnlyList<string> SplitTunnelBypassSites { get; init; } = Array.Empty<string>();
 

@@ -394,6 +394,7 @@
     </Setter>
   </Style>
   <Style x:Key="Button.PingValue" TargetType="{x:Type Button}">
+    <Setter Property="FlowDirection" Value="LeftToRight" />
     <Setter Property="FrameworkElement.Cursor" Value="Hand" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
     <Setter Property="FontSize" Value="12.5" />

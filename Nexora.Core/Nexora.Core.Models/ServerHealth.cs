@@ -11,6 +11,10 @@ public sealed record ServerHealth
 	public TimeSpan? Latency { get; init; }
     public bool TrafficVerified { get; init; }
     public double? DownloadBytesPerSecond { get; init; }
+    public double JitterMilliseconds { get; init; }
+    public double QualityScore => !TrafficVerified || Latency is null || Status == ServerHealthStatus.Offline ? 0 :
+        Math.Clamp(45 * (1 - PacketLoss) + 35 * Math.Clamp(Math.Log2(1 + (DownloadBytesPerSecond ?? 0) / 65536d) / 5, 0, 1)
+            + 15 / (1 + Latency.Value.TotalMilliseconds / 300) + 5 / (1 + JitterMilliseconds / 100), 0, 100);
 
 	public double PacketLoss { get; init; }
 

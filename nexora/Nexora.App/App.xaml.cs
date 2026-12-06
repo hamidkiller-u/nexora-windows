@@ -354,12 +354,12 @@ public partial class App : Application
 		services.AddHttpClient<SubscriptionServerProvider>((HttpClient client) =>
 		{
 			client.Timeout = TimeSpan.FromSeconds(30L);
-		});
+		}).ConfigurePrimaryHttpMessageHandler(sp => new SubscriptionHttpHandler(() => sp.GetRequiredService<SettingsCoordinator>().Current.HttpPort));
 		services.AddSingleton<ISettingsStore, JsonSettingsStore>();
 		services.AddSingleton<SettingsCoordinator>();
 		services.AddSingleton<ISecureStorage, DpapiSecureStorage>();
 		services.AddSingleton<ISystemProxyManager, WindowsSystemProxyManager>();
-		services.AddSingleton<IHealthChecker, TcpHealthChecker>();
+		services.AddSingleton<IHealthChecker>(sp => new QualityHealthChecker(sp.GetRequiredService<IAppLogger>(), () => sp.GetRequiredService<SettingsCoordinator>().Current.ToVpnOptions()));
 		services.AddSingleton<IConnectivityVerifier, HttpConnectivityVerifier>();
 		services.AddSingleton<IVpnEngine, SingBoxEngine>();
 		services.AddSingleton<ServerScorer>();

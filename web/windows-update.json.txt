@@ -1,47 +1,54 @@
 {
-  "version": "0.9.7",
+  "version": "0.9.8",
   "mandatory": false,
-  "notes": "انتشار ساده‌تر؛ فایل دانلود عمومی فقط نصب‌کنندهٔ نسخه مناسب ویندوز است. / Installer-only public downloads; in-app updates remain available.",
-  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.7-x64.exe",
-  "sha256X64": "73adcd16df163754c9903b1a0cbd56cb8212395815d6d0486ce0f1cac7ec8938",
-  "sizeX64": 110936576,
-  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.7-x86.exe",
-  "sha256X86": "07c2baad30269bfa4143c00397d0b5922fe8b24a8e77cf34142eaf1a1af1a6bf",
-  "sizeX86": 104344576,
-  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.7-x64.exe",
-  "sha256": "73adcd16df163754c9903b1a0cbd56cb8212395815d6d0486ce0f1cac7ec8938",
-  "size": 110936576,
-  "appUrl": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.7-any.zip",
-  "appSha256": "2a24f9027dc4ee036daf616a84d7360cae1ea5fd73ff16ffa6d589f2e2f5ce4b",
-  "appSize": 1531447,
+  "notes": "تست کیفیت واقعی، اصلاح اتصال و بروزرسانی ساب، نمایش پیام قطع سرویس، راه‌اندازی مجدد هنگام تغییر زبان و طراحی جدید مصرف. / Real quality testing, resilient subscription refresh, clear connection states, provider notices, language restart and usage redesign.",
   "deltas": [
     {
       "fromVersion": "0.9.3",
       "architecture": "any",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.7-any.zip",
-      "sha256": "2a24f9027dc4ee036daf616a84d7360cae1ea5fd73ff16ffa6d589f2e2f5ce4b",
-      "size": 1531447
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.8-any.zip",
+      "sha256": "b99f6284486b7a2a627027be1377a6a0e52f3277d86d9dc25052dde826a860e7",
+      "size": 1540304
     },
     {
       "fromVersion": "0.9.4",
       "architecture": "any",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.7-any.zip",
-      "sha256": "434f3d69bf4b45c066bf579bf9cf607b4039f4d2d88951b9d8b97f1c193fa317",
-      "size": 1531367
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.8-any.zip",
+      "sha256": "4f5ea5d68fef2e5e84b58fb3bd758b1d03cfe872c7215dc0efb0c1eb4ea0b4db",
+      "size": 1540461
     },
     {
       "fromVersion": "0.9.5",
       "architecture": "any",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.7-any.zip",
-      "sha256": "ab52fc8022434222688545180404f37f1ca5d87526f0af5b2bfed934684c59b9",
-      "size": 1531369
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.8-any.zip",
+      "sha256": "c4753fb761d056e01e5b048d79887d8eca19bae20e76553f465512b81d6462db",
+      "size": 1540618
     },
     {
       "fromVersion": "0.9.6",
       "architecture": "any",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.7-any.zip",
-      "sha256": "02796af93665a89cef9be4e2d80ceeb24bb40887c534143a1f9efe9041bf8f48",
-      "size": 1531366
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.8-any.zip",
+      "sha256": "00d429dd261ff10fec0be356d9afc1b8058e57b8516ec23309e756111a4f852d",
+      "size": 1540776
+    },
+    {
+      "fromVersion": "0.9.7",
+      "architecture": "any",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.7-to-0.9.8-any.zip",
+      "sha256": "07a7ddad55c6b087642b46f2b854f326d4f19b32f5c7cf0553630f2eec1d91b1",
+      "size": 1540934
     }
-  ]
+  ],
+  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.8-x64.exe",
+  "sha256X64": "28a876f7d4b1b8323ad0f1312f9fae9b2377db8bb155b5dc1a711a16e4c0b852",
+  "sizeX64": 110947840,
+  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.8-x86.exe",
+  "sha256X86": "c80c303bb6e0076a58d90d0063baaa3fb57bbb0b4e3bd5c9a27af287193cab4c",
+  "sizeX86": 104354816,
+  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.8-x64.exe",
+  "sha256": "28a876f7d4b1b8323ad0f1312f9fae9b2377db8bb155b5dc1a711a16e4c0b852",
+  "size": 110947840,
+  "appUrl": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.8-any.zip",
+  "appSha256": "b99f6284486b7a2a627027be1377a6a0e52f3277d86d9dc25052dde826a860e7",
+  "appSize": 1540304
 }

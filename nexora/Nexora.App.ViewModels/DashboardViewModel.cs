@@ -57,7 +57,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private bool _disposed;
 
-	private bool _startupPingStarted;
 
 	private readonly DispatcherTimer _proxyGuard;
 
@@ -3225,48 +3224,11 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			RestoreSelection();
 			RebuildSourceFilters();
 			_logger.Log(LogLevel.Information, $"Showing {cached.Count} saved configurations while the subscriptions refresh.");
-			_ = PingSavedConfigsAsync();
+
 		}
 		catch (Exception exception)
 		{
 			_logger.Log(LogLevel.Warning, "The saved configurations could not be shown.", exception);
-		}
-	}
-
-	/// <summary>Measures every saved configuration once at start-up; no subscription is fetched.</summary>
-	private async Task PingSavedConfigsAsync()
-	{
-		if (_startupPingStarted || _allRows.Count == 0)
-		{
-			return;
-		}
-		_startupPingStarted = true;
-		try
-		{
-			IReadOnlyList<VpnServer> servers = _allRows.Select((ServerRowViewModel r) => r.Server).ToList();
-			BusyMessage = Strings.Format("Servers.TestingCount", servers.Count);
-			foreach (ServerHealth health in await _health.CheckManyAsync(servers, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
-			{
-				_healthByServerId[health.ServerId] = health;
-			}
-			foreach (ServerRowViewModel row in _allRows)
-			{
-				if (_healthByServerId.TryGetValue(row.Server.Id, out ServerHealth savedHealth))
-				{
-					row.ApplyHealth(savedHealth);
-				}
-			}
-			ApplyFilter();
-			RestoreSelection();
-			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
-		}
-		catch (Exception exception)
-		{
-			_logger.Log(LogLevel.Warning, "The start-up latency test failed.", exception);
-		}
-		finally
-		{
-			BusyMessage = string.Empty;
 		}
 	}
 
@@ -3321,18 +3283,17 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         await LoadServersAsync(probe: false, scoped: false, explicitSourceId: chosen);
     }
 
+    public bool IsUpdatingSubscriptions { get; private set; }
 	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
 	{
-		if (_refreshCts != null)
-		{
-			await _refreshCts.CancelAsync().ConfigureAwait(continueOnCapturedContext: true);
-			_refreshCts.Dispose();
-		}
-		_refreshCts = new CancellationTokenSource();
-		CancellationToken token = _refreshCts.Token;
+        if (IsUpdatingSubscriptions) return;
+        IsUpdatingSubscriptions = true;
+        OnPropertyChanged(nameof(IsUpdatingSubscriptions));
+        using var updateCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        CancellationToken token = updateCts.Token;
 		ErrorMessage = null;
 		IsBusy = true;
-		IsRefreshing = true;
+
 		BusyMessage = Strings.Get("Servers.Loading");
 		try
 		{
@@ -3392,7 +3353,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				}
 				ApplyFilter();
 				RestoreSelection();
-				LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+				LastRefreshText = Strings.Format("Subs.LastUpdated", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
 				return;
 			}
 			List<ServerRowViewModel> list2 = ((scopeId == null) ? _allRows.ToList() : _allRows.Where((ServerRowViewModel r) => string.Equals(r.SourceId, scopeId, StringComparison.Ordinal)).ToList());
@@ -3431,7 +3392,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		finally
 		{
 			IsBusy = false;
-			IsRefreshing = false;
+            IsUpdatingSubscriptions = false;
+            OnPropertyChanged(nameof(IsUpdatingSubscriptions));
 			BusyMessage = string.Empty;
 		}
 	}
@@ -4424,7 +4386,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
         RefreshSubscriptionCards();
 		ShowQuickServers();
-		IEnumerable<ServerRowViewModel> enumerable = _allRows.Where(r => r.IsLocation || !EditionSources.Any(s => s.Id == r.SourceId && s.Kind == SubscriptionKind.Url));
+		IEnumerable<ServerRowViewModel> enumerable = _allRows.Where(r => r.IsLocation || r.Kind == ServerRowKind.Notice || !EditionSources.Any(s => s.Id == r.SourceId && s.Kind == SubscriptionKind.Url));
 		IEnumerable<ServerRowViewModel> source = ((SelectedSourceId == null) ? enumerable : enumerable.Where((ServerRowViewModel r) => string.Equals(r.SourceId, SelectedSourceId, StringComparison.Ordinal)));
 		if (UseCustomOrder && _customOrder.Count > 0)
 		{
@@ -4458,8 +4420,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			orderedEnumerable = (SortDescending ? (from r in source
 				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
-				select r).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, r.LatencyMilliseconds ?? int.MaxValue
+				select r).ThenBy((ServerRowViewModel r) => r.QualityScore).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, -r.QualityScore, r.LatencyMilliseconds ?? int.MaxValue
 				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
 		}
 		source = orderedEnumerable;

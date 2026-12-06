@@ -1908,6 +1908,24 @@ public sealed class Strings : INotifyPropertyChanged
         English["Settings.ExclusiveHint"] = "Switch supported Windows VPN connections without closing applications.";
         Persian["Settings.ExclusiveHint"] = "اتصال‌های VPN پشتیبانی‌شده ویندوز را بدون بستن برنامه‌ها جایگزین می‌کند.";
 
+        English["Status.ProxyReady"] = "Proxy active"; Persian["Status.ProxyReady"] = "پروکسی فعال است";
+        English["Status.CheckingTraffic"] = "Checking internet access…"; Persian["Status.CheckingTraffic"] = "در حال بررسی دسترسی به اینترنت…";
+        English["Status.TrafficUnconfirmed"] = "No internet response. Try another server or refresh the subscription.";
+        Persian["Status.TrafficUnconfirmed"] = "اینترنت پاسخ نمی‌دهد؛ سرور دیگری را امتحان یا ساب را بروزرسانی کنید.";
+        English["Servers.Ping"] = "Test quality"; Persian["Servers.Ping"] = "تست کیفیت";
+        English["Servers.Pinging"] = "Testing…"; Persian["Servers.Pinging"] = "در حال تست…";
+        English["Servers.LastPing"] = "Quality checked {0}"; Persian["Servers.LastPing"] = "آخرین تست کیفیت: {0}";
+        English["Servers.Unreachable"] = "No response"; Persian["Servers.Unreachable"] = "بدون پاسخ";
+        English["Subs.LastUpdated"] = "Subscription updated {0}"; Persian["Subs.LastUpdated"] = "آخرین بروزرسانی ساب: {0}";
+        English["Servers.SortPing"] = "Quality"; Persian["Servers.SortPing"] = "کیفیت";
+        English["Quality.NoSpeed"] = "speed unavailable"; Persian["Quality.NoSpeed"] = "سرعت نامشخص";
+        English["Quality.Loss"] = "{0}% requests failed"; Persian["Quality.Loss"] = "{0}٪ درخواست ناموفق";
+        English["Ping.Failed"] = "Quality test failed. Try again."; Persian["Ping.Failed"] = "تست کیفیت انجام نشد؛ دوباره تلاش کنید.";
+        English["SubCard.Consumed"] = "Used"; Persian["SubCard.Consumed"] = "مصرف‌شده";
+        English["SubCard.Total"] = "Total allowance"; Persian["SubCard.Total"] = "حجم کل";
+        English["SubCard.Percent"] = "{0}% used"; Persian["SubCard.Percent"] = "{0}٪ مصرف‌شده";
+        English["Settings.RestartNeeded"] = "Saving and restarting…"; Persian["Settings.RestartNeeded"] = "در حال ذخیره و راه‌اندازی مجدد…";
+
 	}
 
 	private Dictionary<string, string> _active = English;

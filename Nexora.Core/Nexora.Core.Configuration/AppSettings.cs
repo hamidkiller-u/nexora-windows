@@ -298,7 +298,7 @@ public sealed record AppSettings
 			ContentFilter = ContentFilter, ShareOnLocalNetwork = ShareOnLocalNetwork,
 			SplitTunnelBypassApps = SplitTunnelEnabled ? SplitTunnelBypassApps : Array.Empty<string>(),
 			SplitTunnelBypassSites = SplitTunnelEnabled ? SplitTunnelBypassSites : Array.Empty<string>(),
-			RouteIranDirect = RouteIranDirect, KillSwitch = KillSwitch, FragmentTls = FragmentTls, ExclusiveConnection = KillSwitch
+			RouteIranDirect = RouteIranDirect, KillSwitch = KillSwitch, FragmentTls = FragmentTls, ExclusiveConnection = ExclusiveConnection
 		};
 	}
 }

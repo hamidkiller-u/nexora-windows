@@ -133,7 +133,7 @@ internal static class ProductVisualChecks
             foreach (var (country,name) in new[]{("de","آلمان · نیم بها 1.2"),("us","آمریکا · Premium"),("ch","سوئیس · پایدار"),("nl","هلند · Reality"),("gb","انگلستان · فرگمنت"),("fr","فرانسه · Backup")})
             {
                 var row=new ServerRowViewModel(new VpnServer{Id=country,Name=name,CountryCode=country,Host="example.invalid",Port=443,Protocol=VpnProtocol.VLess,Credential="synthetic"}){SourceId="visual-sub"};
-                row.ApplyHealth(new ServerHealth{ServerId=country,Status=ServerHealthStatus.Healthy,Latency=TimeSpan.FromMilliseconds(184)});
+                row.ApplyHealth(new ServerHealth{ServerId=country,Status=ServerHealthStatus.Healthy,Latency=TimeSpan.FromMilliseconds(184),TrafficVerified=true,DownloadBytesPerSecond=850000,LastCheckedUtc=DateTimeOffset.UtcNow});
                 all.Add(row);dashboard.Servers.Add(row);
             }
             if (layoutChecks && stressNames)

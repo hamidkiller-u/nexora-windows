@@ -1,3 +1,16 @@
+# Changelog
+
+## 0.9.8 — 2026-12-06
+
+- Test configurations through isolated proxy cores using HTTPS success, bounded download throughput, response time and jitter; select Best by measured quality and verify candidate traffic.
+- Fix whole-system TUN DNS peer routing, bind the Xray SOCKS bridge to loopback, exclude resolved transport endpoints to prevent routing loops, and capture IPv6 with the bundled gVisor stack.
+- Keep the ready local proxy distinct from verified internet access; bound startup and avoid sharing HTTP clients between verification calls.
+- Refresh subscriptions over a direct route with local proxy fallback, independently of quality sweeps or connection startup.
+- Retain and display provider notices such as disabled or expired service configurations.
+- Save language and server-name translation preferences before a mandatory clean restart.
+- Show large usage/allowance values, an explicit used percentage and a rounded consumption bar.
+- Provide x64/x86 installers and small in-app upgrades from 0.9.3–0.9.7.
+
 # 0.9.7
 
 - Keep only x64 and x86 installers in public release downloads.

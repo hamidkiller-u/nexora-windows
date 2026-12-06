@@ -1756,6 +1756,19 @@ public sealed class SettingsViewModel : ObservableObject
 		OnPropertyChanged("ModeExplanation");
 	}
 
+    private bool _restartSaving;
+    private async Task SaveAndRestartLanguageAsync()
+    {
+        if (_restartSaving) return;
+        _restartSaving = true;
+        LanguageChangePending = true;
+        try
+        {
+            if (await SaveAsync()) RestartRequested?.Invoke(this, EventArgs.Empty);
+        }
+        finally { _restartSaving = false; }
+    }
+
 	private void Apply()
 	{
         if (IsPreviewingTheme || _loading) return;
@@ -1958,7 +1971,7 @@ public sealed class SettingsViewModel : ObservableObject
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	private void OnTranslateServerNamesChanged(bool value)
 	{
-		Apply();
+        if (!_loading) _ = SaveAndRestartLanguageAsync();
 	}
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
@@ -1988,18 +2001,8 @@ public sealed class SettingsViewModel : ObservableObject
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
     private void OnIsPersianChanged(bool value)
     {
-        LanguageChangePending = false;
         OnPropertyChanged("IsEnglish");
-        if (!_loading)
-        {
-            Strings.Use(value ? AppLanguage.Persian : AppLanguage.English);
-            if (Application.Current != null)
-                foreach (Window window in Application.Current.Windows)
-                    window.FlowDirection = value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            _languageAtStart = value;
-            RaiseDerived();
-            Apply();
-        }
+        if (!_loading) _ = SaveAndRestartLanguageAsync();
     }
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]

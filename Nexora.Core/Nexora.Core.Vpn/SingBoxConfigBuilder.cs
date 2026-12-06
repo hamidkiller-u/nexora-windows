@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
@@ -20,6 +21,7 @@ public static partial class SingBoxConfigBuilder
 	};
 
 	public const string AdapterName = "Nexora";
+    public const string TunDnsAddress = "172.19.0.2";
 
 	public static string Build(VpnServer server, VpnOptions options)
 	{
@@ -72,7 +74,7 @@ public static partial class SingBoxConfigBuilder
 				["timestamp"] = true
 			},
 			["dns"] = WithFakeDns(BuildBridgeDns(options), options),
-			["inbounds"] = new JsonArray((JsonNode)BuildTunInbound())
+			["inbounds"] = new JsonArray((JsonNode)BuildTunInbound(options))
 		};
 		InlineArray3<JsonNode> buffer = default;
 		buffer[0] = new JsonObject
@@ -95,6 +97,8 @@ public static partial class SingBoxConfigBuilder
 			["tag"] = "block"
 		};
 		jsonObject["outbounds"] = new JsonArray(buffer);
+        if (!string.IsNullOrWhiteSpace(options.LoopbackInterface))
+            jsonObject["outbounds"]![0]!["bind_interface"] = options.LoopbackInterface;
 		jsonObject["route"] = BuildBridgeRoute(server, options);
 		jsonObject["experimental"] = new JsonObject { ["clash_api"] = new JsonObject { ["external_controller"] = $"127.0.0.1:{options.BridgeStatsPort}" } };
 		return jsonObject.ToJsonString(WriteOptions);
@@ -124,17 +128,19 @@ public static partial class SingBoxConfigBuilder
 		return jsonObject;
 	}
 
-	private static JsonObject BuildTunInbound()
+	private static JsonObject BuildTunInbound(VpnOptions options)
 	{
 		return new JsonObject
 		{
 			["type"] = "tun",
 			["tag"] = "tun-in",
 			["interface_name"] = "Nexora",
-			["address"] = new JsonArray((JsonNode?)"172.19.0.1/30"),
+			["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
+            ["mtu"] = 1400,
 			["auto_route"] = true,
-			["strict_route"] = false,
-			["stack"] = "system",
+            ["route_exclude_address"] = new JsonArray(options.TunnelRouteExclusions.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+			["strict_route"] = true,
+			["stack"] = "gvisor",
 			["sniff"] = true
 		};
 	}
@@ -167,7 +173,7 @@ public static partial class SingBoxConfigBuilder
 		}
 		jsonArray.Add(new JsonObject
 		{
-			["protocol"] = "dns",
+			["port"] = 53,
 			["action"] = "hijack-dns"
 		});
 		JsonArray jsonArray2 = new JsonArray();
@@ -292,7 +298,7 @@ public static partial class SingBoxConfigBuilder
 		buffer[0] = new JsonObject
 		{
 			["tag"] = "remote",
-			["type"] = "udp",
+			["type"] = options.Mode == TunnelMode.Tun ? "https" : "udp",
 			["server"] = options.TunnelDns,
 			["detour"] = "proxy"
 		};
@@ -374,10 +380,12 @@ public static partial class SingBoxConfigBuilder
 					["type"] = "tun",
 					["tag"] = "tun-in",
 					["interface_name"] = "Nexora",
-					["address"] = new JsonArray((JsonNode?)"172.19.0.1/30"),
+					["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
+            ["mtu"] = 1400,
 					["auto_route"] = true,
-					["strict_route"] = false,
-					["stack"] = "system",
+                    ["route_exclude_address"] = new JsonArray(options.TunnelRouteExclusions.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+					["strict_route"] = true,
+					["stack"] = "gvisor",
 					["sniff"] = true
 				}
 			};
@@ -411,7 +419,7 @@ public static partial class SingBoxConfigBuilder
 		{
 			jsonArray.Add(new JsonObject
 			{
-				["protocol"] = "dns",
+				["port"] = 53,
 				["action"] = "hijack-dns"
 			});
 		}

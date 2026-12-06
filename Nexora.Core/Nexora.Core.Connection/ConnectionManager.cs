@@ -52,7 +52,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private bool _disposed;
 
-	private const string TunnelResolver = "172.19.0.1";
+	private const string TunnelResolver = SingBoxConfigBuilder.TunDnsAddress;
 
 	public ConnectionState State => _machine.State;
 
@@ -231,7 +231,19 @@ public sealed class ConnectionManager : IAsyncDisposable
                 remaining.RemoveAll(s => s.Id == chosen.Id);
                 if (State == ConnectionState.Connected) await DisconnectAsync(cancellationToken).ConfigureAwait(false);
                 _logger.Log(LogLevel.Information, $"Verifying ranked server candidate {attempt + 1} of at most 3.");
-                if (await ConnectAsync(chosen, cancellationToken).ConfigureAwait(false)) return true;
+                if (await ConnectAsync(chosen, cancellationToken).ConfigureAwait(false))
+                {
+                    var latency = _snapshot.TrafficVerified ? _snapshot.Latency : await _verifier.VerifyAsync(
+                        _settings.Mode == TunnelMode.SystemProxy ? _settings.HttpPort : 0, cancellationToken).ConfigureAwait(false);
+                    if (State != ConnectionState.Connected || _snapshot.Server?.Id != chosen.Id) return false;
+                    if (latency.HasValue)
+                    {
+                        UpdateSnapshot(_snapshot with { Latency = latency, TrafficVerified = true, IsCheckingTraffic = false, TrafficCheckedAtUtc = DateTimeOffset.UtcNow });
+                        return true;
+                    }
+                    await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
                 // A user cancellation ends selection immediately; only a connection fault tries the next candidate.
                 if (State != ConnectionState.Faulted) return false;
             }
@@ -297,7 +309,13 @@ public sealed class ConnectionManager : IAsyncDisposable
 				State = ConnectionState.Connecting
 			});
 			_logger.Log(LogLevel.Information, $"Starting tunnel to {server} in {options.Mode} mode.");
-			await _engine.StartAsync(server, options, token).ConfigureAwait(continueOnCapturedContext: false);
+            using (var startup = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                startup.CancelAfter(TimeSpan.FromSeconds(60));
+                try { await _engine.StartAsync(server, options, startup.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                { throw new VpnException(VpnErrorCode.ConnectionTimeout, "The connection core did not become ready within 60 seconds."); }
+            }
 			if (options.Mode == TunnelMode.Tun && _killSwitch != null && options.KillSwitch && _tunnelPrograms.Count > 0)
 			{
 				await _killSwitch.EngageAsync(_tunnelPrograms, token).ConfigureAwait(continueOnCapturedContext: false);
@@ -306,11 +324,11 @@ public sealed class ConnectionManager : IAsyncDisposable
 			{
 				if (await ResolverAnswersAsync(token).ConfigureAwait(continueOnCapturedContext: false))
 				{
-					await _dns.ApplyAsync("172.19.0.1", token).ConfigureAwait(continueOnCapturedContext: false);
+					await _dns.ApplyAsync(TunnelResolver, token).ConfigureAwait(continueOnCapturedContext: false);
 				}
 				else
 				{
-					_logger.Log(LogLevel.Warning, "The tunnel's own resolver did not answer, so name resolution has been left as it was. Traffic is tunnelled, but lookups are not.");
+                    throw new VpnException(VpnErrorCode.DnsResolutionFailed, "The tunnel adapter is ready but its DNS resolver did not answer. Try a different configuration or check the tunnel DNS setting.");
 				}
 			}
 			int httpPort = ((options.Mode != TunnelMode.Tun) ? options.HttpPort : 0);
@@ -402,13 +420,13 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private async Task<bool> ResolverAnswersAsync(CancellationToken cancellationToken)
 	{
-		for (int attempt = 0; attempt < 5; attempt++)
+		for (int attempt = 0; attempt < 3; attempt++)
 		{
 			if (await AskResolverAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
 			{
 				return true;
 			}
-			await Task.Delay(TimeSpan.FromSeconds(2L), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+			await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		return false;
 	}
@@ -419,9 +437,9 @@ public sealed class ConnectionManager : IAsyncDisposable
 		try
 		{
 			using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-			timeout.CancelAfter(TimeSpan.FromSeconds(4L));
+			timeout.CancelAfter(TimeSpan.FromSeconds(3L));
 			using UdpClient client = new UdpClient();
-			client.Connect(IPAddress.Parse("172.19.0.1"), 53);
+			client.Connect(IPAddress.Parse(TunnelResolver), 53);
 			byte[] array = new byte[29]
 			{
 				18, 52, 1, 0, 0, 1, 0, 0, 0, 0,

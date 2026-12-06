@@ -7,10 +7,10 @@ namespace Nexora.App.Localization;
 
 public static class ServerLabel
 {
-	private static readonly string[] NoticeWords = new string[20]
+	private static readonly string[] NoticeWords = new string[]
 	{
 		"بروزرسانی", "به\u200cروزرسانی", "بروز رسانی", "اشتراکتون", "اشتراک خود", "تمدید", "کانال", "پشتیبانی", "تلگرام", "عضو",
-		"update", "renew", "subscribe", "channel", "support", "telegram", "expired", "expire", "please", "notice"
+		"غیرفعال", "غیر فعال", "غیر‌فعال", "مسدود", "disabled", "suspended", "deactivated", "update", "renew", "subscribe", "channel", "support", "telegram", "expired", "expire", "please", "notice"
 	};
 
 	private static readonly Regex QuotaPattern = new Regex("\\d+([.,]\\d+)?\\s*(GB|MB|TB|گیگ|مگ)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -61,7 +61,6 @@ public static class ServerLabel
 
 	public static ServerRowKind Classify(string? label)
 	{
-		if (Nexora.Core.Parsing.SubscriptionInfoParser.IsSummaryLabel(label ?? "")) return ServerRowKind.Account;
 		string text = Normalise(label);
 		if (text.Length == 0)
 		{
@@ -75,6 +74,7 @@ public static class ServerLabel
 				return ServerRowKind.Notice;
 			}
 		}
+		if (Nexora.Core.Parsing.SubscriptionInfoParser.IsSummaryLabel(label ?? "")) return ServerRowKind.Account;
 		if (text.Contains("\ud83d\udc64", StringComparison.Ordinal) || text.Contains("\ud83e\uddd1", StringComparison.Ordinal) || (VersionPattern.IsMatch(text) && Countries.Resolve(null, text) == null))
 		{
 			return ServerRowKind.Account;

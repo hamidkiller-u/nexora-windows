@@ -23,6 +23,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--private-tun") { TunChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
+        if (args.Length == 3 && args[0] == "--private-quality") { QualityChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if(args.Length==2 && args[0]=="--audit-check") {
             Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));
             AuditChecks.Run(Check);
@@ -106,6 +108,8 @@ static class Program
         var reloaded = await new SettingsCoordinator(new JsonSettingsStore(logger)).LoadAsync(default);
         Check(reloaded.Subscriptions.Count == 0, "Loading settings does not inject sample accounts");
         await ReleaseRegressionChecks.Run(Check);
+        await QualityChecks.Run(Check);
+        TunChecks.Run(Check);
 
         foreach (var theme in AppTheme.All)
         {
