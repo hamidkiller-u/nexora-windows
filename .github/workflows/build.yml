@@ -26,16 +26,25 @@ jobs:
         run: ./eng/fetch-dnstt.ps1 -Architecture ${{ matrix.architecture }}
       - name: Build and run isolated regression checks
         shell: pwsh
-        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=${{ matrix.architecture }} -p:NuGetAudit=false
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false
       - name: Create setup without installing
         shell: pwsh
         run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}
       - name: Inspect embedded payload without installing
         shell: pwsh
         run: ./installer/verify.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Inventory files and package changes from the last release
+        shell: pwsh
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'baseline.json'
+          $url = 'https://github.com/hamidkiller-u/nexora-windows/releases/latest/download/Nexora-Windows-Files-${{ matrix.architecture }}.json'
+          try { Invoke-WebRequest -Uri $url -OutFile $baseline } catch { $baseline = $null; Write-Output 'No previous file inventory yet; writing the initial baseline.' }
+          ./eng/package-update.ps1 -CurrentPath 'dist/app-${{ matrix.architecture }}' -Architecture '${{ matrix.architecture }}' -OutputDirectory 'dist/update-${{ matrix.architecture }}' -BaselineManifest $baseline
       - uses: actions/upload-artifact@v4
         with:
           name: Nexora-Windows-${{ matrix.architecture }}
-          path: Nexora-Setup-${{ matrix.architecture }}.exe
+          path: |
+            Nexora-Setup-${{ matrix.architecture }}.exe
+            dist/update-${{ matrix.architecture }}/*
           if-no-files-found: error
 

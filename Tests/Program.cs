@@ -23,6 +23,13 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--bulk-input-check") {
+            string temporary=Path.Combine(Path.GetTempPath(),"nexora-private-input-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporary);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",temporary);
+            try{BatchImportChecks.Run(Check,File.ReadAllText(args[1])).GetAwaiter().GetResult();}
+            finally{Directory.Delete(temporary,true);}return;
+        }
+        if(args.Length==1 && args[0]=="--update-check") { DeltaUpdateChecks.Run(Check);return; }
         if(args.Length==2 && args[0]=="--teaser-studio") { TeaserStudio.Record(args[1]);return; }
         if(args.Length==1 && args[0]=="--metadata-check") { SubscriptionInfoChecks.Run(Check).GetAwaiter().GetResult();return; }
         if (args.Length == 2 && args[0] == "--theme-preview") { ThemeVisualChecks.Render(args[1]); return; }
@@ -54,6 +61,8 @@ static class Program
         try
         {
             SelectionUiChecks.Run(Check);
+            BatchImportChecks.Run(Check).GetAwaiter().GetResult();
+            DeltaUpdateChecks.Run(Check);
             Run().GetAwaiter().GetResult();
         }
         finally

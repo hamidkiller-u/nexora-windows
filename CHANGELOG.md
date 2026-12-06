@@ -1,3 +1,13 @@
+# 0.9.4
+
+- Bulk paste, dropped text files, base64 lists and structured configuration lists create one manual group in one settings write, then select and display every imported server offline.
+- Exact duplicate links are skipped without lowercasing case-sensitive credentials. Concurrent additions preserve all entries.
+- One-time upgrade repair consolidates duplicate unnumbered default manual groups from the old import loop; custom groups, real subscriptions, favourites, selection and overrides are retained.
+- Compatible updates download only changed application files. Packages are matched to the installed base version and architecture, checked with SHA-256, and installed after Nexora exits.
+- Patch installation backs up affected files and rolls back on replacement failure. Personal settings and subscriptions are excluded from packages.
+- Published an architecture-neutral managed-code update for 0.9.3 clients; the existing in-app updater can install 0.9.4 without downloading the full setup when the original runtime and cores are present.
+- Added reusable file inventories and change-package generation to Windows CI for subsequent releases.
+
 # 0.9.3
 
 - Ping measures and displays connection latency only; it does not measure download speed. Best server selection uses ping latency.

@@ -33,7 +33,7 @@ public partial class UpdateWindow : Window, IComponentConnector
 		_manifest = manifest;
 		Root.FlowDirection = ((Strings.Current.Language == AppLanguage.Persian) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight);
 		VersionText.Text = manifest.Version;
-		SizeText.Text = manifest.SizeText;
+		SizeText.Text = Megabytes(UpdateService.DownloadSize(manifest)) + " MB";
 		NotesText.Text = manifest.Notes;
 	}
 
@@ -57,7 +57,7 @@ public partial class UpdateWindow : Window, IComponentConnector
 		ProgressArea.Visibility = Visibility.Visible;
 		ProgressText.Text = Strings.Get("AppUpdate.Downloading");
 		_cancellation = new CancellationTokenSource();
-		long total = _manifest.Size;
+		long total = UpdateService.DownloadSize(_manifest);
 		Progress<double> progress = new Progress<double>((double fraction) =>
 		{
 			Progress.Value = fraction * 100.0;

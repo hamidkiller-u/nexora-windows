@@ -15,6 +15,8 @@ using Nexora.Core.Vpn;
 
 namespace Nexora.App.ViewModels;
 
+public sealed record ManualGroupImportResult(string SourceId, string Name, int AddedCount);
+
 public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLogger logger) : ObservableObject
 {
 	private readonly SettingsCoordinator _settingsCoordinator = settings;
@@ -202,75 +204,45 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		return Strings.Format("Subs.Updated", chosenName);
 	}
 
-	public async Task<string> AddConfigurationAsync(string link, string? groupId, string groupName)
+	public async Task<string> AddConfigurationAsync(string link, string? groupId, string? groupName)
 	{
-		string text = (link ?? string.Empty).Trim();
-		if (text.Length == 0)
-		{
-			return Strings.Get("Subs.Empty");
-		}
-		AppSettings current = _settingsCoordinator.Current;
-		SubscriptionSource target = ((groupId == null) ? null : current.Subscriptions.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Id, groupId, StringComparison.Ordinal) && x.Kind == SubscriptionKind.Manual));
-		if ((object)target != null && ContainsLink(target.Value, text))
-		{
-			return Strings.Format("Group.Duplicate", target.Name);
-		}
-		string chosenName = (string.IsNullOrWhiteSpace(groupName) ? Strings.Get("Group.DefaultName") : groupName.Trim());
-		if ((object)target == null)
-		{
-			SubscriptionSource created = new SubscriptionSource
-			{
-				Name = chosenName,
-				Value = text,
-				Kind = SubscriptionKind.Manual
-			};
-			await _settingsCoordinator.UpdateAsync((AppSettings existing) =>
-			{
-				AppSettings appSettings = existing with { };
-				// Continue updating the same immutable settings value.
-				IReadOnlyList<SubscriptionSource> subscriptions = existing.Subscriptions;
-				int num = 0;
-				SubscriptionSource[] array = new SubscriptionSource[1 + subscriptions.Count];
-				foreach (SubscriptionSource item in subscriptions)
-				{
-					array[num] = item;
-					num++;
-				}
-				array[num] = created;
-				appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyArray<SubscriptionSource>(array) };
-				return appSettings;
-			}).ConfigureAwait(continueOnCapturedContext: true);
-			Items.Add(new SubscriptionRowViewModel(created));
-			IsEmpty = false;
-		}
-		else
-		{
-			string merged = target.Value.TrimEnd() + Environment.NewLine + text;
-			SubscriptionSource subscriptionSource = (await _settingsCoordinator.UpdateAsync((AppSettings existing) =>
-			{
-				AppSettings appSettings = existing with { };
-				List<SubscriptionSource> list = new List<SubscriptionSource>();
-				list.AddRange(existing.Subscriptions.Select((SubscriptionSource x) => (!string.Equals(x.Id, target.Id, StringComparison.Ordinal)) ? x : x with
-				{
-					Value = merged
-				}));
-				appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list) };
-				return appSettings;
-			}).ConfigureAwait(continueOnCapturedContext: true)).Subscriptions.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Id, target.Id, StringComparison.Ordinal));
-			if ((object)subscriptionSource != null)
-			{
-				Items.FirstOrDefault((SubscriptionRowViewModel i) => i.Id == target.Id)?.Update(subscriptionSource);
-			}
-		}
-		_logger.Log(LogLevel.Information, "Added a configuration to the group \"" + chosenName + "\".");
-		SourcesChanged?.Invoke(this, EventArgs.Empty);
-		return Strings.Format("Group.Added", chosenName);
+		if (string.IsNullOrWhiteSpace(link)) return Strings.Get("Subs.Empty");
+		var result = await AddConfigurationsAsync(new[] { link }, groupId, groupName);
+		return Strings.Format(result.AddedCount == 0 ? "Group.Duplicate" : "Group.Added", result.Name);
 	}
 
-	private static bool ContainsLink(string groupValue, string link)
-	{
-		return groupValue.Split(new char[2] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).Any((string line) => string.Equals(line.Trim(), link, StringComparison.OrdinalIgnoreCase));
-	}
+    /// <summary>A pasted/file batch is one group, one settings write and one refresh.</summary>
+    public async Task<ManualGroupImportResult> AddConfigurationsAsync(IEnumerable<string> links, string? groupId,
+        string? groupName, bool notify = true)
+    {
+        var incoming = links.Select(s => s.Trim()).Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        if (incoming.Length == 0) throw new ArgumentException("The batch contains no configurations.", nameof(links));
+        ManualGroupImportResult? result = null;
+        var updated = await _settingsCoordinator.UpdateAsync(current => {
+            var sources = current.Subscriptions.ToList();
+            int index = sources.FindIndex(s => s.Id == groupId && s.Kind == SubscriptionKind.Manual);
+            string name = string.IsNullOrWhiteSpace(groupName)
+                ? current.NextSubscriptionName(Strings.Get("Group.DefaultName")) : groupName.Trim();
+            var target = index >= 0 ? sources[index] : new SubscriptionSource { Name = name, Kind = SubscriptionKind.Manual };
+            var merged = target.Value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToList();
+            var seen = new HashSet<string>(merged, StringComparer.Ordinal);
+            int added = 0;
+            foreach (string link in incoming)
+                if (seen.Add(link)) { merged.Add(link); added++; }
+            result = new ManualGroupImportResult(target.Id, target.Name, added);
+            if (added == 0) return current;
+            target = target with { Value = string.Join(Environment.NewLine, merged), ServerCount = merged.Count };
+            if (index < 0) sources.Add(target); else sources[index] = target;
+            return current with { Subscriptions = sources };
+        }).ConfigureAwait(true);
+        Load(updated);
+        if (result!.AddedCount > 0)
+        {
+            _logger.Log(LogLevel.Information, $"Imported {result.AddedCount} configurations into one manual group.");
+            if (notify) SourcesChanged?.Invoke(this, EventArgs.Empty);
+        }
+        return result;
+    }
 
 	public SubscriptionSource? Find(string sourceId)
 	{

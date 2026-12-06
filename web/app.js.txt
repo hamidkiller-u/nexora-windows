@@ -15,7 +15,7 @@ const translations = {
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
     githubDownload: "Get it on GitHub (sign-in required)",
-    releaseNote: "Preview 2.1 · Android 7+ · ARM",
+    releaseNote: "Version 2.3.1 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",
     tagControl: "Control in one tap",
@@ -64,12 +64,12 @@ const translations = {
     downloadOverline: "READY FOR YOUR NEXT CONNECTION",
     downloadTitle: "Take Nexora with you.",
     downloadIntro: "Android for now. A Windows version is in the works.",
-    preview: "Preview release",
+    androidRelease: "Version 2.3.1",
     androidDetails:
-      "Version 2.3.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.3.1 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
-    androidPreviewNote:
-      "Prerelease; final connection testing on an ARM phone is still required.",
+    androidInstallNote:
+      "One APK for ARM64 and ARMv7. Confirm installation with Android.",
     comingSoon: "Coming soon",
     windowsDetails:
       "The same Nexora, on your desktop.\nThe Windows version is in development.",
@@ -97,13 +97,17 @@ const translations = {
   },
 };
 Object.assign(translations.en, {
+  "winBatchTitle": "Many configurations, one group",
+  "winBatchBody": "Paste a list or drop a file. Nexora creates one group and displays every imported configuration.",
+  "winUpdateTitle": "Small updates, inside Nexora",
+  "winUpdateBody": "Check for updates in Settings. Compatible releases download only changed files and preserve your settings and configurations.",
   "navWindows": "Windows",
   "windowsHero": "Download for Windows",
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.3 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.3",
+  "a4": "Yes. Nexora for Windows 0.9.4 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.4",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
@@ -158,8 +162,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.3 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۳ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.4 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۴ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

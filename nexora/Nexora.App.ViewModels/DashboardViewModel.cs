@@ -3779,22 +3779,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			return;
 		}
-		if (text2.Contains('\n') || text2.Contains('\r'))
+		if (!QrImportService.IsSubscriptionUrl(text2))
 		{
 			ExtractedConfigs extracted = ConfigTextExtractor.Extract(text2);
-			if (extracted.Links.Count > 0)
+			if (extracted.Links.Count > 0 && (extracted.Links.Count > 1 || text2.Contains('\n') || text2.Contains('\r') ||
+                !ShareLinkParser.TryParse(text2, out VpnServer _, out string _)))
 			{
-				string duplicate = Strings.Get("Subs.Duplicate");
-				int added = 0;
-				foreach (string link in extracted.Links)
-				{
-					string result = await Subscriptions.AddConfigurationAsync(link, null, name).ConfigureAwait(continueOnCapturedContext: true);
-					if (!string.Equals(result, duplicate, StringComparison.OrdinalIgnoreCase))
-					{
-						added++;
-					}
-				}
-				AddMessage = ((added == 0) ? Strings.Format("Sync.Received", 0) : (Strings.Format("Sync.Received", added) + " " + Strings.Get("Sync.Done")));
+				var imported = await Subscriptions.AddConfigurationsAsync(extracted.Links, null, name, notify: false);
+                await ReloadImportedGroupAsync(imported.SourceId);
+				AddMessage = Strings.Format("Group.BatchAdded", imported.AddedCount, imported.Name);
 				return;
 			}
 		}
@@ -3817,6 +3810,25 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 		}
 	}
+
+    private async Task ReloadImportedGroupAsync(string sourceId)
+    {
+        _settings = _settingsCoordinator.Current;
+        _servers.Sources = EditionSources;
+        var saved = ApplyOverrides(await _servers.GetCachedServersAsync(CancellationToken.None));
+        _allRows.Clear();
+        foreach (var server in saved)
+        {
+            var row = new ServerRowViewModel(server) { SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+                IsEdited = _settings.ServerOverrides.Any(o => o.ServerId == server.Id) };
+            row.ApplyConnection(_connection.Snapshot);
+            _allRows.Add(row);
+        }
+        RebuildSourceFilters();
+        SelectSource(sourceId);
+        RestoreSelection();
+        ConfigureAutoUpdate();
+    }
 
 	[RelayCommand]
 	private async Task EditServerAsync(ServerRowViewModel? row)
@@ -3870,7 +3882,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			string text = Clipboard.GetText().Trim();
 			if (text.Length != 0)
 			{
-				bool flag = ShareLinkParser.TryParse(text, out VpnServer _, out string _);
+				bool flag = !text.Contains('\n') && !text.Contains('\r') && ShareLinkParser.TryParse(text, out VpnServer _, out string _);
 				bool flag2 = !flag && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
                 bool transfer = PortableSyncTransfer.IsTransfer(text);
 				bool flag3 = transfer || (!flag && !flag2 && ConfigTextExtractor.Extract(text).Links.Count > 0);
@@ -3880,7 +3892,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 					return;
 				}
 				_clipboardText = text;
-				ClipboardOffer = Strings.Get(transfer ? "Transfer.Found" : flag ? "Paste.Found" : "Paste.FoundSub");
+				ClipboardOffer = Strings.Get(transfer ? "Transfer.Found" : flag ? "Paste.Found" : flag3 ? "Paste.FoundConfigs" : "Paste.FoundSub");
 				_logger.Log(LogLevel.Information, flag ? "Offering to add a configuration found on the clipboard." : "Offering to add a subscription found on the clipboard.");
 			}
 		}

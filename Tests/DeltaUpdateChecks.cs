@@ -1,0 +1,85 @@
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Nexora.Core.Models;
+using Nexora.Infrastructure.Update;
+
+internal static class DeltaUpdateChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        var version = UpdateService.RunningVersion;
+        string from = version.ToString(3), to = new Version(version.Major,version.Minor,version.Build+1).ToString(3);
+        var delta = new UpdateDelta { FromVersion=from,Architecture="any",Url="https://example.invalid/changes.zip",Sha256=new string('A',64),Size=1024 };
+        var feed = new UpdateManifest {Version=to,Deltas=new[]{delta}};
+        check(feed.SelectDelta(version,true)==delta && feed.SelectDelta(version,false)==delta && feed.SelectDelta(new Version(0,1,0),true)==null,
+            "Small update selection requires the exact installed base version and compatible architecture");
+        var archFeed=feed with {Deltas=new[]{delta with {Architecture="x86"}}};
+        check(archFeed.SelectDelta(version,false)!=null && archFeed.SelectDelta(version,true)==null,"An x86 patch cannot be offered to an x64 process");
+        string root=Path.Combine(Path.GetTempPath(),"nexora-delta-check-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string installed=Path.Combine(root,"نسخه نصب‌شده ' test");Directory.CreateDirectory(installed);
+            foreach(string n in new[]{"first.dll","locked.dll","retired.dll"})File.WriteAllText(Path.Combine(installed,n),"old-"+n);
+            File.WriteAllText(Path.Combine(installed,"settings.json"),"must-remain");
+            var payloads=new Dictionary<string,string>{{"first.dll","new-first"},{"locked.dll","new-second"},{"nested/added.dll","new-file"}};
+            var files=payloads.Select(k=>new PatchFile{Path=k.Key,Sha256=Hash(Encoding.UTF8.GetBytes(k.Value)),Size=Encoding.UTF8.GetByteCount(k.Value),
+                PreviousHashes=File.Exists(Path.Combine(installed,k.Key))?new[]{Hash(File.ReadAllBytes(Path.Combine(installed,k.Key)))}:Array.Empty<string>()}).ToList();
+            files.Add(new PatchFile{Path="retired.dll",Delete=true,PreviousHashes=new[]{Hash(File.ReadAllBytes(Path.Combine(installed,"retired.dll")))}});
+            string archive=Path.Combine(root,"changes.zip");
+            var metadata=new PatchMetadata{FromVersion=from,Version=to,Architecture="any",Files=files.ToArray()};
+            Make(archive,metadata,payloads);
+            check(UpdatePatch.Validate(archive,installed,version,to).Files.Length==4,"Delta payload hashes and installed base hashes are checked before any replacement");
+            foreach(string path in new[]{"../escape.dll","C:/escape.dll","nested/../../escape.dll","nested/settings.json","a.dll:stream","/absolute.dll"})
+            {
+                bool rejected=false;try{UpdatePatch.SafePath(installed,path);}catch(InvalidDataException){rejected=true;}
+                check(rejected,"Update path rejects traversal, alternate streams and user state");
+            }
+            Make(Path.Combine(root,"bad.zip"),metadata,payloads,new KeyValuePair<string,string>("unexpected.dll","bad"));
+            bool bad=false;try{UpdatePatch.Validate(Path.Combine(root,"bad.zip"),installed,version,to);}catch(InvalidDataException){bad=true;}
+            check(bad,"Unlisted ZIP payload is rejected");
+            File.WriteAllText(Path.Combine(installed,"first.dll"),"custom-base");
+            bad=false;try{UpdatePatch.Validate(archive,installed,version,to);}catch(InvalidDataException){bad=true;}
+            check(bad,"A modified installed base is rejected before patching");
+            File.WriteAllText(Path.Combine(installed,"first.dll"),"old-first.dll");
+            string log=Path.Combine(root,"apply.json");
+            string command=UpdateService.ReplaceFilesAfterExitCommand(archive,installed,log,0,"");
+            using(var locked=File.Open(Path.Combine(installed,"locked.dll"),FileMode.Open,FileAccess.Read,FileShare.Read))
+            {
+                check(Execute(command)!=0,"A file locked against replacement aborts the update");
+            }
+            Console.WriteLine("ROLLBACK DIAGNOSTIC " + File.ReadAllText(log));
+            check(File.ReadAllText(Path.Combine(installed,"first.dll"))=="old-first.dll" && File.Exists(Path.Combine(installed,"retired.dll")) &&
+                !File.Exists(Path.Combine(installed,"nested/added.dll")) && JsonDocument.Parse(File.ReadAllText(log)).RootElement.GetProperty("status").GetString()=="rolled-back",
+                "A mid-transaction failure restores already changed files and retains the old version");
+            command=UpdateService.ReplaceFilesAfterExitCommand(archive,installed,log,0,"");
+            check(Execute(command)==0 && File.ReadAllText(Path.Combine(installed,"first.dll"))=="new-first" &&
+                File.ReadAllText(Path.Combine(installed,"nested/added.dll"))=="new-file" && !File.Exists(Path.Combine(installed,"retired.dll")),
+                "Verified changes, additions and removals apply after exit, including Unicode and quoted paths");
+            check(File.ReadAllText(Path.Combine(installed,"settings.json"))=="must-remain" && !File.Exists(archive),
+                "Applying an update retains personal state and removes its downloaded package");
+        }
+        finally {try{Directory.Delete(root,true);}catch(IOException){} }
+    }
+    static string Hash(byte[] b)=>Convert.ToHexString(SHA256.HashData(b));
+    static void Make(string path,PatchMetadata metadata,Dictionary<string,string> payloads,KeyValuePair<string,string>? extra=null)
+    {
+        using var zip=ZipFile.Open(path,ZipArchiveMode.Create);
+        using(var writer=new StreamWriter(zip.CreateEntry(UpdatePatch.MetadataName).Open(),new UTF8Encoding(false)))writer.Write(JsonSerializer.Serialize(metadata,UpdatePatch.JsonOptions));
+        foreach(var kv in payloads){using var writer=new StreamWriter(zip.CreateEntry(kv.Key).Open(),new UTF8Encoding(false));writer.Write(kv.Value);}
+        if(extra.HasValue){using var writer=new StreamWriter(zip.CreateEntry(extra.Value.Key).Open(),new UTF8Encoding(false));writer.Write(extra.Value.Value);}
+    }
+    static int Execute(string command)
+    {
+        using var process=Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(command)))
+            {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true})!;
+        string output=process.StandardOutput.ReadToEnd();string error=process.StandardError.ReadToEnd();
+        if(!process.WaitForExit(30000)){process.Kill();throw new Exception("Update helper did not complete.");}
+        if(process.ExitCode!=0)Console.WriteLine("Update rejection/rollback helper exit: "+process.ExitCode+" "+output+" "+error);
+        return process.ExitCode;
+    }
+}

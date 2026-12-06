@@ -22,6 +22,20 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 
 	internal const string SetupSwitches = "/VERYSILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /NORESTART";
 
+    public static Version RunningVersion => typeof(UpdateService).Assembly.GetName().Version!;
+
+    public static long DownloadSize(UpdateManifest manifest)
+    {
+        var delta = manifest.SelectDelta(RunningVersion, Environment.Is64BitProcess);
+        if (delta != null) return delta.Size;
+        return UseLegacyLightPackage(manifest) ? manifest.AppSize : manifest.Size;
+    }
+
+    // 0.9.3 already understands this architecture-neutral, managed-files-only package.
+    // Later clients require an explicit, base-version-matched delta instead.
+    private static bool UseLegacyLightPackage(UpdateManifest manifest) =>
+        UpdatePatch.SameVersion(RunningVersion, new Version(0, 9, 3)) && manifest.HasLightPackage && CoresArePresent();
+
 	public async Task<UpdateManifest?> CheckAsync(string manifestUrl, CancellationToken cancellationToken)
 	{
 		if (!IsSafeUrl(manifestUrl))
@@ -60,14 +74,17 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 				Directory.Delete(text, recursive: true);
 			}
 			Directory.CreateDirectory(text);
-			bool light = manifest.HasLightPackage && CoresArePresent();
-			string requestUri = (light ? manifest.AppUrl : manifest.Url);
-			string expected = (light ? manifest.AppSha256 : manifest.Sha256);
+			var delta = manifest.SelectDelta(RunningVersion, Environment.Is64BitProcess);
+			bool light = delta != null || UseLegacyLightPackage(manifest);
+			string requestUri = delta?.Url ?? (light ? manifest.AppUrl : manifest.Url);
+			string expected = delta?.Sha256 ?? (light ? manifest.AppSha256 : manifest.Sha256);
+            long expectedSize = delta?.Size ?? (light ? manifest.AppSize : manifest.Size);
 			string path = Path.Combine(text, light ? ("nexora-" + manifest.Version + "-app.zip") : ("nexora-" + manifest.Version + "-setup.exe"));
 			using (HttpResponseMessage response = await _client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
 			{
 				response.EnsureSuccessStatusCode();
-				long declared = response.Content.Headers.ContentLength ?? (light ? manifest.AppSize : manifest.Size);
+                if (!IsSafeUrl(response.RequestMessage?.RequestUri?.ToString() ?? requestUri)) throw new IOException("Insecure update redirect.");
+				long declared = response.Content.Headers.ContentLength ?? expectedSize;
 				if (declared > 262144000)
 				{
 					_logger.Log(LogLevel.Warning, "The offered update is implausibly large; refused.");
@@ -77,16 +94,19 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 				await using FileStream destination = File.Create(path);
 				await CopyWithProgressAsync(source, destination, declared, progress, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			}
+            if (expectedSize > 0 && new FileInfo(path).Length != expectedSize)
+                throw new IOException("The update length does not match the published package.");
 			if (!(await MatchesAsync(path, expected, cancellationToken).ConfigureAwait(continueOnCapturedContext: false)))
 			{
 				_logger.Log(LogLevel.Error, "The downloaded update did not match the hash it was published with, so it has been discarded. Either the download was corrupted or the file is not the one that was offered.");
 				TryDelete(path);
 				return null;
 			}
+            if (light) UpdatePatch.Validate(path, AppContext.BaseDirectory, RunningVersion, manifest.Version);
 			_logger.Log(LogLevel.Information, "Update " + manifest.Version + " downloaded and verified.");
 			return path;
 		}
-		catch (Exception ex) when ((ex is HttpRequestException || ex is IOException || ex is UnauthorizedAccessException || ex is TaskCanceledException) ? true : false)
+		catch (Exception ex) when ((ex is HttpRequestException || ex is IOException || ex is UnauthorizedAccessException || ex is TaskCanceledException || ex is JsonException || ex is FormatException) ? true : false)
 		{
 			_logger.Log(LogLevel.Warning, "The update could not be downloaded.", ex);
 			return null;
@@ -108,16 +128,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 
 	public static string ReplaceFilesAfterExitCommand(string archive, string installedFolder, string log, int processId, string relaunch)
 	{
-		string value = Quote(Path.Combine(Path.GetTempPath(), "nexora-update-staging"));
-		InlineArray3<string> buffer = default;
-		buffer[0] = $"Wait-Process -Id {processId} -Timeout 120 -ErrorAction SilentlyContinue";
-		buffer[1] = $"try {{ Remove-Item {value} -Recurse -Force -ErrorAction SilentlyContinue; Expand-Archive -Path {Quote(archive)} -DestinationPath {value} -Force; Copy-Item -Path (Join-Path {value} '*') -Destination {Quote(installedFolder)} -Recurse -Force; Remove-Item {value} -Recurse -Force -ErrorAction SilentlyContinue; 'replaced' | Out-File -FilePath {Quote(log)} -Encoding utf8 }} catch {{ $_ | Out-File -FilePath {Quote(log)} -Encoding utf8 }}";
-		buffer[2] = "Start-Process -FilePath " + Quote(relaunch);
-		return string.Join("; ", (ReadOnlySpan<string?>)buffer);
-		static string Quote(string text)
-		{
-			return "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'";
-		}
+        return UpdatePatch.PrepareInstall(archive, installedFolder, log, processId, relaunch);
 	}
 
 	public static string InstallAfterExitCommand(string installer, string log, int processId, string relaunch)

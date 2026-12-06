@@ -514,8 +514,8 @@ public partial class App : Application
 			if (downloadedPath != null)
 			{
 				_installerToRun = downloadedPath;
-				RunInstallerIfAsked();
-				(MainWindow as MainWindow)?.QuitNow();
+				if (RunInstallerIfAsked()) (MainWindow as MainWindow)?.QuitNow();
+                else MessageBox.Show(Strings.Get("AppUpdate.Failed"), Strings.Get("AppUpdate.Title"));
 				return;
 			}
 		}
@@ -529,11 +529,11 @@ public partial class App : Application
 		}
 	}
 
-	private void RunInstallerIfAsked()
+	private bool RunInstallerIfAsked()
 	{
 		if (_installerToRun == null || !File.Exists(_installerToRun))
 		{
-			return;
+			return false;
 		}
 		string installerToRun = _installerToRun;
 		_installerToRun = null;
@@ -543,14 +543,16 @@ public partial class App : Application
 			string relaunch = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "nexora.exe");
 			string text = (installerToRun.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? UpdateService.ReplaceFilesAfterExitCommand(installerToRun, AppContext.BaseDirectory, log, Environment.ProcessId, relaunch) : UpdateService.InstallAfterExitCommand(installerToRun, log, Environment.ProcessId, relaunch));
 			Breadcrumb("scheduling installer " + installerToRun);
-			Process.Start(new ProcessStartInfo("powershell.exe")
+			using var process = Process.Start(new ProcessStartInfo("powershell.exe")
 			{
-				Arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + text + "\"",
+				Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
+                    Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(text)),
 				UseShellExecute = false,
 				CreateNoWindow = true
 			});
+                return process != null;
 		}
-		catch (Exception ex) when ((ex is Win32Exception || ex is InvalidOperationException || ex is IOException) ? true : false)
+		catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or FormatException)
 		{
 			ServiceProvider? services = _services;
 			if (services != null)
@@ -558,6 +560,7 @@ public partial class App : Application
 				services.GetService<IAppLogger>()?.Log(LogLevel.Warning, "The update installer could not be scheduled.", ex);
 			}
 		}
+		return false;
 	}
 
 	private void RelaunchIfAsked()

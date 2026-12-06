@@ -1,4 +1,4 @@
-﻿param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
+param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
 # Publishes the application and packs it into installer\payload.zip (the embedded setup payload).
 # Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File installer\_zip.ps1
 $ErrorActionPreference = 'Stop'
@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
 # RuntimeIdentifier/win-x64 + SelfContained live in nexora.csproj, so a plain publish
 # bundles coreclr/hostfxr and the WPF runtime next to nexora.exe.
-& dotnet publish $proj -c Release -r ('win-' + $Architecture) ('-p:PlatformTarget=' + $Architecture) -o $dist --nologo -p:NuGetAudit=false -m:1 -nodeReuse:false
+& dotnet publish $proj -c Release -r ('win-' + $Architecture) '-p:PlatformTarget=AnyCPU' -o $dist --nologo -p:NuGetAudit=false -m:1 -nodeReuse:false
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
 foreach ($need in @('nexora.exe', 'config\branding.json', 'singbox\sing-box.exe', 'xray\xray.exe', 'dnstt\dnstt-client.exe', 'licenses\dnstt-COPYING.txt')) {

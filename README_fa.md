@@ -31,8 +31,8 @@
 
 | سیستم شما | فایل نصب |
 | ---: | ---: |
-| **ویندوز ۶۴ بیتی** — مناسب بیشتر کامپیوترها | [**دانلود نسخهٔ x64 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x64.exe) |
-| **ویندوز ۳۲ بیتی** | [**دانلود نسخهٔ x86 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x86.exe) |
+| **ویندوز ۶۴ بیتی** — مناسب بیشتر کامپیوترها | [**دانلود نسخهٔ x64 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.4/Nexora-Setup-0.9.4-x64.exe) |
+| **ویندوز ۳۲ بیتی** | [**دانلود نسخهٔ x86 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.4/Nexora-Setup-0.9.4-x86.exe) |
 
 پیش‌نیاز .NET همراه فایل نصب است؛ نیازی به نصب جداگانهٔ آن نداری.
 

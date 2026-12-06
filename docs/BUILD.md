@@ -2,9 +2,9 @@
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Download 0.9.3
+## Download 0.9.4
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x86.exe). Verify downloads against `SHA256SUMS.txt` on the [release page](https://github.com/hamidkiller-u/nexora-windows/releases/tag/v0.9.3).
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.4/Nexora-Setup-0.9.4-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.4/Nexora-Setup-0.9.4-x86.exe). Verify downloads against `SHA256SUMS.txt` on the [release page](https://github.com/hamidkiller-u/nexora-windows/releases/tag/v0.9.4).
 
 ## Build
 
@@ -61,3 +61,7 @@ The project owner has not selected a source-code licence in this preview. Third-
 See [the Android handoff](ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
 
 System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping measures only the TCP connection latency and sends no speed-test traffic. Best selects the reachable server with the lowest measured latency. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.
+
+## Small in-app updates
+
+See [UPDATES.md](UPDATES.md) for base-version file inventories, changed-file ZIP generation, rollback and publication. Normal compatible updates carry changed files, rather than re-downloading the complete runtime and cores.

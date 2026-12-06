@@ -14,7 +14,9 @@
     <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
   </PropertyGroup>
   <PropertyGroup />
-  <ItemGroup />
+  <ItemGroup>
+    <EmbeddedResource Include="Nexora.Infrastructure.Update/ApplyPatch.ps1" LogicalName="Nexora.Update.ApplyPatch.ps1" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <ProjectReference Include="..\Nexora.Core\Nexora.Core.csproj" />

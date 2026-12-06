@@ -32,9 +32,9 @@ public sealed class SettingsCoordinator(ISettingsStore store) : IDisposable
 				return _current;
 			}
 			AppSettings appSettings = await _store.LoadAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			AppSettings appSettings2 = (_current = appSettings.Migrated().WithSampleSources(appSettings.Language, DateTimeOffset.UtcNow));
+			AppSettings appSettings2 = (_current = appSettings.Migrated().WithSampleSources(appSettings.Language, DateTimeOffset.UtcNow).WithConsolidatedManualGroups());
 			_loaded = true;
-			if (appSettings.Subscriptions != appSettings2.Subscriptions)
+			if (appSettings != appSettings2)
 			{
 				await _store.SaveAsync(appSettings2, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			}

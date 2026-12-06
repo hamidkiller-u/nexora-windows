@@ -171,6 +171,8 @@ public sealed record AppSettings
 		};
 	}
 
+	public bool ManualBatchGroupsMigrated { get; init; }
+
 	public bool SamplesSeeded { get; init; }
 
 	public const int CurrentSampleSourcesVersion = 2;

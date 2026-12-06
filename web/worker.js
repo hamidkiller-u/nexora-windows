@@ -4,9 +4,9 @@ import app from './app.js.txt';
 import windowsCss from './windows.css';
 import updateManifest from './windows-update.json.txt';
 
-const RELEASE = 'https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/';
+const RELEASE_ROOT = 'https://github.com/hamidkiller-u/nexora-windows/releases/download/';
 // This commit is replaced with the publication commit before deployment.
-const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/MEDIA_COMMIT/docs/assets/';
+const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/df0914cf7e2af477115d1ee80e386bc1e5a9133e/docs/assets/';
 
 function protect(response) {
   const result = new Response(response.body, response);
@@ -31,13 +31,13 @@ export default {
       if (path === '/app.js') return text(request, app, 'text/javascript');
       if (path === '/windows.css') return text(request, windowsCss, 'text/css');
       if (path === '/windows-update.json') return text(request, updateManifest, 'application/json', 'no-cache, no-store, must-revalidate');
-      const match = /^\/downloads\/(Nexora-Setup-0\.9\.3-(?:x64|x86)\.exe)$/.exec(path);
+      const match = /^\/downloads\/(Nexora-Setup-(\d+\.\d+\.\d+)-(?:x64|x86)\.exe|Nexora-Windows-Update-\d+\.\d+\.\d+-to-(\d+\.\d+\.\d+)-(?:x64|x86|any)\.zip)$/.exec(path);
       if (match) {
         const headers = new Headers();
         for (const name of ['Range', 'If-Range', 'If-None-Match']) {
           if (request.headers.has(name)) headers.set(name, request.headers.get(name));
         }
-        const upstream = await fetch(RELEASE + match[1], {method: request.method, headers, redirect: 'follow'});
+        const upstream = await fetch(RELEASE_ROOT + 'v' + (match[2] || match[3]) + '/' + match[1], {method: request.method, headers, redirect: 'follow'});
         const result = protect(upstream);
         result.headers.set('Content-Type', 'application/octet-stream');
         result.headers.set('Content-Disposition', 'attachment; filename="' + match[1] + '"');

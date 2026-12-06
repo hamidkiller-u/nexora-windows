@@ -1,12 +1,20 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace Nexora.Core.Models;
 
 public sealed record UpdateManifest
 {
+    [JsonPropertyName("deltas")]
+    public IReadOnlyList<UpdateDelta> Deltas { get; init; } = Array.Empty<UpdateDelta>();
+
+    public UpdateDelta? SelectDelta(Version running, bool is64Bit) => Deltas.FirstOrDefault(p =>
+        p.IsUsable() && System.Version.TryParse(p.FromVersion, out var from) && Normalise(from) == Normalise(running) &&
+        (p.Architecture == (is64Bit ? "x64" : "x86") || p.Architecture == "any"));
+
 	[JsonPropertyName("version")]
 	public string Version { get; init; } = string.Empty;
 
@@ -56,7 +64,7 @@ public sealed record UpdateManifest
 	{
 		get
 		{
-			if (!string.IsNullOrWhiteSpace(AppUrl) && AppSha256.Length == 64 && AppSize > 0)
+			if (!string.IsNullOrWhiteSpace(AppUrl) && AppSha256.Length == 64 && AppSha256.All(Uri.IsHexDigit) && AppSize > 0)
 			{
 				return AppUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 			}
@@ -125,4 +133,15 @@ public sealed record UpdateManifest
 	{
 		return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
 	}
+}
+
+public sealed record UpdateDelta
+{
+    [JsonPropertyName("fromVersion")] public string FromVersion { get; init; } = string.Empty;
+    [JsonPropertyName("architecture")] public string Architecture { get; init; } = string.Empty;
+    [JsonPropertyName("url")] public string Url { get; init; } = string.Empty;
+    [JsonPropertyName("sha256")] public string Sha256 { get; init; } = string.Empty;
+    [JsonPropertyName("size")] public long Size { get; init; }
+    public bool IsUsable() => Size > 0 && Size <= 262144000 && Sha256.Length == 64 && Sha256.All(Uri.IsHexDigit) &&
+        Uri.TryCreate(Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }
