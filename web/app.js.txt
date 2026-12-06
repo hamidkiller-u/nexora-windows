@@ -164,7 +164,7 @@ function setLanguage(language) {
   );
   document.querySelector('meta[name="description"]').content = english
     ? "Nexora for Android and Windows. Download Windows 0.9.7 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۵ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۷ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

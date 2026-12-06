@@ -25,7 +25,9 @@ def main():
         url=path if path.startswith('https://') else 'https://api.github.com/repos/'+args.repository+path
         data=json.dumps(body).encode() if isinstance(body,dict) else body
         headers={'User-Agent':'Nexora-installer-publication','Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':kind,'Cache-Control':'no-cache'}
-        with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers,method=method),timeout=600) as response:return json.load(response)
+        with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers,method=method),timeout=600) as response:
+            content=response.read()
+            return json.loads(content) if content else None
     releases=request('/releases?per_page=100')
     release=next((r for r in releases if r['tag_name']=='v'+args.version),None)
     if release is None:
@@ -34,6 +36,9 @@ def main():
     existing={a['name']:a for a in request('/releases/'+str(release['id'])+'/assets')}
     if not set(existing)<=expected:raise ValueError('Unexpected public asset; refusing mixed publication')
     for p in paths:
+        if p.name in existing and existing[p.name].get('state')=='starter' and existing[p.name].get('digest') is None:
+            request('/releases/assets/'+str(existing[p.name]['id']),'DELETE')
+            del existing[p.name]
         if p.name in existing:
             if existing[p.name].get('digest')!=hashes[p.name]:raise ValueError('Existing draft installer differs')
             continue
