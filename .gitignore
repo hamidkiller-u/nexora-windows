@@ -1,4 +1,4 @@
-﻿# Build products and vendor binaries are release assets, not source history.
+# Build products and vendor binaries are release assets, not source history.
 **/bin/
 **/obj/
 dist/
@@ -36,3 +36,7 @@ credentials.dat
 
 assets/x86/
 installer/payload-*.zip
+
+# Local Python tooling caches
+__pycache__/
+*.pyc
