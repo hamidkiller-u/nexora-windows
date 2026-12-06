@@ -1,0 +1,10 @@
+fc10206db65ee717199cf209900b8779f0e6dd2ce171484b0d6938e3faafd30e  Nexora-Setup-0.9.5-x64.exe
+eb30fc99218417b056ee66864d0899b6580833901a850ee99945d3811c69af23  Nexora-Setup-0.9.5-x86.exe
+9d5f58057ab3a68aec8fff26dc7c150fbc7a2008aa3f3eed9e53460fa18fc027  Nexora-Windows-Files-x64.json
+6d38789a10bcf72122e5b38ffa856546d5155ce094bd708b55854afc2ab4f30f  Nexora-Windows-Files-x86.json
+14084d6480ad2b53fca24601354de4310952b28fee15903d2fcee55faeff8433  Nexora-Windows-Source-0.9.5.zip
+cb6a9375b3b02e3e5323120dcd2269a1d286026a3914c4269ddd2079c9c04858  Nexora-Windows-Update-0.9.3-to-0.9.5-any.zip
+b6e6072ef64a540fc3ed0d48bf8403037246a06524c6cf20c68e683a48ff67c7  Nexora-Windows-Update-0.9.4-to-0.9.5-any.zip
+cc7abe7f4924195dde3ebf345ace59c5265bc5fe3be55fa875d36b8066825f13  Nexora-Windows-Update-0.9.4-to-0.9.5-x64.zip
+2dd9e847036a1900ba12023d916ec1584c01cc52da5bcbc314000f1def160746  Nexora-Windows-Update-0.9.4-to-0.9.5-x86.zip
+d2dc1f2b0cd1f12426e0efd1fa6dde114d75e0e0ddc852518a787cd6f28b63a8  windows-update.json

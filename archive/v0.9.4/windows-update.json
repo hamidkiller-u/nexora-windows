@@ -1,0 +1,26 @@
+{
+  "version": "0.9.4",
+  "mandatory": false,
+  "notes": "ورود گروهی کانفیگ‌ها در یک گروه، اصلاح گروه‌های پیش‌فرض تکراری و آپدیت کم‌حجم داخل برنامه. / Bulk import into one group; repair duplicate default groups; verified changed-file updates with rollback.",
+  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.4-x64.exe",
+  "sha256X64": "62b59cae4db1d849624844a1866599c0bd44147aa9a94d2681566fa40ca85d56",
+  "sizeX64": 110932992,
+  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.4-x86.exe",
+  "sha256X86": "b644f904c05eb8f6d40291d646185bbc0629295d8131fd9d5f688e0a926d0ccc",
+  "sizeX86": 104340992,
+  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.4-x64.exe",
+  "sha256": "62b59cae4db1d849624844a1866599c0bd44147aa9a94d2681566fa40ca85d56",
+  "size": 110932992,
+  "appUrl": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.4-any.zip",
+  "appSha256": "ad932e5b734edef4991c5cf27b84ea94fbe00aa223bf7368908ae66bb9372b33",
+  "appSize": 1528983,
+  "deltas": [
+    {
+      "fromVersion": "0.9.3",
+      "architecture": "any",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.4-any.zip",
+      "sha256": "ad932e5b734edef4991c5cf27b84ea94fbe00aa223bf7368908ae66bb9372b33",
+      "size": 1528983
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": "0.9.6",
+  "mandatory": false,
+  "notes": "اصلاح ذخیره تنظیمات و نمایش خطا، بازیابی کامل تم شخصی، پورت فارسی و عربی و ترجمه بهتر نام سرورها. / Fix settings persistence, saved appearance and multilingual labels.",
+  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.6-x64.exe",
+  "sha256X64": "268b86e07d098e58f4657c081dc0891764ea9e4a3e90bfe49952460efc859db2",
+  "sizeX64": 110938112,
+  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.6-x86.exe",
+  "sha256X86": "b6d2036f115a53b61ca7f4b26c04e5543e3223ec69382e00a0b511baecfda895",
+  "sizeX86": 104344576,
+  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.6-x64.exe",
+  "sha256": "268b86e07d098e58f4657c081dc0891764ea9e4a3e90bfe49952460efc859db2",
+  "size": 110938112,
+  "appUrl": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.6-any.zip",
+  "appSha256": "fb0bf04584a6906a36203f668eed21cdf5c68131d8345033bf1c454022851d9e",
+  "appSize": 1531873,
+  "deltas": [
+    {
+      "fromVersion": "0.9.3",
+      "architecture": "any",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.6-any.zip",
+      "sha256": "fb0bf04584a6906a36203f668eed21cdf5c68131d8345033bf1c454022851d9e",
+      "size": 1531873
+    },
+    {
+      "fromVersion": "0.9.4",
+      "architecture": "any",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.6-any.zip",
+      "sha256": "b31e85fe3e62b542dabed082f0dcb30cd779904c82e0ffa202c27bb07c503b47",
+      "size": 1531794
+    },
+    {
+      "fromVersion": "0.9.5",
+      "architecture": "any",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.6-any.zip",
+      "sha256": "d484bc2f27b8d3bc2a693a6f799f54c077f55b2aa600a78be3fcf96945f787a4",
+      "size": 1531792
+    }
+  ]
+}
