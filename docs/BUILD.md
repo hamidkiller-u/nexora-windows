@@ -2,9 +2,9 @@
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Download 0.9.8
+## Download 0.9.9
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 
 ## Build
 
@@ -60,7 +60,7 @@ The project owner has not selected a source-code licence in this preview. Third-
 
 See [the Android handoff](ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
 
-System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Quality tests launch isolated loopback proxies, verify three HTTPS responses and download at most 256 KiB per configuration. The quality score includes successful responses, throughput, response time and jitter. Tests run on demand with at most three cores at once. Best ranks measured quality and verifies the selected connection, trying up to three candidates. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.
+System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping tests launch isolated loopback proxies, race two empty HTTPS 204 endpoints and report the first valid response time. They perform no speed downloads. Tests run on demand with at most four cores at once and incremental results. Best reuses pings measured within two minutes, ranks verified response time and verifies the selected connection, trying up to three candidates. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.
 
 ## Small in-app updates
 

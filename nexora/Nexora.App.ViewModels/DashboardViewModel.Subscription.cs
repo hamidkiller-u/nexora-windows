@@ -40,11 +40,15 @@ public sealed partial class DashboardViewModel
         BusyMessage=Strings.Format("Servers.TestingCount",rows.Length);
         try
         {
-            foreach(var result in await _health.CheckManyAsync(rows.Select(r=>r.Server),16,_refreshCts.Token))
+            var token = _refreshCts.Token;
+            void ApplyResult(Nexora.Core.Models.ServerHealth result)
             {
+                if (token.IsCancellationRequested || !IsRefreshing) return;
                 _healthByServerId[result.ServerId]=result;
-                foreach(var row in rows.Where(r=>r.Server.Id==result.ServerId))row.ApplyHealth(result);
+                foreach(var row in rows.Where(r=>r.Server.Id==result.ServerId)) { row.ApplyHealth(result); row.IsPinging=false; }
             }
+            var progress = new Progress<Nexora.Core.Models.ServerHealth>(ApplyResult);
+            foreach(var result in await _health.CheckManyAsync(rows.Select(r=>r.Server),16,token,progress)) ApplyResult(result);
             LastRefreshText=Strings.Format("Servers.LastPing",DateTime.Now.ToString("HH:mm:ss"));
             ApplyFilter();
         }

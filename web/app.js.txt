@@ -44,7 +44,7 @@ const translations = {
       "Import from clipboard, QR, file or a subscription. Multi-profile transfers stay together in one configuration group.",
     f3Title: "Choose with a little more clarity",
     f3Body:
-      "Measure HTTPS response through the configuration itself. Compare latency, failed requests and download throughput separately, then choose a verified connection.",
+      "Test response time through each configuration and see the result in milliseconds. Choose a reachable connection with a lower ping.",
     f4Title: "Decide what goes where",
     f4Body:
       "Choose direct routes for specific apps and domains, select your DNS, and optionally route Iranian destinations directly.",
@@ -108,21 +108,21 @@ Object.assign(translations.en, {
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.8 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.8",
+  "a4": "Yes. Nexora for Windows 0.9.9 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.9",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
   "windowsGithub": "Features and guide on GitHub ↗",
   "windowsNote": "Choose 64-bit for most PCs. Run the EXE and follow the installation steps.",
   "winTitle": "Your connection.\nNow on your desktop.",
-  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, quality-based server selection, and QR, link or file transfers.",
+  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, HTTP ping testing, and QR, link or file transfers.",
   "winGet": "Download for Windows",
   "winWatch": "30 seconds with Nexora for Windows",
   "winQrTitle": "Take your configs with you",
   "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
-  "winPingTitle": "Choose by quality",
-  "winPingBody": "Compare verified internet access, download speed, failed requests and response stability. Best chooses by measured quality.",
+  "winPingTitle": "Test ping",
+  "winPingBody": "Check response time through each configuration and see the result in milliseconds. No speed-test downloads.",
   "winThemeTitle": "Make it yours",
   "winThemeBody": "Multiple themes, six server layouts, and Persian and English interfaces. A clear view that fits your style.",
   "winModeTitle": "Choose your connection mode",
@@ -164,8 +164,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.8 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۸ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.9 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۹ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

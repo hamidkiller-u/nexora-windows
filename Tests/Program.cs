@@ -23,6 +23,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--theme-preview-check") { ProductVisualChecks.CheckThemePreview(args[1]); return; }
         if (args.Length == 3 && args[0] == "--private-tun") { TunChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if (args.Length == 3 && args[0] == "--private-quality") { QualityChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if(args.Length==2 && args[0]=="--audit-check") {

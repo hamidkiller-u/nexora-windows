@@ -359,7 +359,7 @@ public partial class App : Application
 		services.AddSingleton<SettingsCoordinator>();
 		services.AddSingleton<ISecureStorage, DpapiSecureStorage>();
 		services.AddSingleton<ISystemProxyManager, WindowsSystemProxyManager>();
-		services.AddSingleton<IHealthChecker>(sp => new QualityHealthChecker(sp.GetRequiredService<IAppLogger>(), () => sp.GetRequiredService<SettingsCoordinator>().Current.ToVpnOptions()));
+		services.AddSingleton<IHealthChecker>(sp => new HttpPingHealthChecker(sp.GetRequiredService<IAppLogger>(), () => sp.GetRequiredService<SettingsCoordinator>().Current.ToVpnOptions()));
 		services.AddSingleton<IConnectivityVerifier, HttpConnectivityVerifier>();
 		services.AddSingleton<IVpnEngine, SingBoxEngine>();
 		services.AddSingleton<ServerScorer>();

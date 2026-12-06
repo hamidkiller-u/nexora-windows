@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Nexora.App.Localization;
@@ -39,7 +39,7 @@ internal static class FastProxyChecks
         check(second.State == ConnectionState.Disconnected && !second.Snapshot.TrafficVerified,
             "Late background results cannot revive a disconnected session");
         Strings.Use(AppLanguage.Persian);
-        check(Strings.Get("Servers.Ping") == "تست کیفیت" && Strings.Get("Servers.Unreachable") == "بدون پاسخ",
+        check(Strings.Get("Servers.Ping") == "تست پینگ" && Strings.Get("Servers.Unreachable") == "بدون پاسخ",
             "Persian ping controls stay concise and unverified results are named clearly");
         foreach (string label in new[] {"nim baha 1.2","NimBaha 1.2","nim-baha 1.2","nim_baha 1.2","نیم‌بها 1.2","نیمبها 1.2","نیم بها 1.2"})
             check(Countries.LocaliseQualifier(label) == "نیم بها 1.2", "Half-price label is normalised while preserving 1.2: " + label);
@@ -50,14 +50,14 @@ internal static class FastProxyChecks
         check(row.LatencyText == "20 ms" && row.SignalBars == 4, "Successful latency appears without a download or traffic-verification flag");
         row.ApplyHealth(new ServerHealth {ServerId=server.Id,Status=ServerHealthStatus.Degraded,Latency=TimeSpan.FromMilliseconds(300),TrafficVerified=true,DownloadBytesPerSecond=1000});
         check(row.LatencyText == "300 ms" && row.SignalBars == 2 && row.Quality == "Fair", "Latency quality ignores historic throughput measurements");
-        check(Strings.Get("Servers.Ping") == "Test quality" && !Strings.Get("Servers.Ping").Contains("TCP", StringComparison.OrdinalIgnoreCase),
+        check(Strings.Get("Servers.Ping") == "Test ping" && !Strings.Get("Servers.Ping").Contains("TCP", StringComparison.OrdinalIgnoreCase),
             "Ping control uses a short label without technical implementation details");
         var fast = server with {Id="fast-throughput"};
         var now=DateTimeOffset.UtcNow;
         var health = new Dictionary<string,ServerHealth> {
             [server.Id]=new() {ServerId=server.Id,Status=ServerHealthStatus.Healthy,Latency=TimeSpan.FromMilliseconds(10),LastCheckedUtc=now,TrafficVerified=true,DownloadBytesPerSecond=1000},
             [fast.Id]=new() {ServerId=fast.Id,Status=ServerHealthStatus.Healthy,Latency=TimeSpan.FromMilliseconds(300),LastCheckedUtc=now,TrafficVerified=true,DownloadBytesPerSecond=1000000} };
-        check(FastestServer.Select(new[]{server,fast},id=>health[id],now)?.Id == fast.Id, "Best server prefers verified throughput over a low ping with poor throughput");
+        check(FastestServer.Select(new[]{server,fast},id=>health[id],now)?.Id == server.Id, "Best server selects verified ping without speed scores");
         check(FastestServer.Select(new[]{server,fast},id=>health[id] with {TrafficVerified=false,DownloadBytesPerSecond=null},now)?.Id == server.Id,
             "Best server works with latency alone");
         await LatencyOnly(check);

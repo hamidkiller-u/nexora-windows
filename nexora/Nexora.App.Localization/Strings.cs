@@ -1783,8 +1783,8 @@ public sealed class Strings : INotifyPropertyChanged
         English["BestLocation"] = "Best measured server";
         Persian["BestLocation"] = "بهترین سرور سنجیده‌شده";
 
-        English["Servers.MeasuringQuality"] = "Measuring real traffic and download on up to three candidates…";
-        Persian["Servers.MeasuringQuality"] = "سنجش ترافیک واقعی و سرعت دانلود حداکثر سه گزینه…";
+        English["Servers.MeasuringQuality"] = "Checking connection response…";
+        Persian["Servers.MeasuringQuality"] = "بررسی پاسخ اتصال…";
 
         English["Servers.Ping"] = "Test ping";
         Persian["Servers.Ping"] = "تست پینگ";
@@ -1912,16 +1912,22 @@ public sealed class Strings : INotifyPropertyChanged
         English["Status.CheckingTraffic"] = "Checking internet access…"; Persian["Status.CheckingTraffic"] = "در حال بررسی دسترسی به اینترنت…";
         English["Status.TrafficUnconfirmed"] = "No internet response. Try another server or refresh the subscription.";
         Persian["Status.TrafficUnconfirmed"] = "اینترنت پاسخ نمی‌دهد؛ سرور دیگری را امتحان یا ساب را بروزرسانی کنید.";
-        English["Servers.Ping"] = "Test quality"; Persian["Servers.Ping"] = "تست کیفیت";
+        English["Servers.Ping"] = "Test ping"; Persian["Servers.Ping"] = "تست پینگ";
         English["Servers.Pinging"] = "Testing…"; Persian["Servers.Pinging"] = "در حال تست…";
-        English["Servers.LastPing"] = "Quality checked {0}"; Persian["Servers.LastPing"] = "آخرین تست کیفیت: {0}";
+        English["Servers.LastPing"] = "Last ping: {0}"; Persian["Servers.LastPing"] = "آخرین تست پینگ: {0}";
         English["Servers.Unreachable"] = "No response"; Persian["Servers.Unreachable"] = "بدون پاسخ";
         English["Subs.LastUpdated"] = "Subscription updated {0}"; Persian["Subs.LastUpdated"] = "آخرین بروزرسانی ساب: {0}";
-        English["Servers.SortPing"] = "Quality"; Persian["Servers.SortPing"] = "کیفیت";
+        English["Servers.SortPing"] = "Ping"; Persian["Servers.SortPing"] = "پینگ";
         English["Quality.NoSpeed"] = "speed unavailable"; Persian["Quality.NoSpeed"] = "سرعت نامشخص";
         English["Quality.Loss"] = "{0}% requests failed"; Persian["Quality.Loss"] = "{0}٪ درخواست ناموفق";
-        English["Ping.Failed"] = "Quality test failed. Try again."; Persian["Ping.Failed"] = "تست کیفیت انجام نشد؛ دوباره تلاش کنید.";
+        English["Ping.Failed"] = "Ping test failed. Try again."; Persian["Ping.Failed"] = "تست پینگ انجام نشد؛ دوباره تلاش کنید.";
         English["SubCard.Consumed"] = "Used"; Persian["SubCard.Consumed"] = "مصرف‌شده";
+        English["SubCard.Expired"] = "Expired"; Persian["SubCard.Expired"] = "منقضی‌شده";
+        English["SubCard.LessThanDay"] = "Less than a day left"; Persian["SubCard.LessThanDay"] = "کمتر از یک روز باقی‌مانده";
+        English["SubCard.DaysHours"] = "{0} days {1} h left"; Persian["SubCard.DaysHours"] = "{0} روز و {1} ساعت باقی‌مانده";
+        English["SubCard.Hours"] = "{0} h left"; Persian["SubCard.Hours"] = "{0} ساعت باقی‌مانده";
+        English["SubCard.HoursMinutes"] = "{0} h {1} min left"; Persian["SubCard.HoursMinutes"] = "{0} ساعت و {1} دقیقه باقی‌مانده";
+        English["SubCard.Minutes"] = "{0} min left"; Persian["SubCard.Minutes"] = "{0} دقیقه باقی‌مانده";
         English["SubCard.Total"] = "Total allowance"; Persian["SubCard.Total"] = "حجم کل";
         English["SubCard.Percent"] = "{0}% used"; Persian["SubCard.Percent"] = "{0}٪ مصرف‌شده";
         English["Settings.RestartNeeded"] = "Saving and restarting…"; Persian["Settings.RestartNeeded"] = "در حال ذخیره و راه‌اندازی مجدد…";

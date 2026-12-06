@@ -1,11 +1,12 @@
 using System;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Nexora.App.Localization;
 using Nexora.Core.Configuration;
 using Nexora.Core.Models;
 
 namespace Nexora.App.ViewModels;
 
-public sealed class SubscriptionCardViewModel(SubscriptionSource source, SubscriptionInfo info, int count)
+public sealed class SubscriptionCardViewModel(SubscriptionSource source, SubscriptionInfo info, int count) : ObservableObject
 {
     public string SourceId => source.Id;
     public string Title => info.AccountName ?? source.Name;
@@ -21,6 +22,22 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
     public string Volume => info.TotalBytes is > 0 && info.UsedBytes.HasValue
         ? Strings.Format("SubCard.Used",Size(info.UsedBytes.Value),Size(info.TotalBytes.Value))
         : info.RemainingBytes.HasValue?Strings.Format("SubCard.Remaining",Size(info.RemainingBytes.Value)):Strings.Get("SubCard.NoVolume");
-    public string Expiry => info.ExpiresUtc is {} time ? Strings.Format("SubCard.Days",Math.Max(0,(int)Math.Ceiling((time-DateTimeOffset.UtcNow).TotalDays))) : Strings.Get("SubCard.NoExpiry");
+    public string Expiry => FormatExpiry(info, DateTimeOffset.UtcNow);
+    public void RefreshExpiry() => OnPropertyChanged(nameof(Expiry));
+    public static string FormatExpiry(SubscriptionInfo info, DateTimeOffset now)
+    {
+        if (info.ExpiresUtc is not {} expiry) return Strings.Get("SubCard.NoExpiry");
+        var remaining = expiry - now;
+        if (remaining <= TimeSpan.Zero) return Strings.Get("SubCard.Expired");
+        if (info.ExpiryIsApproximate)
+            return remaining.TotalDays <= 1 ? Strings.Get("SubCard.LessThanDay")
+                : Strings.Format("SubCard.Days", (int)Math.Ceiling(remaining.TotalDays));
+        // Round once in minutes so an exact hour never appears as 1 h 60 min.
+        int minutes = (int)Math.Ceiling(remaining.TotalMinutes);
+        int days = minutes / 1440, hours = minutes % 1440 / 60, rest = minutes % 60;
+        if (days > 0) return hours > 0 ? Strings.Format("SubCard.DaysHours", days, hours) : Strings.Format("SubCard.Days", days);
+        if (hours > 0) return rest > 0 ? Strings.Format("SubCard.HoursMinutes", hours, rest) : Strings.Format("SubCard.Hours", hours);
+        return Strings.Format("SubCard.Minutes", minutes);
+    }
     private static string Size(long bytes) => ByteSize.Number(bytes)+" "+ByteSize.Unit(bytes);
 }

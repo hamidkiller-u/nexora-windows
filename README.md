@@ -24,12 +24,12 @@ Nexora brings configurations, subscriptions and connections together in a Window
 
 ## Download
 
-**Version 0.9.8 · Windows 10 / 11**
+**Version 0.9.9 · Windows 10 / 11**
 
 | Your Windows PC | Installer |
 | :--- | :--- |
-| **64-bit Windows** — most modern PCs | [**Download Windows x64 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x64.exe) |
-| **32-bit Windows** | [**Download Windows x86 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.8/Nexora-Setup-0.9.8-x86.exe) |
+| **64-bit Windows** — most modern PCs | [**Download Windows x64 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x64.exe) |
+| **32-bit Windows** | [**Download Windows x86 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x86.exe) |
 
 The .NET desktop runtime is bundled with the installer. You do not need to install it separately.
 
@@ -39,7 +39,7 @@ The .NET desktop runtime is bundled with the installer. You do not need to insta
 
 - **Configurations in one place.** Import subscription URLs, individual configuration links, and supported Clash, sing-box and Xray formats. Organise servers into groups and keep favourites close.
 - **QR, link or file transfer.** Share selected configurations, groups or original subscription links with compatible Nexora clients. No shared network or cloud account is needed. Preview incoming items before adding them.
-- **Choose by quality.** Test real internet access, download speed, request failures and response stability through each configuration. Best ranks measured quality and verifies the connection.
+- **Test ping.** Quickly measure HTTPS response through each configuration in milliseconds. Results appear as they finish; Best uses the lowest verified ping. No speed-test downloads.
 - **Your connection mode.** Use System Proxy or whole-system TUN, with DNS settings and routing rules for your connection.
 - **Make it yours.** Multiple themes, six server layouts, and Persian and English interfaces with server-name translations.
 - **Multiple protocols.** VLESS, VMess, Trojan, Shadowsocks and other supported protocols through sing-box and Xray. DNSTT integration and OpenVPN profile support are included. [See protocol details](docs/PROTOCOLS.md).

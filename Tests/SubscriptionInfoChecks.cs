@@ -20,6 +20,20 @@ internal static class SubscriptionInfoChecks
         check(info.TotalBytes==53687091200 && info.UsedBytes==3221225472 && info.RemainingBytes==50465865728 && info.ExpiresUtc!.Value.ToUnixTimeSeconds()==now.AddDays(22).ToUnixTimeSeconds(),"Standard subscription headers take precedence for actual usage and expiry");
         check(!SubscriptionInfoParser.IsSummaryLabel("Germany1 نیم بها") && SubscriptionInfoParser.IsSummaryLabel("19.22 GB 11d"),"Subscription counters are separated from real country server labels");
         check(!SubscriptionInfoParser.Parse(new[]{"DE Germany1"},"total=oops; expire=999999999999999999999999;upload=-1").HasDetails,"Invalid subscription counters do not fabricate account details");
+        var zero = SubscriptionInfoParser.Parse(new[]{"⏳: 0 DAY"}, $"expire={now.AddHours(5).AddMinutes(12).ToUnixTimeSeconds()}", now);
+        check(!zero.ExpiryIsApproximate && zero.ExpiresUtc > now, "An exact expiry header preserves the hours hidden by a zero-day counter");
+        var relative = SubscriptionInfoParser.Parse(new[]{"۰ روز و ۵ ساعت و ۱۲ دقیقه"}, observed:now);
+        check(relative.ExpiresUtc == now.AddHours(5).AddMinutes(12) && !relative.ExpiryIsApproximate,
+            "Persian hour and minute counters survive zero remaining days");
+        var unknown = SubscriptionInfoParser.Parse(new[]{"⏳: 0 DAY"}, observed:now);
+        Nexora.App.Localization.Strings.Use(AppLanguage.English);
+        check(Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero, now).StartsWith("5 h 12 min"),
+            "The subscription card displays actual hours and minutes below one day");
+        check(Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(unknown, now).Contains("Less than a day"),
+            "A rounded zero-day counter does not invent an exact expiry or claim the service expired");
+        check(Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero with { ExpiresUtc=now.AddSeconds(30) },now)=="1 min left"
+            && Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero with { ExpiresUtc=now },now)=="Expired",
+            "Sub-hour and expired subscriptions have distinct accurate states");
         var source=new SubscriptionSource{Id="meta-source",Name="demo",Kind=SubscriptionKind.Url,Value="https://example.invalid/sub"};
         using var http=new HttpClient(new Handler(sample,header));
         var provider=new SubscriptionServerProvider(http,new Logger()){Sources=new[]{source}};

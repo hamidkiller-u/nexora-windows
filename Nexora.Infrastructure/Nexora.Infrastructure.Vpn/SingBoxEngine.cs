@@ -166,7 +166,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				await WriteRuleSetIfChangedAsync(options, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			}
 			await File.WriteAllTextAsync(_configPath, configJson, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			HashSet<string> before = TunAdapterIds(mustBeUp: true);
+			HashSet<string> before = options.Mode == TunnelMode.Tun ? TunAdapterIds(mustBeUp: true) : new HashSet<string>();
 			Process process = StartCore(executable, _configPath);
 			if (options.Mode != TunnelMode.Tun)
 			{

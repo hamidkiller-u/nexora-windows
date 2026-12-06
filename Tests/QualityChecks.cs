@@ -20,27 +20,23 @@ internal static class QualityChecks
         var handler = new Handler();
         using var client = new HttpClient(handler);
         var urls = new[] { new Uri("https://example.invalid/check") };
-        var download = new Uri("https://example.invalid/download");
-        var healthy = await QualityHealthChecker.MeasureAsync("healthy", client, urls, download, default);
-        check(healthy.TrafficVerified && healthy.PacketLoss == 0 && healthy.DownloadBytesPerSecond > 0 && handler.Downloads == 1,
-            "Quality test verifies three HTTP responses and a bounded download");
+        var healthy = await HttpPingHealthChecker.MeasureAsync("healthy", client, urls, default);
+        check(healthy.TrafficVerified && healthy.Latency.HasValue && handler.Calls == 1 && healthy.DownloadBytesPerSecond == null,
+            "HTTP ping verifies an empty response without a speed download or repeated sampling");
         handler.Portal = true;
-        var portal = await QualityHealthChecker.MeasureAsync("portal", client, urls, download, default);
-        check(!portal.TrafficVerified && portal.Status == ServerHealthStatus.Offline && portal.DownloadBytesPerSecond == null && handler.Downloads == 1,
+        var portal = await HttpPingHealthChecker.MeasureAsync("portal", client, urls, default);
+        check(!portal.TrafficVerified && portal.Status == ServerHealthStatus.Offline,
             "A reachable port serving a login page does not qualify as working internet");
-        handler.Portal = false; handler.FailOne = true; handler.Calls = 0;
-        var partial = await QualityHealthChecker.MeasureAsync("partial", client, urls, download, default);
-        check(partial.TrafficVerified && Math.Abs(partial.PacketLoss - 1d / 3) < 0.001 && partial.QualityScore < healthy.QualityScore,
-            "Intermittent failure lowers the measured quality score");
-        handler.FailOne = false; handler.Truncate = true;
-        var truncated = await QualityHealthChecker.MeasureAsync("truncated", client, urls, download, default);
-        check(truncated.TrafficVerified && truncated.DownloadBytesPerSecond == null,
-            "A partial download never fabricates a successful speed measurement");
+        handler.Portal = false;
+        var fast = await HttpPingHealthChecker.MeasureAsync("race", client,
+            new[] { new Uri("https://example.invalid/slow"), urls[0] }, default);
+        check(fast.TrafficVerified && handler.SlowCanceled,
+            "A working endpoint completes the ping and cancels a blocked measurement host");
         using var canceled = new CancellationTokenSource(); canceled.Cancel();
         bool stopped = false;
-        try { await QualityHealthChecker.MeasureAsync("cancel", client, urls, download, canceled.Token); }
+        try { await HttpPingHealthChecker.MeasureAsync("cancel", client, urls, canceled.Token); }
         catch (OperationCanceledException) { stopped = true; }
-        check(stopped, "Canceling a quality test propagates cancellation");
+        check(stopped, "Canceling a ping propagates cancellation");
         var now = DateTimeOffset.UtcNow;
         var a = new VpnServer { Id = "a", Name = "a", Host = "a.invalid", Port = 443, Protocol = VpnProtocol.VLess };
         var b = a with { Id = "b" };
@@ -48,11 +44,8 @@ internal static class QualityChecks
             [a.Id] = healthy with { Latency = TimeSpan.FromMilliseconds(10), DownloadBytesPerSecond = 1000, LastCheckedUtc = now },
             [b.Id] = healthy with { Latency = TimeSpan.FromMilliseconds(250), DownloadBytesPerSecond = 2000000, LastCheckedUtc = now }
         };
-        check(FastestServer.Select(new[] { a, b }, id => measures[id], now)?.Id == b.Id,
-            "A stable fast download outranks a low ping with unusable throughput");
-        measures[b.Id] = measures[b.Id] with { PacketLoss = 0.9, JitterMilliseconds = 2000 };
         check(FastestServer.Select(new[] { a, b }, id => measures[id], now)?.Id == a.Id,
-            "Severe request failure and jitter reduce the quality ranking");
+            "Best chooses the lowest verified ping regardless of historic speed samples");
     }
     private static async Task RankedTrafficFallback(Action<bool,string> check)
     {
@@ -119,32 +112,34 @@ internal static class QualityChecks
         Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(outputDirectory));
         var settings = JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(Path.Combine(dataDirectory, "settings.json")))!;
         var saved = JsonSerializer.Deserialize<VpnServer[]>(await File.ReadAllTextAsync(Path.Combine(dataDirectory, "servers.cache.json")))!;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         var servers = saved.Where(s => Nexora.App.Localization.ServerLabel.Classify(s.Name) == Nexora.App.Localization.ServerRowKind.Location)
-            .OrderByDescending(s => s.Id == settings.LastServerId).Take(3).ToArray();
-        var checker = new QualityHealthChecker(new QuietLogger(), () => settings.ToVpnOptions());
-        var results = await checker.CheckManyAsync(servers, 3, default);
+            .OrderByDescending(s => s.Id == settings.LastServerId).Take(8).ToArray();
+        var checker = new HttpPingHealthChecker(new QuietLogger(), () => settings.ToVpnOptions());
+        var results = await checker.CheckManyAsync(servers, 8, default, new ProbeProgress(watch));
         // Only aggregate results leave the private configuration boundary.
         Console.WriteLine(JsonSerializer.Serialize(results.Select((h, i) => new { candidate = i + 1, h.TrafficVerified,
-            latencyMs = h.Latency?.TotalMilliseconds, h.DownloadBytesPerSecond, h.PacketLoss, h.QualityScore, h.FailureReason })));
+            latencyMs = h.Latency?.TotalMilliseconds, elapsedMs = watch.Elapsed.TotalMilliseconds, h.FailureReason })));
     }
     private sealed class QuietLogger : IAppLogger { public void Log(LogLevel level, string message, Exception? exception = null) { } }
+    private sealed class ProbeProgress(System.Diagnostics.Stopwatch watch) : IProgress<ServerHealth>
+    {
+        public void Report(ServerHealth health) => Console.WriteLine(JsonSerializer.Serialize(new { completed=true, health.TrafficVerified, latencyMs=health.Latency?.TotalMilliseconds, elapsedMs=watch.Elapsed.TotalMilliseconds }));
+    }
     private sealed class Handler : HttpMessageHandler
     {
-        public bool Portal, FailOne, Truncate;
-        public int Calls, Downloads;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        public bool Portal, SlowCanceled;
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            token.ThrowIfCancellationRequested();
-            if (request.RequestUri!.AbsolutePath == "/download")
-            {
-                Downloads++;
-                var content = new ByteArrayContent(new byte[Truncate ? 100 : 262144]);
-                content.Headers.ContentType = new("application/octet-stream");
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
-            }
             Calls++;
-            return Task.FromResult(new HttpResponseMessage(Portal ? HttpStatusCode.OK : FailOne && Calls == 1
-                ? HttpStatusCode.BadGateway : HttpStatusCode.NoContent) { Content = new StringContent(Portal ? "Login required" : "") });
+            token.ThrowIfCancellationRequested();
+            if (request.RequestUri!.AbsolutePath == "/slow")
+            {
+                try { await Task.Delay(Timeout.Infinite, token); }
+                catch (OperationCanceledException) { SlowCanceled = true; throw; }
+            }
+            return new HttpResponseMessage(Portal ? HttpStatusCode.OK : HttpStatusCode.NoContent) { Content = new StringContent(Portal ? "Login required" : "") };
         }
     }
 }

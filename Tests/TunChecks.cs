@@ -59,7 +59,7 @@ internal static class TunChecks
         {
             var logger=new Logger(directory);
             VpnServer? server=null;
-            var quality=new QualityHealthChecker(logger,()=>settings.ToVpnOptions());
+            var quality=new HttpPingHealthChecker(logger,()=>settings.ToVpnOptions());
             foreach(var candidate in group.OrderByDescending(s=>s.Id==settings.LastServerId)
                 .ThenBy(s=>s.Protocol==VpnProtocol.WireGuard?3:s.Transport.GetValueOrDefault("type")=="ws"?0:s.Transport.GetValueOrDefault("security")=="none"?1:2).Take(8))
                 if((await quality.CheckAsync(candidate,default)).TrafficVerified) {server=candidate;break;}

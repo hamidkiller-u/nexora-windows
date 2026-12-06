@@ -2360,6 +2360,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		_sessionTimer.Tick += (object? _, EventArgs _) =>
 		{
 			OnPropertyChanged("SessionDuration");
+            foreach (var card in SubscriptionCards) card.RefreshExpiry();
 		};
 		_sessionTimer.Start();
 		_autoUpdateTimer = new DispatcherTimer();
@@ -3596,11 +3597,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			IsBusy = true;
 			IsRefreshing = true;
-			foreach (var row in source2) { row.MarkUntested(); _healthByServerId.Remove(row.Server.Id); }
+            var toTest = servers.Where(server => !_healthByServerId.TryGetValue(server.Id, out var health)
+                || health.IsStale(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2))).ToArray();
 			BusyMessage = Strings.Get("Best.Testing");
 			try
 			{
-				foreach (ServerHealth item in await _health.CheckManyAsync(servers, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
+				foreach (ServerHealth item in await _health.CheckManyAsync(toTest, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
 				{
 					_healthByServerId[item.ServerId] = item;
 				}
@@ -4420,8 +4422,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			orderedEnumerable = (SortDescending ? (from r in source
 				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
-				select r).ThenBy((ServerRowViewModel r) => r.QualityScore).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, -r.QualityScore, r.LatencyMilliseconds ?? int.MaxValue
+				select r).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, r.LatencyMilliseconds ?? int.MaxValue
 				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
 		}
 		source = orderedEnumerable;

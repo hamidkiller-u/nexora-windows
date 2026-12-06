@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.9 — 2026-12-06
+
+- Replace download-based quality scores with quick HTTPS ping in milliseconds, up to four isolated probes at once and incremental results. No speed downloads.
+- Reuse recent ping results for Best and rank verified response time.
+- Show hours and minutes below one day, distinguish expired service, and preserve uncertainty in provider day-only counters.
+- Preview Android connection-button artwork immediately, consistently with Apply and Cancel.
+
+
 ## 0.9.8 — 2026-12-06
 
 - Test configurations through isolated proxy cores using HTTPS success, bounded download throughput, response time and jitter; select Best by measured quality and verify candidate traffic.

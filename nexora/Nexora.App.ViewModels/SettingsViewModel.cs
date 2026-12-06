@@ -652,6 +652,8 @@ public sealed class SettingsViewModel : ObservableObject
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
+    public string DisplayThemeKey => IsPreviewingTheme ? PreviewThemeKey : ThemeKey;
+
 	public string ThemeKey
 	{
 		get
@@ -667,6 +669,7 @@ public sealed class SettingsViewModel : ObservableObject
 				_themeKey = value;
 				OnThemeKeyChanged(value);
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ThemeKey);
+                OnPropertyChanged(nameof(DisplayThemeKey));
 			}
 		}
 	}
@@ -987,6 +990,7 @@ public sealed class SettingsViewModel : ObservableObject
 				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.PreviewThemeKey);
 				_previewThemeKey = value;
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.PreviewThemeKey);
+                OnPropertyChanged(nameof(DisplayThemeKey));
 			}
 		}
 	}
@@ -1006,6 +1010,7 @@ public sealed class SettingsViewModel : ObservableObject
 				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsPreviewingTheme);
 				_isPreviewingTheme = value;
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsPreviewingTheme);
+                OnPropertyChanged(nameof(DisplayThemeKey));
 			}
 		}
 	}

@@ -22,6 +22,48 @@ using ListBox = System.Windows.Controls.ListBox;
 
 internal static class ProductVisualChecks
 {
+    public static void CheckThemePreview(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/nexora;component/theme/dark.xaml", UriKind.Relative) });
+        var logger = new Logger();
+        var manager = new ConnectionManager(new Engine(), new Proxy(), new Verifier(), logger);
+        using var coordinator = new SettingsCoordinator(new Store(AppSettings.Default with { ThemeKey="ocean", Language=AppLanguage.English, SafetyPreferenceVersion=1 }));
+        coordinator.LoadAsync(default).GetAwaiter().GetResult();
+        using var http = new HttpClient();
+        var settings = new SettingsViewModel(coordinator, manager, logger, new WindowsStartupRegistration(logger), new UpdateService(http,logger));
+        settings.LoadAsync().GetAwaiter().GetResult();
+        using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http,logger),new TcpHealthChecker(logger),coordinator,logger,settings,new SubscriptionsViewModel(coordinator,logger));
+        var window = new MainWindow { DataContext=dashboard };
+        var root = (FrameworkElement)window.Content;
+        var button = (System.Windows.Controls.Button)window.FindName("ConnectPowerButton");
+        void AssertMark(bool visible,string label)
+        {
+            Draw(root,1280,800,Path.Combine(directory,label+".png"));
+            var mark = (FrameworkElement)button.Template.FindName("NexoraMark",button);
+            if ((mark.Visibility==Visibility.Visible)!=visible) throw new Exception("Theme preview icon mismatch: "+label);
+            Console.WriteLine("PASS compiled theme preview "+label);
+        }
+        settings.ChooseThemeCommand.Execute("android");
+        AssertMark(true,"android-before-apply");
+        double previewSize = button.ActualWidth;
+        settings.ThemeShapesToo=false;
+        AssertMark(false,"android-colours-only");
+        settings.ThemeShapesToo=true;
+        AssertMark(true,"android-shapes-preview");
+        settings.CancelThemeCommand.Execute(null);
+        AssertMark(false,"cancel-restores-ocean");
+        settings.ChooseThemeCommand.Execute("android");
+        settings.AcceptThemeCommand.Execute(null);
+        AssertMark(true,"android-after-apply");
+        if (button.ActualWidth!=previewSize) throw new Exception("Theme size changes only after Apply.");
+        settings.ChooseThemeCommand.Execute("ocean");
+        AssertMark(false,"ocean-before-apply");
+        window.Close(); app.Shutdown();
+    }
+
     public static void CheckUpdates(string directory)
     {
         Directory.CreateDirectory(directory);

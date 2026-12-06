@@ -148,15 +148,6 @@ public sealed class ServerRowViewModel : ObservableObject
 	public bool HasBeenTested { get; private set; }
 
     public bool TrafficVerified { get; private set; }
-    public double QualityScore { get; private set; }
-    public double? DownloadBytesPerSecond { get; private set; }
-    public double PacketLoss { get; private set; }
-    public string QualityText => IsPinging ? Strings.Get("Servers.Pinging") : TrafficVerified && HasBeenTested && IsReachable
-        ? $"{QualityScore.ToString("0", CultureInfo.InvariantCulture)}/100 · {(DownloadBytesPerSecond is {} speed ? (speed * 8 / 1000000).ToString("0.0", CultureInfo.InvariantCulture) + " Mbps" : Strings.Get("Quality.NoSpeed"))}"
-        : LatencyText;
-    public string HealthDetail => TrafficVerified
-        ? $"{QualityText} · {LatencyText} · {Strings.Format("Quality.Loss", (PacketLoss * 100).ToString("0", CultureInfo.InvariantCulture))}"
-        : LatencyText;
 	public string LatencyText
 	{
 		get
@@ -203,7 +194,6 @@ public sealed class ServerRowViewModel : ObservableObject
 			{
 				return "Untested";
 			}
-            if (TrafficVerified) return QualityScore >= 70 ? "Good" : QualityScore >= 50 ? "Fair" : "Poor";
 			int? latencyMilliseconds = LatencyMilliseconds;
 			if (latencyMilliseconds.HasValue)
 			{
@@ -238,8 +228,6 @@ public sealed class ServerRowViewModel : ObservableObject
 				_isPinging = value;
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsPinging);
                 OnPropertyChanged(nameof(LatencyText));
-                OnPropertyChanged(nameof(QualityText));
-                OnPropertyChanged(nameof(HealthDetail));
 			}
 		}
 	}
@@ -324,9 +312,6 @@ public sealed class ServerRowViewModel : ObservableObject
 		ArgumentNullException.ThrowIfNull(health, "health");
 		HasBeenTested = true;
         TrafficVerified = health.TrafficVerified;
-        QualityScore = health.QualityScore;
-        DownloadBytesPerSecond = health.DownloadBytesPerSecond;
-        PacketLoss = health.PacketLoss;
 		TimeSpan? latency = health.Latency;
 		LatencyMilliseconds = ((!latency.HasValue) ? ((int?)null) : new int?((int)latency.GetValueOrDefault().TotalMilliseconds));
 		IsReachable = health.Status != ServerHealthStatus.Offline;
@@ -348,24 +333,20 @@ public sealed class ServerRowViewModel : ObservableObject
 		{
 			signalBars = 0;
 		}
-		SignalBars = TrafficVerified ? QualityScore >= 70 ? 4 : QualityScore >= 60 ? 3 : QualityScore >= 50 ? 2 : 1 : signalBars;
+		SignalBars = signalBars;
 		OnPropertyChanged("LatencyMilliseconds");
 		OnPropertyChanged("LatencyText");
-        OnPropertyChanged(nameof(QualityText));
-        OnPropertyChanged(nameof(HealthDetail));
 		OnPropertyChanged("Quality");
 	}
 
 	public void MarkUntested()
 	{
 		HasBeenTested = false;
-        TrafficVerified = false; QualityScore = 0; DownloadBytesPerSecond = null; PacketLoss = 0;
+        TrafficVerified = false;
 		LatencyMilliseconds = null;
 		SignalBars = 0;
 		IsReachable = true;
 		OnPropertyChanged("LatencyText");
-        OnPropertyChanged(nameof(QualityText));
-        OnPropertyChanged(nameof(HealthDetail));
 		OnPropertyChanged("Quality");
 	}
 
