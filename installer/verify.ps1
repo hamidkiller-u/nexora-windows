@@ -4,6 +4,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $setup = Join-Path $repoRoot ('Nexora-Setup-' + $Architecture + '.exe')
 if (-not (Test-Path -LiteralPath $setup)) { throw 'Build the setup first.' }
+$versionSource = Get-Content -LiteralPath (Join-Path $repoRoot 'nexora/Properties/AssemblyInfo.cs') -Raw
+$versionMatch = [regex]::Match($versionSource, 'AssemblyInformationalVersion\("([^"]+)"\)')
+if (-not $versionMatch.Success) { throw 'Application version was not found.' }
+$expectedVersion = $versionMatch.Groups[1].Value
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo($setup).ProductVersion -ne $expectedVersion) { throw 'Setup metadata version differs from the application version.' }
+Write-Output "PASS setup metadata version: $expectedVersion"
 Add-Type -AssemblyName System.IO.Compression
 $assembly = [Reflection.Assembly]::LoadFile($setup)
 $stream = $assembly.GetManifestResourceStream('payload.zip')
