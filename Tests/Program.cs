@@ -23,6 +23,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--updates-ui-check") { ProductVisualChecks.CheckUpdates(args[1]); return; }
+        if(args.Length==4 && args[0]=="--apply-release-check") { DeltaUpdateChecks.ApplyRelease(args[1],args[2],args[3]); return; }
         if(args.Length==2 && args[0]=="--bulk-input-check") {
             string temporary=Path.Combine(Path.GetTempPath(),"nexora-private-input-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporary);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",temporary);

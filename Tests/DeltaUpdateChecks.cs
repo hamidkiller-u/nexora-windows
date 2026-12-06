@@ -9,6 +9,34 @@ using Nexora.Infrastructure.Update;
 
 internal static class DeltaUpdateChecks
 {
+    internal static void ApplyRelease(string archive, string installed, string fromVersion)
+    {
+        var patch = UpdatePatch.Validate(archive, installed, Version.Parse(fromVersion), "0.9.5");
+        var untouched = Directory.EnumerateFiles(installed,"*",SearchOption.AllDirectories)
+            .Where(p => !patch.Files.Any(f => UpdatePatch.SafePath(installed,f.Path)==p))
+            .ToDictionary(p=>p, p=>Hash(File.ReadAllBytes(p)));
+        string log=Path.Combine(Path.GetDirectoryName(installed)!,Path.GetFileName(installed)+"-apply.json");
+        // The harness runs the new assembly, so validate explicitly against the saved
+        // base above, then exercise the unmodified production helper with that plan.
+        string stage=Path.Combine(Path.GetDirectoryName(installed)!,"apply-release-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(stage,"payload"));
+        using(var zip=ZipFile.OpenRead(archive))
+            foreach(var file in patch.Files)
+                zip.GetEntry(file.Path)!.ExtractToFile(UpdatePatch.SafePath(Path.Combine(stage,"payload"),file.Path));
+        string script=Path.Combine(stage,"apply.ps1"), plan=Path.Combine(stage,"plan.json");
+        using(var resource=typeof(UpdatePatch).Assembly.GetManifestResourceStream("Nexora.Update.ApplyPatch.ps1")!)
+        using(var output=File.Create(script))resource.CopyTo(output);
+        File.WriteAllText(plan,JsonSerializer.Serialize(new{installedFolder=installed,stage,archive,log,processId=0,relaunch="",version=patch.Version,files=patch.Files},UpdatePatch.JsonOptions));
+        if(Execute("& '"+script.Replace("'","''")+"' -Plan '"+plan.Replace("'","''")+"'")!=0)
+            throw new Exception("Release update helper failed.");
+        foreach(var file in patch.Files)
+            if(!File.Exists(UpdatePatch.SafePath(installed,file.Path)) || Hash(File.ReadAllBytes(UpdatePatch.SafePath(installed,file.Path)))!=file.Sha256.ToUpperInvariant())
+                throw new Exception("Applied release hash mismatch.");
+        if(untouched.Any(p=>!File.Exists(p.Key) || Hash(File.ReadAllBytes(p.Key))!=p.Value))
+            throw new Exception("Release patch modified an unrelated file.");
+        Console.WriteLine($"PASS release patch {fromVersion} -> 0.9.5, {patch.Files.Length} files, {untouched.Count} unrelated files unchanged, {(Environment.Is64BitProcess?"x64":"x86")}");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         var version = UpdateService.RunningVersion;

@@ -22,6 +22,93 @@ using ListBox = System.Windows.Controls.ListBox;
 
 internal static class ProductVisualChecks
 {
+    public static void CheckUpdates(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/nexora;component/theme/dark.xaml", UriKind.Relative) });
+        var logger = new Logger();
+        var manager = new ConnectionManager(new Engine(), new Proxy(), new Verifier(), logger);
+        using var coordinator = new SettingsCoordinator(new Store(AppSettings.Default with { Language = AppLanguage.Persian, SafetyPreferenceVersion = 1 }));
+        coordinator.LoadAsync(default).GetAwaiter().GetResult();
+        using var handler = new UpdateHandler();
+        using var http = new HttpClient(handler);
+        var settings = new SettingsViewModel(coordinator, manager, logger, new WindowsStartupRegistration(logger), new UpdateService(http, logger));
+        settings.LoadAsync().GetAwaiter().GetResult();
+        using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http, logger), new TcpHealthChecker(logger), coordinator, logger, settings, new SubscriptionsViewModel(coordinator, logger));
+        foreach (var language in new[] { AppLanguage.Persian, AppLanguage.English })
+        {
+            Strings.Use(language);
+            AppTheme.Apply("ocean", null);
+            dashboard.NavIndex = 3;
+            var window = new MainWindow { DataContext = dashboard, FlowDirection = language == AppLanguage.Persian ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight };
+            var root = (FrameworkElement)window.Content;
+            var group = (Expander)window.FindName("AppUpdatesGroup");
+            var button = (System.Windows.Controls.Button)window.FindName("CheckForUpdatesButton");
+            var status = (TextBlock)window.FindName("AppUpdateStatus");
+            Draw(root, 1280, 800, Path.Combine(directory, $"updates-{language}-collapsed.png"));
+            if (group.ActualHeight < 30 || ((StackPanel)window.FindName("SettingsGroups")).Children[0] != group)
+                throw new Exception("Update group must be visible first in Settings.");
+            group.IsExpanded = true;
+            root.UpdateLayout();
+            if (button.Command != settings.CheckForUpdateCommand || !button.IsEnabled)
+                throw new Exception("Visible check button must bind the settings update command.");
+            foreach (var scenario in new[] { "current", "newer", "offline" })
+            {
+                bool offered = false;
+                EventHandler<UpdateManifest> listener = (_, _) => offered = true;
+                settings.UpdateAvailable += listener;
+                handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                button.Command.Execute(null);
+                PumpUntil(() => settings.IsCheckingForUpdate);
+                root.UpdateLayout();
+                if (button.IsEnabled || status.Text != Strings.Get("AppUpdate.Checking"))
+                    throw new Exception("Update progress must be visible and prevent duplicate requests.");
+                if (scenario == "offline") handler.Pending.SetException(new HttpRequestException("Synthetic offline response"));
+                else handler.Pending.SetResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) {
+                    Content = System.Net.Http.Json.JsonContent.Create(new UpdateManifest { Version = scenario == "newer" ? "99.0.0" : settings.Version, Url = "https://example.invalid/setup.exe", Sha256 = new string('a', 64), Size = 1024 })
+                });
+                PumpUntil(() => !settings.IsCheckingForUpdate && !settings.CheckForUpdateCommand.IsRunning);
+                root.UpdateLayout();
+                if (!button.IsEnabled || offered != (scenario == "newer")) throw new Exception("Update completion did not restore the button or offer the new version.");
+                string expected = scenario == "current" ? Strings.Get("AppUpdate.UpToDate") : scenario == "offline" ? Strings.Get("AppUpdate.NoAnswer") : string.Empty;
+                if (status.Text != expected) throw new Exception("Update status is not visible in the settings view.");
+                settings.UpdateAvailable -= listener;
+                if (scenario == "current") Draw(root, 1280, 800, Path.Combine(directory, $"updates-{language}-expanded.png"));
+                Console.WriteLine($"PASS visible update control: {language}/{scenario}");
+            }
+            window.Content = null;
+        }
+        if (handler.Requests != 6) throw new Exception("Checking must request only the manifest, with no duplicate requests or automatic downloads.");
+        manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        app.Shutdown();
+    }
+
+    static void PumpUntil(Func<bool> done)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!done())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("Update UI did not settle.");
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            Thread.Sleep(5);
+        }
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Render);
+    }
+
+    sealed class UpdateHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource<HttpResponseMessage> Pending = new();
+        public int Requests;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            if (request.RequestUri?.AbsolutePath != "/windows-update.json") throw new Exception("Unexpected download during check.");
+            Requests++;
+            return Pending.Task;
+        }
+    }
+
     public static void Render(string directory, bool layoutChecks = false, bool stressNames = true)
     {
         Directory.CreateDirectory(directory);

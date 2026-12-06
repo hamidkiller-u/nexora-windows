@@ -1,3 +1,9 @@
+# 0.9.5
+
+- Restore the missing Updates section as the first group in Settings in Persian and English.
+- Connect the manual update button to the existing updater; show progress, current-version and offline status in the view, and disable repeated checks while a request is running.
+- Exercise the compiled settings UI with controlled current/newer/offline manifests and verify that a manual check never downloads or installs an update on its own.
+
 # 0.9.4
 
 - Bulk paste, dropped text files, base64 lists and structured configuration lists create one manual group in one settings write, then select and display every imported server offline.

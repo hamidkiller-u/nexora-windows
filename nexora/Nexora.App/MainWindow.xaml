@@ -862,6 +862,20 @@
           <TabItem Header="{loc:Str Tab.Settings}">
             <ScrollViewer Style="{StaticResource Scroll.NoBar}" VerticalScrollBarVisibility="Auto" Padding="24,18" DataContext="{Binding Settings}">
               <StackPanel Name="SettingsGroups" MaxWidth="660" HorizontalAlignment="Stretch">
+                <Expander Name="AppUpdatesGroup" Style="{StaticResource Settings.Group}" Tag="↻" IsExpanded="false">
+                  <HeaderedContentControl.Header>
+                    <TextBlock Style="{StaticResource Text.GroupTitle}" Text="{loc:Str AppUpdate.Section}" />
+                  </HeaderedContentControl.Header>
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                      <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding ProductName, Source={x:Static loc:BrandingSource.Instance}, Mode=OneTime}" />
+                      <TextBlock Style="{StaticResource Text.TechnicalCaption}" Text="{Binding Version}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Text="{loc:Str AppUpdate.SectionHint}" />
+                    <Button Name="CheckForUpdatesButton" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="0,12,0,0" Content="{loc:Str AppUpdate.CheckNow}" Command="{Binding CheckForUpdateCommand}" IsEnabled="{Binding IsCheckingForUpdate, Converter={StaticResource InverseBool}}" />
+                    <TextBlock Name="AppUpdateStatus" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding UpdateStatus}" AutomationProperties.LiveSetting="Polite" />
+                  </StackPanel>
+                </Expander>
                 <Expander Style="{StaticResource Settings.Group}" Tag="🌐" IsExpanded="true">
                   <HeaderedContentControl.Header>
                     <TextBlock Style="{StaticResource Text.GroupTitle}" Text="{loc:Str Group.General}" />
