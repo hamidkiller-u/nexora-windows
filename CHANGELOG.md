@@ -1,3 +1,9 @@
+# 0.9.7
+
+- Keep only x64 and x86 installers in public release downloads.
+- Move updater service files to an immutable service branch and preserve in-app upgrades.
+- Add a strict installer-only publication tool and release policy.
+
 # 0.9.6
 
 - Report settings write failures and retain the last committed settings; show validation errors in Settings.

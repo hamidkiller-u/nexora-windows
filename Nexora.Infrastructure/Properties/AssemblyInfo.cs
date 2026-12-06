@@ -8,7 +8,7 @@ using System.Security.Permissions;
 
 [assembly: AssemblyCompany("Nexora")]
 [assembly: AssemblyConfiguration("Release")]
-[assembly: AssemblyFileVersion("0.9.6.0")]
+[assembly: AssemblyFileVersion("0.9.7.0")]
 [assembly: AssemblyInformationalVersion("0.9.2-preview.4")]
 [assembly: AssemblyProduct("Nexora")]
 [assembly: AssemblyTitle("Nexora.Infrastructure")]
@@ -16,4 +16,4 @@ using System.Security.Permissions;
 [assembly: InternalsVisibleTo("Nexora.Infrastructure.Tests")]
 [assembly: TargetPlatform("Windows7.0")]
 [assembly: SupportedOSPlatform("Windows7.0")]
-[assembly: AssemblyVersion("0.9.6.0")]
+[assembly: AssemblyVersion("0.9.7.0")]

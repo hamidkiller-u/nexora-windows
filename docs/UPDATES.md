@@ -21,8 +21,8 @@ The download checksum, archive paths, expansion limits, listed entries, individu
 
 1. Run regression checks for x64 and x86, build/inspect both installers, and generate file inventories.
 2. Generate and test the changes ZIP against the previous installed payload, including rejection and rollback tests.
-3. Upload installers, the changes ZIP, file inventories and SHA256SUMS to the matching GitHub release.
+3. Publish verified updater data on the `windows-update-data` service branch. Upload only the two architecture-specific installers to the matching GitHub release; see `RELEASING.md`.
 4. Publish the HTTPS feed only after the referenced assets are available and hashes match.
 5. Update only the Windows portion of the live website. Reuse the current live Android module and existing static asset set; never overwrite Android with a saved snapshot from this repository.
 
-CI writes the next inventory on every build. If the latest release has an inventory and the source version is newer, it also generates the next changed-file package.
+CI writes the next inventory on every build. If the service branch has a baseline inventory and the source version is newer, it also generates the next changed-file package.

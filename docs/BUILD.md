@@ -2,9 +2,9 @@
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Download 0.9.6
+## Download 0.9.7
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.6/Nexora-Setup-0.9.6-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.6/Nexora-Setup-0.9.6-x86.exe). Verify downloads against `SHA256SUMS.txt` on the [release page](https://github.com/hamidkiller-u/nexora-windows/releases/tag/v0.9.6).
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.7/Nexora-Setup-0.9.7-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.7/Nexora-Setup-0.9.7-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 
 ## Build
 

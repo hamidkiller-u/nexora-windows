@@ -21,6 +21,8 @@ jobs:
       - name: Fetch pinned cores
         shell: pwsh
         run: ./eng/fetch-cores.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Enforce installer-only public release policy
+        run: python Tests/ReleasePublicationPolicyChecks.py
       - name: Fetch and build pinned DNSTT client
         shell: pwsh
         run: ./eng/fetch-dnstt.ps1 -Architecture ${{ matrix.architecture }}
@@ -43,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'baseline.json'
-          $url = 'https://github.com/hamidkiller-u/nexora-windows/releases/latest/download/Nexora-Windows-Files-${{ matrix.architecture }}.json'
+          $url = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/windows-update-data/current/Nexora-Windows-Files-${{ matrix.architecture }}.json'
           try { Invoke-WebRequest -Uri $url -OutFile $baseline } catch { $baseline = $null; Write-Output 'No previous file inventory yet; writing the initial baseline.' }
           ./eng/package-update.ps1 -CurrentPath 'dist/app-${{ matrix.architecture }}' -Architecture '${{ matrix.architecture }}' -OutputDirectory 'dist/update-${{ matrix.architecture }}' -BaselineManifest $baseline
       - uses: actions/upload-artifact@v4

@@ -4,6 +4,9 @@ import app from './app.js.txt';
 import windowsCss from './windows.css';
 import updateManifest from './windows-update.json.txt';
 
+import updateDownloadsJson from './windows-update-downloads.json.txt';
+const UPDATE_DOWNLOADS = JSON.parse(updateDownloadsJson);
+
 const RELEASE_ROOT = 'https://github.com/hamidkiller-u/nexora-windows/releases/download/';
 // This commit is replaced with the publication commit before deployment.
 const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/df0914cf7e2af477115d1ee80e386bc1e5a9133e/docs/assets/';
@@ -37,7 +40,8 @@ export default {
         for (const name of ['Range', 'If-Range', 'If-None-Match']) {
           if (request.headers.has(name)) headers.set(name, request.headers.get(name));
         }
-        const upstream = await fetch(RELEASE_ROOT + 'v' + (match[2] || match[3]) + '/' + match[1], {method: request.method, headers, redirect: 'follow'});
+        const upstreamUrl = UPDATE_DOWNLOADS[match[1]] || RELEASE_ROOT + 'v' + (match[2] || match[3]) + '/' + match[1];
+        const upstream = await fetch(upstreamUrl, {method: request.method, headers, redirect: 'follow'});
         const result = protect(upstream);
         result.headers.set('Content-Type', 'application/octet-stream');
         result.headers.set('Content-Disposition', 'attachment; filename="' + match[1] + '"');
