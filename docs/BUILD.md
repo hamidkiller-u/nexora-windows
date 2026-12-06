@@ -45,7 +45,7 @@ Regression checks use synthetic configurations and an isolated data directory. T
 - DNSTT links accept a server public key, tunnel domain and HTTPS DNS resolver; Cloudflare DoH is a default, not a bundled service. Choose SSH or SOCKS5 as the service behind the tunnel.
 - OpenVPN `.ovpn` profiles import/export intact and can connect through the free OpenVPN Community command-line client in whole-system TUN mode. Install the community client with a working TUN driver first; this requires administrator rights. OpenVPN does not support Nexora System Proxy mode yet.
 
-See [protocol support](docs/PROTOCOLS.md), [Android implementation handoff](docs/ANDROID-SYNC-fa.md), and [release notes](CHANGELOG.md).
+See [protocol support](PROTOCOLS.md), [Android implementation handoff](ANDROID-SYNC-fa.md), and [release notes](../CHANGELOG.md).
 
 ## Publication
 
@@ -53,11 +53,11 @@ Commit source and project metadata. `.gitignore` excludes application data, test
 
 Do not upload `%APPDATA%/nexora`, personal subscriptions, logs, credentials, caches, or generated connection files. Old local `Tests/_*` directories are excluded. A source distribution should follow the same exclusions.
 
-The project owner has not selected a source-code licence in this preview. Third-party components retain their own licences; see [third-party notices](THIRD_PARTY_NOTICES.md).
+The project owner has not selected a source-code licence in this preview. Third-party components retain their own licences; see [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 
 ## Transfer contract
 
-See [the Android handoff](docs/ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
+See [the Android handoff](ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
 
 System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping measures only the TCP connection latency and sends no speed-test traffic. Best selects the reachable server with the lowest measured latency. Windows updates are checked at startup; users may defer optional updates, while the release manifest can mark a version mandatory. A failed internet probe does not tear down a manually activated proxy.

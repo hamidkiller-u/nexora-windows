@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/hamidkiller-u/nexora-windows?style=flat-square&color=25bcd1)](https://github.com/hamidkiller-u/nexora-windows/releases/latest)
 [![Build](https://github.com/hamidkiller-u/nexora-windows/actions/workflows/build.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-windows/actions/workflows/build.yml)
 
-[**دانلود**](#دانلود) · [**قابلیتها**](#قابلیتها) · [**تماشای تیزر**](https://hamidgogoli.ir/#windows) · [**وب‌سایت**](https://hamidgogoli.ir/?lang=fa)
+[**دانلود**](#دانلود) · [**قابلیت‌ها**](#features) · [**تماشای تیزر**](https://hamidgogoli.ir/#windows) · [**وب‌سایت**](https://hamidgogoli.ir/?lang=fa)
 
 </div>
 
@@ -39,7 +39,9 @@
 
 [همهٔ نسخه‌ها](https://github.com/hamidkiller-u/nexora-windows/releases) · [دریافت از وب‌سایت](https://hamidgogoli.ir/?lang=fa#windows-download)
 
-## قابلیتها
+<a id="features"></a>
+
+## قابلیت‌ها
 
 - **همهٔ کانفیگ‌ها در یک جا:** وارد کردن لینک اشتراک، کانفیگ‌های تکی و فرمت‌های پشتیبانی‌شدهٔ Clash، sing-box و Xray؛ همراه با گروه‌بندی و علاقه‌مندی‌ها.
 - **انتقال با QR، لینک یا فایل:** کانفیگ‌ها، گروه‌ها یا لینک اصلی اشتراک‌های انتخابی را بین کلاینت‌های سازگار نکسورا جابه‌جا کن؛ بدون نیاز به شبکهٔ مشترک یا حساب ابری و با پیش‌نمایش قبل از افزودن.
