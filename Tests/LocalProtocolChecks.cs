@@ -116,5 +116,12 @@ internal static class LocalProtocolChecks
         }
         throw new TimeoutException("Local protocol server was not ready.");
     }
-    private sealed class Logger : IAppLogger { public void Log(LogLevel level, string message, Exception? exception = null) { File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "local-client.log"), level + " " + message + "\n"); } }
+    private sealed class Logger : IAppLogger
+    {
+        private static readonly object Gate = new();
+        public void Log(LogLevel level, string message, Exception? exception = null)
+        {
+            lock (Gate) File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "local-client.log"), level + " " + message + "\n");
+        }
+    }
 }

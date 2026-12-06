@@ -23,6 +23,14 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="--audit-check") {
+            Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));
+            AuditChecks.Run(Check);
+            var sample=AuditChecks.Samples();
+            File.WriteAllText(Path.Combine(args[1],"synthetic-configs.txt"),sample);
+            BatchImportChecks.Run(Check,sample).GetAwaiter().GetResult();
+            Console.WriteLine($"Passed {count} audit checks.");return;
+        }
         if(args.Length==2 && args[0]=="--updates-ui-check") { ProductVisualChecks.CheckUpdates(args[1]); return; }
         if(args.Length==4 && args[0]=="--apply-release-check") { DeltaUpdateChecks.ApplyRelease(args[1],args[2],args[3]); return; }
         if(args.Length==2 && args[0]=="--bulk-input-check") {

@@ -48,7 +48,7 @@ internal static class ProductVisualChecks
             var button = (System.Windows.Controls.Button)window.FindName("CheckForUpdatesButton");
             var status = (TextBlock)window.FindName("AppUpdateStatus");
             Draw(root, 1280, 800, Path.Combine(directory, $"updates-{language}-collapsed.png"));
-            if (group.ActualHeight < 30 || ((StackPanel)window.FindName("SettingsGroups")).Children[0] != group)
+            if (group.ActualHeight < 30 || ((StackPanel)window.FindName("SettingsGroups")).Children.OfType<Expander>().First() != group)
                 throw new Exception("Update group must be visible first in Settings.");
             group.IsExpanded = true;
             root.UpdateLayout();

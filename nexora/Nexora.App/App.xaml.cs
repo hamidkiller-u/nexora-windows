@@ -625,6 +625,13 @@ public partial class App : Application
 
 	private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
 	{
+		if (e.Exception is SettingsPersistenceException && MainWindow?.DataContext is DashboardViewModel dashboard)
+		{
+			dashboard.AddMessage = Strings.Get("Error.SettingsSave");
+			dashboard.Settings.StatusMessage = Strings.Get("Error.SettingsSave");
+			e.Handled = true;
+			return;
+		}
 		ServiceProvider? services = _services;
 		TryGetLogger()?.Log(LogLevel.Critical, "An unhandled UI exception occurred.", e.Exception);
 		try

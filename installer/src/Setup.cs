@@ -10,6 +10,12 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: AssemblyTitle("Nexora Windows Setup")]
+[assembly: AssemblyProduct("Nexora Windows")]
+[assembly: AssemblyVersion(NexoraSetup.Installer.AppVersion + ".0")]
+[assembly: AssemblyFileVersion(NexoraSetup.Installer.AppVersion + ".0")]
+[assembly: AssemblyInformationalVersion(NexoraSetup.Installer.AppVersion)]
+
 namespace NexoraSetup
 {
     internal sealed class Options
@@ -126,7 +132,7 @@ namespace NexoraSetup
         public const string AppName = "Nexora";
         public const string ExeName = "nexora.exe";
         public const string PayloadResource = "payload.zip";
-        public const string AppVersion = "0.9.5";
+        public const string AppVersion = "0.9.6";
         public const string Publisher = "Nexora";
 
         public static string AppDir(Options o) { return Path.Combine(o.Dir, "app"); }

@@ -1206,16 +1206,7 @@ public sealed class SettingsViewModel : ObservableObject
 			StatusMessage = Strings.Get("Custom.PresetNeedsName");
 			return;
 		}
-		AppearancePreset preset = new AppearancePreset
-		{
-			Name = name,
-			ThemeKey = ThemeKey,
-			AccentColour = AccentColour,
-			ColoursOnly = ColoursOnly,
-			ConnectButtonShape = Appearance.ButtonShape,
-			ConnectButtonSize = Appearance.ButtonSize,
-			BestServerOnTop = Appearance.BestOnTop
-		};
+		AppearancePreset preset = CurrentLook(name);
 		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) =>
 		{
 			AppSettings appSettings = current with { };
@@ -1336,6 +1327,7 @@ public sealed class SettingsViewModel : ObservableObject
 		{
 			return;
 		}
+		if (IsPreviewingTheme) CancelTheme();
 		_loading = true;
 		try
 		{
@@ -1775,7 +1767,7 @@ public sealed class SettingsViewModel : ObservableObject
 
 	private void ApplyAndReconnect(string titleKey = "Apply.Title", string bodyKey = "Apply.Body")
 	{
-		if (!_loading)
+		if (!_loading && !IsPreviewingTheme)
 		{
 			ApplyAndReconnectAsync(titleKey, bodyKey);
 		}
@@ -1783,7 +1775,7 @@ public sealed class SettingsViewModel : ObservableObject
 
 	private async Task ApplyAndReconnectAsync(string titleKey, string bodyKey)
 	{
-		await SaveAsync().ConfigureAwait(continueOnCapturedContext: true);
+		if (!await SaveAsync().ConfigureAwait(continueOnCapturedContext: true)) return;
 		DashboardViewModel dashboard = Dashboard;
 		if (dashboard != null)
 		{
@@ -1791,17 +1783,17 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
-	private async Task SaveAsync()
+	private async Task<bool> SaveAsync()
 	{
 		if (!TryParsePort(SocksPort, out var socks) || !TryParsePort(HttpPort, out var http))
 		{
 			StatusMessage = Strings.Get("Error.Ports");
-			return;
+			return false;
 		}
 		if (socks == http)
 		{
 			StatusMessage = Strings.Get("Error.SamePort");
-			return;
+			return false;
 		}
 		ContentFilterCategories filter = ContentFilterCategories.None;
 		if (BlockAds)
@@ -1817,6 +1809,8 @@ public sealed class SettingsViewModel : ObservableObject
 			filter |= ContentFilterCategories.Malware;
 		}
 		List<string> apps = BypassApps.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+		try
+		{
 		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) =>
 		{
 			AppSettings appSettings = current with
@@ -1859,10 +1853,18 @@ public sealed class SettingsViewModel : ObservableObject
 		_connection.UpdateSettings(_settings);
 		SettingsChanged?.Invoke(this, _settings);
 		StatusMessage = ((_connection.State == ConnectionState.Connected) ? Strings.Get("Settings.SavedReconnect") : string.Empty);
+		return true;
+		}
+		catch (SettingsPersistenceException)
+		{
+			StatusMessage = Strings.Get("Error.SettingsSave");
+			return false;
+		}
 	}
 
 	private static bool TryParsePort(string text, out int port)
 	{
+		text = new string(text.Trim().Select(c => c is >= '۰' and <= '۹' ? (char)('0' + c - '۰') : c is >= '٠' and <= '٩' ? (char)('0' + c - '٠') : c).ToArray());
 		if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
 		{
 			int num = port;

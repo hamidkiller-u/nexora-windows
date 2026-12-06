@@ -43,7 +43,10 @@ public static class ServerLabel
 
 	public static string Normalise(string? label)
 	{
-		string text = Countries.StripFlagEmoji(label ?? string.Empty).Normalize(NormalizationForm.FormKC);
+		string raw = Countries.StripFlagEmoji(label ?? string.Empty);
+		var valid = new StringBuilder(raw.Length);
+		foreach (Rune rune in raw.EnumerateRunes()) valid.Append(rune.ToString());
+		string text = valid.ToString().Normalize(NormalizationForm.FormKC);
 		var readable = new StringBuilder(text.Length);
 		foreach (Rune rune in text.EnumerateRunes())
 		{

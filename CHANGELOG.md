@@ -1,3 +1,12 @@
+# 0.9.6
+
+- Report settings write failures and retain the last committed settings; show validation errors in Settings.
+- Save all appearance preset dimensions and apply presets correctly during theme preview.
+- Accept Persian and Arabic port digits.
+- Stamp installer file properties with the actual product version.
+- Expand operator and label translations while preserving provider URLs and handles; improve country matching and tolerate malformed Unicode.
+- Add isolated persistence, appearance, bilingual UI key and eight-protocol grouped import checks to CI.
+
 # 0.9.5
 
 - Restore the missing Updates section as the first group in Settings in Persian and English.

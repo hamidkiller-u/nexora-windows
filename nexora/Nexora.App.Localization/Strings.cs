@@ -1902,6 +1902,8 @@ public sealed class Strings : INotifyPropertyChanged
         English["Settings.RestartNeeded"] = "Language updated";
         Persian["Settings.RestartNeeded"] = "زبان تغییر کرد";
         English["Settings.Exclusive"] = "Replace VPN connection";
+        English["Error.SettingsSave"] = "Changes were not saved. Check free disk space and folder access, then try again. Your previous saved settings are retained.";
+        Persian["Error.SettingsSave"] = "تغییرات ذخیره نشد. فضای خالی درایو و دسترسی پوشه را بررسی و دوباره تلاش کنید. تنظیمات ذخیره‌شدهٔ قبلی حفظ شده‌اند.";
         Persian["Settings.Exclusive"] = "جایگزینی اتصال VPN";
         English["Settings.ExclusiveHint"] = "Switch supported Windows VPN connections without closing applications.";
         Persian["Settings.ExclusiveHint"] = "اتصال‌های VPN پشتیبانی‌شده ویندوز را بدون بستن برنامه‌ها جایگزین می‌کند.";

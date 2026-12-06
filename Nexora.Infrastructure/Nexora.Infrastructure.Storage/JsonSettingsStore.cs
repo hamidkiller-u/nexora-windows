@@ -52,9 +52,11 @@ public sealed class JsonSettingsStore(IAppLogger logger) : ISettingsStore, IDisp
 			await File.WriteAllTextAsync(temporary, contents, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			File.Move(temporary, AppPaths.SettingsFile, overwrite: true);
 		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
 		catch (Exception exception)
 		{
 			_logger.Log(LogLevel.Error, "Settings could not be saved.", exception);
+			throw new SettingsPersistenceException("Settings could not be saved.", exception);
 		}
 		finally
 		{

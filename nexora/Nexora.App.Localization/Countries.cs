@@ -265,8 +265,12 @@ public static class Countries
 		["zw"] = ("Zimbabwe", "زیمبابوه")
 	};
 
-	private static readonly (string Needle, string Code)[] NameHints = new (string, string)[568]
+	private static readonly (string Needle, string Code)[] NameHints = new (string, string)[]
 	{
+		("los angeles", "us"), ("new york", "us"), ("san jose", "us"), ("washington", "us"),
+		("chicago", "us"), ("seattle", "us"), ("dallas", "us"), ("miami", "us"),
+		("osaka", "jp"), ("tokyo", "jp"), ("seoul", "kr"), ("dubai", "ae"),
+		("المان", "de"), ("نیویورک", "us"), ("دبی", "ae"), ("توکیو", "jp"),
 		("saint helena, ascension and tristan da cunha", "sh"),
 		("united states minor outlying islands", "um"),
 		("french southern and antarctic lands", "tf"),
@@ -840,13 +844,22 @@ public static class Countries
 	private static readonly (string English, string Persian)[] QualifierWords = new (string, string)[]
 	{
 		("no ads", "بدون تبلیغات"),
+		("noads", "بدون تبلیغات"), ("ad free", "بدون تبلیغات"),
 		("no ad", "بدون تبلیغات"),
 		("mtn irancell", "ایرانسل"),
 		("irancell", "ایرانسل"),
 		("hamrah aval", "همراه اول"),
+		("hamrahaval", "همراه اول"), ("hamrah e aval", "همراه اول"),
 		("mci", "همراه اول"),
 		("rightel", "رایتل"),
 		("shatel", "شاتل"),
+		("mobinnet", "مبین نت"), ("asiatech", "آسیاتک"), ("pars online", "پارس آنلاین"),
+		("parsonline", "پارس آنلاین"), ("respina", "رسپینا"), ("hiweb", "های وب"),
+		("zitel", "زیتل"), ("wifi", "وای فای"), ("wi fi", "وای فای"),
+		("all operators", "همه اپراتورها"), ("all networks", "همه شبکه‌ها"),
+		("low latency", "تأخیر کم"), ("high speed", "سرعت بالا"), ("auto select", "انتخاب خودکار"),
+		("optimized", "بهینه‌شده"), ("dedicated", "اختصاصی"), ("recommended", "پیشنهادی"),
+		("youtube", "یوتیوب"), ("netflix", "نتفلیکس"), ("vip", "ویژه"),
 		("mtn", "ایرانسل"),
 		("cloud", "کلود"),
 		("cdn", "شبکه توزیع محتوا"),
@@ -881,6 +894,11 @@ public static class Countries
 		("volume", "حجم")
 	};
 
+	private static readonly LabelTranslator QualifierTranslator = new(QualifierWords);
+	private static readonly (string Needle, string Code)[] SortedNameHints = NameHints
+		.Select(h => (LabelTranslator.Normalise(h.Needle), h.Code)).OrderByDescending(h => h.Item1.Length).ToArray();
+	private static readonly Regex BareCodePattern = new(@"(?<![\p{L}\d.])([A-Za-z]{2})(?![\p{L}\d])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
 	private static readonly HashSet<string> AmbiguousCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 	{
 		"GB", "NO", "IN", "IT", "IS", "AT", "BE", "ME", "SO", "TO",
@@ -913,13 +931,13 @@ public static class Countries
 		{
 			return text2;
 		}
-		serverName = ServerLabel.Display(serverName);
+		serverName = LabelTranslator.Normalise(ServerLabel.Display(serverName));
 		string? leadingCode = Regex.Match(serverName, @"^([A-Z]{2})(?=$|[\s_\-/()0-9])", RegexOptions.CultureInvariant) is { Success: true } codeMatch
 			? codeMatch.Groups[1].Value.ToLowerInvariant() : null;
 		if (leadingCode != null && Names.ContainsKey(leadingCode) && !Regex.IsMatch(serverName, @"^NO\s+ads?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return leadingCode;
         string label = serverName.ToLowerInvariant();
         if (Regex.IsMatch(serverName, @"(?:^|[\s_\-|(])(?:US|USA)(?=$|[\s_\-|)0-9])", RegexOptions.CultureInvariant)) return "us";
-		foreach (var (needle, result) in NameHints.OrderByDescending(((string Needle, string Code) h) => h.Needle.Length))
+		foreach (var (needle, result) in SortedNameHints)
 		{
 			if (Mentions(label, needle))
 			{
@@ -941,10 +959,6 @@ public static class Countries
 
 	private static bool Mentions(string label, string needle)
 	{
-		if (needle.Length > 4)
-		{
-			return label.Contains(needle, StringComparison.OrdinalIgnoreCase);
-		}
 		for (int num = label.IndexOf(needle, StringComparison.OrdinalIgnoreCase); num >= 0; num = label.IndexOf(needle, num + 1, StringComparison.OrdinalIgnoreCase))
 		{
 			bool num2 = num > 0 && char.IsLetter(label[num - 1]);
@@ -960,7 +974,7 @@ public static class Countries
 
 	private static bool IsFlagAt(string text, int index)
 	{
-		if (index + 3 < text.Length && char.IsHighSurrogate(text[index]) && char.IsHighSurrogate(text[index + 2]))
+		if (index + 3 < text.Length && char.IsSurrogatePair(text, index) && char.IsSurrogatePair(text, index + 2))
 		{
 			int num = char.ConvertToUtf32(text, index);
 			if (num >= 127462 && num <= 127487)
@@ -1030,7 +1044,7 @@ public static class Countries
 	{
 		if (code != null && Names.ContainsKey(code))
 		{
-			return "pack://application:,,,/nexora;component/assets/flags/" + code + ".png";
+			return "pack://application:,,,/nexora;component/assets/flags/" + code.ToLowerInvariant() + ".png";
 		}
 		return null;
 	}
@@ -1057,16 +1071,7 @@ public static class Countries
 
     public static string LocaliseQualifier(string qualifier)
     {
-        string text = Regex.Replace(qualifier, @"(?<![\p{L}])(?:nim[\s_\-\u200c]*baha|نیم[\s_\-\u200c]*بها)(?![\p{L}])",
-            Strings.Current.Language == AppLanguage.Persian ? "نیم بها" : "Half price", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        foreach (var pair in QualifierWords.OrderByDescending(w => Math.Max(w.English.Length, w.Persian.Length)))
-        {
-            bool persian = Strings.Current.Language == AppLanguage.Persian;
-            string from = persian ? pair.English : pair.Persian;
-            string to = persian ? pair.Persian : pair.English;
-            text = Regex.Replace(text, "(?<![\\p{L}])" + Regex.Escape(from) + "(?![\\p{L}])", to, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        }
-        return text;
+        return QualifierTranslator.Translate(qualifier);
     }
 
 	public static bool IsKnownQualifierWord(string word)
@@ -1114,17 +1119,10 @@ public static class Countries
 
 	private static string? MatchBareCountryCode(string label)
 	{
-		foreach (string key in Names.Keys)
+		foreach (Match match in BareCodePattern.Matches(label))
 		{
-			if (!AmbiguousCodes.Contains(key))
-			{
-				string text = key.ToUpperInvariant();
-				string pattern = "(?<![\\p{L}\\d.])(" + text + ")(?![\\p{L}\\d])";
-				if (Regex.IsMatch(label, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-				{
-					return key.ToLowerInvariant();
-				}
-			}
+			string code = match.Groups[1].Value;
+			if (Names.ContainsKey(code) && !AmbiguousCodes.Contains(code)) return code.ToLowerInvariant();
 		}
 		return null;
 	}

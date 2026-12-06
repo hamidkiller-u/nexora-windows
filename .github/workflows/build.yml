@@ -30,6 +30,9 @@ jobs:
       - name: Verify the compiled Settings update controls
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --updates-ui-check "$env:RUNNER_TEMP/nexora-update-ui"
+      - name: Audit settings persistence, labels, presets and grouped protocols
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --audit-check "$env:RUNNER_TEMP/nexora-audit"
       - name: Create setup without installing
         shell: pwsh
         run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}

@@ -11,7 +11,7 @@ internal static class DeltaUpdateChecks
 {
     internal static void ApplyRelease(string archive, string installed, string fromVersion)
     {
-        var patch = UpdatePatch.Validate(archive, installed, Version.Parse(fromVersion), "0.9.5");
+        var patch = UpdatePatch.Validate(archive, installed, Version.Parse(fromVersion), UpdateService.RunningVersion.ToString(3));
         var untouched = Directory.EnumerateFiles(installed,"*",SearchOption.AllDirectories)
             .Where(p => !patch.Files.Any(f => UpdatePatch.SafePath(installed,f.Path)==p))
             .ToDictionary(p=>p, p=>Hash(File.ReadAllBytes(p)));
@@ -34,7 +34,7 @@ internal static class DeltaUpdateChecks
                 throw new Exception("Applied release hash mismatch.");
         if(untouched.Any(p=>!File.Exists(p.Key) || Hash(File.ReadAllBytes(p.Key))!=p.Value))
             throw new Exception("Release patch modified an unrelated file.");
-        Console.WriteLine($"PASS release patch {fromVersion} -> 0.9.5, {patch.Files.Length} files, {untouched.Count} unrelated files unchanged, {(Environment.Is64BitProcess?"x64":"x86")}");
+        Console.WriteLine($"PASS release patch {fromVersion} -> {patch.Version}, {patch.Files.Length} files, {untouched.Count} unrelated files unchanged, {(Environment.Is64BitProcess?"x64":"x86")}");
     }
 
     internal static void Run(Action<bool,string> check)

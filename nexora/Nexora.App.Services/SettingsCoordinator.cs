@@ -32,12 +32,13 @@ public sealed class SettingsCoordinator(ISettingsStore store) : IDisposable
 				return _current;
 			}
 			AppSettings appSettings = await _store.LoadAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			AppSettings appSettings2 = (_current = appSettings.Migrated().WithSampleSources(appSettings.Language, DateTimeOffset.UtcNow).WithConsolidatedManualGroups());
-			_loaded = true;
+			AppSettings appSettings2 = appSettings.Migrated().WithSampleSources(appSettings.Language, DateTimeOffset.UtcNow).WithConsolidatedManualGroups();
 			if (appSettings != appSettings2)
 			{
 				await _store.SaveAsync(appSettings2, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			}
+			_current = appSettings2;
+			_loaded = true;
 			return _current;
 		}
 		finally
@@ -54,8 +55,9 @@ public sealed class SettingsCoordinator(ISettingsStore store) : IDisposable
 		AppSettings updated;
 		try
 		{
-			updated = (_current = mutate(_current));
+			updated = mutate(_current);
 			await _store.SaveAsync(updated, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+			_current = updated;
 		}
 		finally
 		{
