@@ -32,7 +32,18 @@ export default {
       if (path === '/windows.css') return text(request, windowsCss, 'text/css');
       if (path === '/windows-update.json') return text(request, updateManifest, 'application/json', 'no-cache, no-store, must-revalidate');
       const match = /^\/downloads\/(Nexora-Setup-0\.9\.3-(?:x64|x86)\.exe)$/.exec(path);
-      if (match) return Response.redirect(RELEASE + match[1], 302);
+      if (match) {
+        const headers = new Headers();
+        for (const name of ['Range', 'If-Range', 'If-None-Match']) {
+          if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+        }
+        const upstream = await fetch(RELEASE + match[1], {method: request.method, headers, redirect: 'follow'});
+        const result = protect(upstream);
+        result.headers.set('Content-Type', 'application/octet-stream');
+        result.headers.set('Content-Disposition', 'attachment; filename="' + match[1] + '"');
+        result.headers.set('Accept-Ranges', 'bytes');
+        return result;
+      }
       if (path === '/media/windows-teaser.mp4' || path === '/media/windows-poster.jpg') {
         const video = path.endsWith('.mp4');
         const filename = video ? 'windows-teaser.mp4' : 'windows-poster.jpg';

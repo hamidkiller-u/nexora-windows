@@ -50,7 +50,7 @@ async function download(request, env, manifestPath = "/downloads/apk-manifest.js
       selected.push({ name: part.name, start: Math.max(0, start - offset), end: Math.min(part.size - 1, end - offset) });
     offset += part.size;
   }
-  let index = 0, reader;
+  let index = 0, reader, skip = 0, remaining = 0;
   const stream = new ReadableStream({
     async pull(controller) {
       try {
@@ -65,16 +65,37 @@ async function download(request, env, manifestPath = "/downloads/apk-manifest.js
               new URL("/downloads/" + part.name, request.url),
               { headers: { Range: `bytes=${part.start}-${part.end}` } }
             ));
-            if (response.status !== 206 || !response.body) throw new Error("Download part unavailable");
+            if (response.status !== 200 && response.status !== 206 || !response.body)
+              throw new Error("Download part unavailable");
+            skip = response.status === 200 ? part.start : 0;
+            remaining = part.end - part.start + 1;
             reader = response.body.getReader();
           }
           const next = await reader.read();
-          if (!next.done) {
-            controller.enqueue(next.value);
-            return;
+          if (next.done) {
+            reader.releaseLock();
+            reader = void 0;
+            if (remaining !== 0) throw new Error("Incomplete download part");
+            continue;
           }
-          reader.releaseLock();
-          reader = void 0;
+          let chunk = next.value;
+          if (skip >= chunk.byteLength) {
+            skip -= chunk.byteLength;
+            continue;
+          }
+          if (skip) {
+            chunk = chunk.subarray(skip);
+            skip = 0;
+          }
+          const length = Math.min(remaining, chunk.byteLength);
+          if (length) controller.enqueue(chunk.subarray(0, length));
+          remaining -= length;
+          if (remaining === 0) {
+            await reader.cancel();
+            reader.releaseLock();
+            reader = void 0;
+          }
+          if (length) return;
         }
       } catch (error) {
         controller.error(error);
