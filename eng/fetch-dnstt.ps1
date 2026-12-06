@@ -113,8 +113,9 @@ try {
     $copying = Join-Path $moduleRoot 'COPYING'
     if (-not (Test-Path -LiteralPath $copying)) { throw 'DNSTT upstream copyright notice is missing.' }
     Copy-Item -LiteralPath $copying -Destination (Join-Path $repoRoot 'licenses\dnstt-COPYING.txt') -Force
-    $goLicense = Join-Path $env:GOROOT 'LICENSE'
-    if (-not (Test-Path -LiteralPath $goLicense)) { $goLicense = Join-Path $goRoot 'go\LICENSE' }
+    # GOROOT was restored above and can be unset on clean CI runners.
+    # Copy the licence from the pinned toolchain actually used for this build.
+    $goLicense = Join-Path $goRoot 'go\LICENSE'
     if (-not (Test-Path -LiteralPath $goLicense)) { throw 'Go toolchain licence is missing from the compiler archive.' }
     Copy-Item -LiteralPath $goLicense -Destination (Join-Path $repoRoot 'licenses\go-LICENSE.txt') -Force
     $actualBinarySha256 = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
