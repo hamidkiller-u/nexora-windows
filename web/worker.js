@@ -1,3 +1,4 @@
+import { legacyWorker } from './android-existing.js';
 import home from './index.html';
 import app from './app.js.txt';
 import windowsCss from './windows.css';
@@ -48,13 +49,6 @@ export default {
         return result;
       }
     }
-    // The existing asset store, Android APK and Android update manifest are preserved.
-    const response = protect(await env.ASSETS.fetch(request));
-    if (path.endsWith('.apk')) {
-      response.headers.set('Content-Type', 'application/vnd.android.package-archive');
-      response.headers.set('Content-Disposition', 'attachment');
-    }
-    if (path === '/android-update.json') response.headers.set('Cache-Control', 'no-cache');
-    return response;
+    return legacyWorker.fetch(request, env);
   }
 };

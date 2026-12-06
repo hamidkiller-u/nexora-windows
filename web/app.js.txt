@@ -1,6 +1,9 @@
 "use strict";
 const translations = {
   en: {
+    teaserTitle: "Nexora in 30 seconds",
+    teaserBody: "QR Sync, server ping, app routing and themes. See Nexora Android in action.",
+    sourceDownload: "Download application and GPL sources ↙",
     navFeatures: "Features",
     navHow: "Getting started",
     navDownload: "Download",
@@ -63,7 +66,7 @@ const translations = {
     downloadIntro: "Android for now. A Windows version is in the works.",
     preview: "Preview release",
     androidDetails:
-      "Version 2.1.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.3.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidPreviewNote:
       "Prerelease; final connection testing on an ARM phone is still required.",
