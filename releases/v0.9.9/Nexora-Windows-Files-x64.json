@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.9.8",
+  "version": "0.9.9",
   "architecture": "x64",
   "files": [
     {
@@ -11,7 +11,7 @@
     {
       "path": "bin/nexora.resources.dll",
       "size": 16384,
-      "sha256": "8648f8750488a06b570676e953463245c6d14f1ab3a42298c89bbd8457378beb"
+      "sha256": "71c9d26a17afb4908bdab1fbaefa5314b8d1b123b214ae381e334ba53bd5a865"
     },
     {
       "path": "clretwrc.dll",
@@ -970,28 +970,28 @@
     },
     {
       "path": "Nexora.Core.dll",
-      "size": 1172480,
-      "sha256": "96cead0eec4ae72fb2ad1d54b1b29ed9f3e5e41fa0f42e88645efcf89b16e3e5"
+      "size": 1175040,
+      "sha256": "b0791c43171cb40cb990b648e76e071fff9b171b49154be19cddfd0e59b1d58e"
     },
     {
       "path": "nexora.deps.json",
       "size": 51344,
-      "sha256": "cdcfe5503c85b328646da9c22ba3fbdba40ec6f7443cbcc4d6c338b28debc221"
+      "sha256": "4fdafa3b2dd4e97dc4dddc1226937f7c48755448d0c928a3e53566b20f92192a"
     },
     {
       "path": "nexora.dll",
-      "size": 1036288,
-      "sha256": "ccee990a3225e426e2cf6fea5466b8ef20004ded26c025a70e7b9e0b12753ba2"
+      "size": 1035776,
+      "sha256": "f50f9f36c3b0fc1ad257314d65217713e61ea56c20d7443383d1697788068b2e"
     },
     {
       "path": "nexora.exe",
       "size": 194048,
-      "sha256": "b830658bff8337c37abc9dc86de1651ddacaab8bce9c74202ae865e0cb76cfa6"
+      "sha256": "adcf00add507c03c5a25d97147ec08b26b7c2dd450854c75132e2014023ba89d"
     },
     {
       "path": "Nexora.Infrastructure.dll",
       "size": 193536,
-      "sha256": "3a9d3f67f608d7c0057a98850b5f553332a2508a61118479422fe4bff85d64a9"
+      "sha256": "268833415af075df212c933c8cf02865712e110b83eafd21696495aa10f0274f"
     },
     {
       "path": "nexora.runtimeconfig.json",
