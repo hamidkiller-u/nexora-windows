@@ -1,0 +1,14 @@
+{
+  "version": "0.9.3",
+  "mandatory": false,
+  "notes": "Windows x64/x86; latency-based ping and best server; verified updates; QR/link/file transfers; improved server-name translations.",
+  "urlX64": "https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x64.exe",
+  "sha256X64": "6e900c9e5fdf905acc6965fb28057c9fb9fe4624d1d56bc7a5c87a13dd39ddba",
+  "sizeX64": 107850240,
+  "urlX86": "https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x86.exe",
+  "sha256X86": "e2b6e4663d89c85ad9f4dd993c37f004167f6fef968cd07d93786e3c5136f568",
+  "sizeX86": 101755392,
+  "url": "https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.3/Nexora-Setup-0.9.3-x64.exe",
+  "sha256": "6e900c9e5fdf905acc6965fb28057c9fb9fe4624d1d56bc7a5c87a13dd39ddba",
+  "size": 107850240
+}

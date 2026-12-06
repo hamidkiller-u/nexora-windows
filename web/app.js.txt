@@ -1,0 +1,184 @@
+"use strict";
+const translations = {
+  en: {
+    navFeatures: "Features",
+    navHow: "Getting started",
+    navDownload: "Download",
+    eyebrow: "NEXORA FOR ANDROID & WINDOWS",
+    heroOne: "Your connection.",
+    heroTwo: "Your way.",
+    heroDescription:
+      "Manage your connections with Nexora. On your phone today, and soon on your desktop. Add your configuration, choose a server, and connect with one tap.",
+    downloadAndroid: "Download for Android",
+    windowsHero: "Windows · Coming soon",
+    githubDownload: "Get it on GitHub (sign-in required)",
+    releaseNote: "Preview 2.1 · Android 7+ · ARM",
+    heroProof:
+      "Your servers. Your choice.\nOne simple home for every connection.",
+    tagControl: "Control in one tap",
+    phoneMode: "VPN mode",
+    phoneSub: "My subscription",
+    phoneServers: "24 servers · Just now",
+    phoneDays: "22 days left",
+    phoneConnect: "Tap to connect",
+    phonePrivate: "A private connection, one tap away",
+    phoneActive: "Selected server",
+    tagSimple: "Just you and your connection",
+    tagSimpleSub: "Considered. Clear. Simple.",
+    previewCaption: "Interface preview · Illustrative data",
+    protocolLabel: "One home for your configurations",
+    featureOverline: "SMALL DETAILS. A BETTER EXPERIENCE.",
+    featureTitle: "Everything you need.\nRight where you expect it.",
+    featureIntro:
+      "From your first configuration to your next server. Make the everyday feel effortless.",
+    f1Title: "Every connection, together",
+    f1Body:
+      "Keep subscriptions, individual links, and JSON configurations in one organized list. Rename, search, and star your favorite servers.",
+    f2Title: "Import it your way",
+    f2Body:
+      "Start with a QR code, your clipboard, a file, or a subscription link. Share configurations with a link or QR code, too.",
+    f3Title: "Choose with a little more clarity",
+    f3Body:
+      "Measure HTTPS response through the configuration itself. Compare latency, failed requests and download throughput separately, then choose a verified connection.",
+    f4Title: "Decide what goes where",
+    f4Body:
+      "Choose direct routes for specific apps and domains, select your DNS, and optionally route Iranian destinations directly.",
+    f5Title: "More control over privacy",
+    f5Body:
+      "Configurations stay on your device. Manage always-on VPN and blocking connections without VPN through Android’s own settings.",
+    privacyLink: "A few things before you start ↙",
+    howOverline: "START HERE",
+    howTitle: "Three steps to your next connection.",
+    s1Title: "Make yourself at home",
+    s1Body:
+      "Download the Android APK and allow your browser or file manager to install the application.",
+    s2Title: "Bring your configuration",
+    s2Body:
+      "Get a valid subscription or configuration from your provider, then import it with your clipboard, a QR code, or a file.",
+    s3Title: "Connect your way",
+    s3Body:
+      "Choose a server, tap the connection button, and approve Android’s VPN permission request.",
+    downloadOverline: "READY FOR YOUR NEXT CONNECTION",
+    downloadTitle: "Take Nexora with you.",
+    downloadIntro: "Android for now. A Windows version is in the works.",
+    preview: "Preview release",
+    androidDetails:
+      "Version 2.1.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+    directDownload: "Download APK directly",
+    androidPreviewNote:
+      "Prerelease; final connection testing on an ARM phone is still required.",
+    comingSoon: "Coming soon",
+    windowsDetails:
+      "The same Nexora, on your desktop.\nThe Windows version is in development.",
+    windowsPreparing: "In the works",
+    windowsNote: "The download will appear here when the release is ready.",
+    faqOverline: "BEFORE YOUR FIRST CONNECTION",
+    faqTitle: "A few quick answers.",
+    q1: "Does Nexora include VPN servers?",
+    a1: "Nexora is a connection management client. It does not include ready-made servers or sell subscriptions. You will need a valid configuration or subscription link from your own provider.",
+    q2: "Can I update my old installation directly?",
+    a2: "This release uses a new signing key. If you have Nexora 1.0.1 installed, export your configurations first. You must remove the old version before installing this one.",
+    q3: "What does the latency number actually measure?",
+    a3: "Latency is the HTTPS response time through the connection. Download throughput is measured separately with a sample up to one MiB. This is a momentary estimate, not a permanent speed guarantee.",
+    q4: "Are other platforms on the way?",
+    a4: "The Android download is available on this page for now. A Windows version is being prepared and will be added here when it is ready.",
+    syncTitle: "From phone to Windows.\nFrom Windows to phone.",
+    syncBody:
+      "Transfer subscriptions and configurations you select with a QR code, Nexora link or file, even when your devices use different networks.",
+    syncNote:
+      "Original subscription URLs stay intact. Offline receiving, preview before adding, and no change to your active connection. No cloud account required.",
+    syncTag1: "Selective and bidirectional",
+    syncTag2: "QR · Link · File",
+    syncTag3: "Built for Nexora",
+    footer: "Your connection. Your way.",
+  },
+};
+Object.assign(translations.en, {
+  "navWindows": "Windows",
+  "windowsHero": "Download for Windows",
+  "downloadIntro": "Download Nexora for Android and Windows.",
+  "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
+  "q4": "Is the Windows version available?",
+  "a4": "Yes. Nexora for Windows 0.9.3 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.3",
+  "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
+  "windowsX64": "Download 64-bit",
+  "windowsX86": "Download 32-bit",
+  "windowsGithub": "Features and guide on GitHub ↗",
+  "windowsNote": "Choose 64-bit for most PCs. Run the EXE and follow the installation steps.",
+  "winTitle": "Your connection.\nNow on your desktop.",
+  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, latency-based server selection, and QR, link or file transfers.",
+  "winGet": "Download for Windows",
+  "winWatch": "30 seconds with Nexora for Windows",
+  "winQrTitle": "Take your configs with you",
+  "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
+  "winPingTitle": "Choose by latency",
+  "winPingBody": "Measure connection latency. Best selects the reachable server with the lowest ping.",
+  "winThemeTitle": "Make it yours",
+  "winThemeBody": "Multiple themes, six server layouts, and Persian and English interfaces. A clear view that fits your style.",
+  "winModeTitle": "Choose your connection mode",
+  "winModeBody": "Use System Proxy or whole-system TUN, with DNS settings and routing rules for your connection.",
+  "winStart": "FROM INSTALLATION TO CONNECTION",
+  "winStep1": "Install the right version for your Windows PC.",
+  "winStep2": "Import your configuration or subscription link.",
+  "winStep3": "Select a server and press Connect."
+});
+const persian = {};
+document.querySelectorAll("[data-i18n]").forEach((el) => {
+  persian[el.dataset.i18n] = el.innerHTML;
+});
+function setLanguage(language) {
+  const english = language === "en";
+  document.documentElement.lang = english ? "en" : "fa";
+  document.documentElement.dir = english ? "ltr" : "rtl";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (english) {
+      const value = translations.en[key];
+      if (value !== undefined) {
+        el.replaceChildren();
+        String(value)
+          .split("\n")
+          .forEach((line, i) => {
+            if (i) el.append(document.createElement("br"));
+            el.append(document.createTextNode(line));
+          });
+      }
+    } else {
+      el.innerHTML = persian[key];
+    }
+  });
+  const button = document.getElementById("language");
+  button.querySelector("span").textContent = english ? "فارسی" : "English";
+  button.setAttribute(
+    "aria-label",
+    english ? "تغییر زبان به فارسی" : "Switch to English",
+  );
+  document.querySelector('meta[name="description"]').content = english
+    ? "Nexora for Android and Windows. Download Windows 0.9.3 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۳ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+  document.title = english
+    ? "Nexora — Your connection. Your way."
+    : "Nexora — اتصال، به سبک تو";
+  try {
+    localStorage.setItem("nexora-language", language);
+  } catch (_) {}
+}
+document
+  .getElementById("language")
+  .addEventListener("click", () =>
+    setLanguage(document.documentElement.lang === "fa" ? "en" : "fa"),
+  );
+const queryLanguage = new URLSearchParams(location.search).get("lang");
+let savedLanguage = null;
+try {
+  savedLanguage = localStorage.getItem("nexora-language");
+} catch (_) {}
+setLanguage(
+  queryLanguage === "en" || queryLanguage === "fa"
+    ? queryLanguage
+    : savedLanguage === "en"
+      ? "en"
+      : "fa",
+);
+document.getElementById("year").textContent = new Date().getFullYear();
