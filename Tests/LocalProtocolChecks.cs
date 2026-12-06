@@ -1,0 +1,120 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Nexora.Core.Abstractions;
+using Nexora.Core.Configuration;
+using Nexora.Core.Models;
+using Nexora.Core.Parsing;
+using Nexora.Infrastructure;
+using Nexora.Infrastructure.Vpn;
+
+/// <summary>Real protocol handshakes and traffic through loopback servers; no Windows network changes.</summary>
+internal static class LocalProtocolChecks
+{
+    internal static async Task Run(Action<bool, string> check)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var origin = new TcpListener(IPAddress.Loopback, 0);
+        origin.Start();
+        int originPort = ((IPEndPoint)origin.LocalEndpoint).Port;
+        Task originLoop = Task.Run(async () => {
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    using var connection = await origin.AcceptTcpClientAsync(stop.Token);
+                    using var stream = connection.GetStream();
+                    byte[] request = new byte[8192];
+                    await stream.ReadAsync(request, stop.Token);
+                    const string proof = "nexora-protocol-proof";
+                    byte[] response = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: " + proof.Length + "\r\nConnection: close\r\n\r\n" + proof);
+                    await stream.WriteAsync(response, stop.Token);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (SocketException) when (stop.IsCancellationRequested) { }
+        });
+        string certFile = Path.Combine(AppPaths.DataDirectory, "local-test-cert.pem"), keyFile = Path.Combine(AppPaths.DataDirectory, "local-test-key.pem");
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
+        await File.WriteAllTextAsync(certFile, cert.ExportCertificatePem());
+        await File.WriteAllTextAsync(keyFile, rsa.ExportPkcs8PrivateKeyPem());
+        try
+        {
+            foreach (string protocol in new[] { "trojan", "vmess", "vless" })
+            {
+                int serverPort = FreePort();
+                const string uuid = "22222222-2222-4222-8222-222222222222";
+                JsonNode users = protocol == "trojan"
+                    ? new JsonArray(new JsonObject { ["password"] = "SyntheticMiXeD+Password" })
+                    : new JsonArray(new JsonObject { ["uuid"] = uuid });
+                var inbound = new JsonObject { ["listen"] = "127.0.0.1", ["listen_port"] = serverPort, ["type"] = protocol,
+                    ["users"] = users,
+                    ["tls"] = new JsonObject { ["enabled"] = true, ["certificate_path"] = certFile, ["key_path"] = keyFile } };
+                var serverConfig = new JsonObject { ["log"] = new JsonObject { ["level"] = "debug" },
+                    ["inbounds"] = new JsonArray(inbound),
+                    ["route"] = new JsonObject { ["rules"] = new JsonArray(new JsonObject { ["action"] = "route-options", ["override_address"] = "127.0.0.1", ["override_port"] = originPort }) },
+                    ["outbounds"] = new JsonArray(new JsonObject { ["type"] = "direct" }) };
+                string file = Path.Combine(AppPaths.DataDirectory, "local-" + protocol + "-server.json");
+                await File.WriteAllTextAsync(file, serverConfig.ToJsonString());
+                var start = new ProcessStartInfo(AppPaths.CoreExecutable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+                start.ArgumentList.Add("run"); start.ArgumentList.Add("-c"); start.ArgumentList.Add(file);
+                using var serverProcess = Process.Start(start)!;
+                Task<string> serverErrors = serverProcess.StandardError.ReadToEndAsync();
+                Task<string> serverOutput = serverProcess.StandardOutput.ReadToEndAsync();
+                try
+                {
+                    await WaitPort(serverPort, serverProcess, stop.Token);
+                    string link = protocol switch {
+                        "trojan" => $"trojan://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&allowInsecure=1#local-trojan",
+                        "vless" => $"vless://{uuid}@127.0.0.1:{serverPort}?security=tls&type=tcp&sni=localhost&fp=unsafe&allowInsecure=1#local-vless",
+                        _ => "vmess://" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { v="2",ps="local-vmess",add="127.0.0.1",port=serverPort,id=uuid,aid=0,net="tcp",tls="tls",sni="localhost" }))) };
+                    check(ShareLinkParser.TryParse(link, out var target, out _), "Local fixture parses: " + protocol);
+                    foreach (bool useXray in new[] { false, true })
+                    {
+                        var options = new VpnOptions { Mode = TunnelMode.SystemProxy, SocksPort = FreePort(), HttpPort = FreePort(), StatsPort = FreePort(),
+                            AllowInsecure = protocol == "vmess" && !useXray, FragmentTls = useXray, StartupTimeout = TimeSpan.FromSeconds(6) };
+                        var transport = new Dictionary<string,string>(target!.Transport, StringComparer.OrdinalIgnoreCase);
+                        if (useXray) { transport.Remove("allowInsecure"); transport["pcs"] = cert.GetCertHashString(HashAlgorithmName.SHA256); }
+                        var clientTarget = target with { Transport = transport };
+                        await using var engine = new SingBoxEngine(new Logger());
+                        await engine.StartAsync(clientTarget, options, stop.Token);
+                        using var http = new HttpClient(new HttpClientHandler { UseProxy = true, Proxy = new WebProxy("http://127.0.0.1:" + options.HttpPort), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) };
+                        string body = await http.GetStringAsync("http://93.184.216.34/nexora-local-proof", stop.Token);
+                        check(body == "nexora-protocol-proof", "Real " + protocol + " TLS handshake and HTTP traffic pass via " + (useXray ? "Xray" : "sing-box") + " using loopback servers");
+                        await engine.StopAsync(default);
+                    }
+                }
+                finally
+                {
+                    if (!serverProcess.HasExited) serverProcess.Kill(entireProcessTree: true);
+                    await serverProcess.WaitForExitAsync();
+                    await Task.WhenAll(serverErrors, serverOutput);
+                    await File.WriteAllTextAsync(Path.Combine(AppPaths.DataDirectory, "local-" + protocol + "-server.log"), await serverErrors + await serverOutput);
+                }
+            }
+        }
+        finally { stop.Cancel(); origin.Stop(); await originLoop; }
+    }
+
+    internal static int FreePort() { var socket = new TcpListener(IPAddress.Loopback, 0); socket.Start(); int port = ((IPEndPoint)socket.LocalEndpoint).Port; socket.Stop(); return port; }
+    private static async Task WaitPort(int port, Process process, CancellationToken ct)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            if (process.HasExited) throw new Exception("Local protocol server failed to start.");
+            try { using var client = new TcpClient(); await client.ConnectAsync(IPAddress.Loopback, port, ct); return; }
+            catch (SocketException) { await Task.Delay(50, ct); }
+        }
+        throw new TimeoutException("Local protocol server was not ready.");
+    }
+    private sealed class Logger : IAppLogger { public void Log(LogLevel level, string message, Exception? exception = null) { File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "local-client.log"), level + " " + message + "\n"); } }
+}

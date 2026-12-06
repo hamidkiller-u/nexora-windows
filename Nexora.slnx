@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="nexora/nexora.csproj" />
+  <Project Path="Nexora.Contracts/Nexora.Contracts.csproj" />
+  <Project Path="Nexora.Core/Nexora.Core.csproj" />
+  <Project Path="Nexora.Infrastructure/Nexora.Infrastructure.csproj" />
+</Solution>

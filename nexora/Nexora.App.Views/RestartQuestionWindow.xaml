@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.RestartQuestionWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="440" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Name="Root" Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="24,20">
+    <StackPanel>
+      <TextBlock Style="{StaticResource Text.Heading}" Text="{loc:Str Language.ConfirmTitle}" />
+      <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,18" Text="{loc:Str Language.ConfirmBody}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Style="{StaticResource Button.Secondary}" Content="{loc:Str Language.Later}" Click="OnLaterClicked" />
+        <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0" IsDefault="True" Content="{loc:Str Language.CloseNow}" Click="OnNowClicked" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

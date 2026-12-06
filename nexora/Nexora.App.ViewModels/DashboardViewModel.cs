@@ -1,0 +1,4976 @@
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel.__Internals;
+using CommunityToolkit.Mvvm.Input;
+using Nexora.App.Localization;
+using Nexora.App.Services;
+using Nexora.App.Views;
+using Nexora.Core.Abstractions;
+using Nexora.Core.Configuration;
+using Nexora.Core.Connection;
+using Nexora.Core.Errors;
+using Nexora.Core.Models;
+using Nexora.Core.Parsing;
+using Nexora.Core.Vpn;
+using Nexora.Infrastructure.Network;
+
+namespace Nexora.App.ViewModels;
+
+public sealed partial class DashboardViewModel : ObservableObject, IDisposable
+{
+	private readonly ConnectionManager _connection;
+
+	private readonly SubscriptionServerProvider _servers;
+
+	private readonly IHealthChecker _health;
+
+	private readonly SettingsCoordinator _settingsCoordinator;
+
+	private readonly IAppLogger _logger;
+
+	private readonly Dictionary<string, ServerHealth> _healthByServerId = new Dictionary<string, ServerHealth>(StringComparer.Ordinal);
+
+	private readonly DispatcherTimer _sessionTimer;
+
+	private readonly DispatcherTimer _autoUpdateTimer;
+
+	private AppSettings _settings = AppSettings.Default;
+
+	private CancellationTokenSource? _refreshCts;
+
+	private bool _disposed;
+
+	private bool _startupPingStarted;
+
+	private readonly DispatcherTimer _proxyGuard;
+
+	private int _proxyLost;
+
+	private readonly List<ServerRowViewModel> _allRows = new List<ServerRowViewModel>();
+
+	[ObservableProperty]
+	private ServerRowViewModel? _selectedServer;
+
+	[ObservableProperty]
+	private long _bytesDownloaded;
+
+	[ObservableProperty]
+	private long _bytesUploaded;
+
+	[ObservableProperty]
+	private string? _clipboardOffer;
+
+	private string _clipboardText = string.Empty;
+
+	[ObservableProperty]
+	private bool _shareCopied;
+
+	[ObservableProperty]
+	private string _usageToday = "—";
+
+	[ObservableProperty]
+	private string _usageWeek = "—";
+
+	[ObservableProperty]
+	private string _usageMonth = "—";
+
+	private DateTimeOffset _usageSavedAt = DateTimeOffset.MinValue;
+
+	[ObservableProperty]
+	private string _usageBusiest = "—";
+
+	[ObservableProperty]
+	private string _usageAverage = "—";
+
+	[ObservableProperty]
+	private bool _hasUsage;
+
+	[ObservableProperty]
+	private UsageDetailViewModel? _selectedBar;
+
+	[ObservableProperty]
+	private string _chartSpan = string.Empty;
+
+	[ObservableProperty]
+	private bool _showDownloadLine = true;
+
+	[ObservableProperty]
+	private bool _showUploadLine = true;
+
+	[ObservableProperty]
+	private bool _hasSessions;
+
+	[ObservableProperty]
+	private string _sessionFailureNotice = string.Empty;
+	private string _copyNotice = string.Empty;
+
+	private long _sessionDownloaded;
+
+	private long _sessionUploaded;
+
+	private ConnectionState _historyState;
+
+	[ObservableProperty]
+	private bool _hasServerUsage;
+
+	[ObservableProperty]
+	private int _appUsageDays = 7;
+
+	[ObservableProperty]
+	private bool _hasAppUsage;
+
+	[ObservableProperty]
+	private string _appUsageTotal = "—";
+
+	[ObservableProperty]
+	private string _appUsageCount = "—";
+
+	[ObservableProperty]
+	private string _appUsageLeader = "—";
+
+	[ObservableProperty]
+	private string _appUsageLeaderShare = string.Empty;
+
+	[ObservableProperty]
+	private string _appUsageLiveCount = string.Empty;
+
+	[ObservableProperty]
+	private string _appUsageUnavailable = string.Empty;
+
+	private DateTimeOffset _appUsageSavedAt = DateTimeOffset.MinValue;
+
+	private readonly HashSet<string> _liveProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+	[ObservableProperty]
+	private string _exitAddress = string.Empty;
+
+	[ObservableProperty]
+	private string _exitCountry = string.Empty;
+
+	[ObservableProperty]
+	private bool _isCheckingExit;
+
+	[ObservableProperty]
+	private bool _isExitVisible;
+
+	private ConnectionState _exitCheckedFor = ConnectionState.Preparing;
+
+	private DateTimeOffset _exitFetchedAt = DateTimeOffset.MinValue;
+
+	private static readonly TimeSpan RetryExitAfter = TimeSpan.FromSeconds(45L);
+
+	private static readonly TimeSpan RecheckExitAfter = TimeSpan.FromMinutes(10L);
+
+	[ObservableProperty]
+	private bool _routeIranDirect;
+
+	[ObservableProperty]
+	private bool _failoverEnabled;
+
+	private bool _failingOver;
+
+	private readonly HashSet<string> _failoverTried = new HashSet<string>(StringComparer.Ordinal);
+
+	[ObservableProperty]
+	private bool _killSwitch;
+
+	[ObservableProperty]
+	private string _statusText = Strings.Get("Status.Disconnected");
+
+	[ObservableProperty]
+	private string _statusDetail = Strings.Get("Detail.ChooseServer");
+
+	[ObservableProperty]
+	private bool _isBusy;
+
+	[ObservableProperty]
+	private string _busyMessage = string.Empty;
+
+	[ObservableProperty]
+	private string? _errorMessage;
+
+	[ObservableProperty]
+	private ConnectionState _state;
+
+	[ObservableProperty]
+	private string _latencyText = "—";
+
+	[ObservableProperty]
+	private string _currentServerText = "—";
+
+	[ObservableProperty]
+	private bool _isRefreshing;
+
+	[ObservableProperty]
+	private string _lastRefreshText = string.Empty;
+
+	[ObservableProperty]
+	private string _lastDiagnostic = string.Empty;
+
+	[ObservableProperty]
+	private string _shareAddress = string.Empty;
+
+	[ObservableProperty]
+	private bool _isSharingEnabled;
+
+	[ObservableProperty]
+	private bool _showAutoUpdateSuggestion;
+
+	[ObservableProperty]
+	private bool _isAddOpen;
+
+	[ObservableProperty]
+	private string _newSource = string.Empty;
+
+	[ObservableProperty]
+	private string? _addMessage;
+
+	[ObservableProperty]
+	private bool _autoUpdateEnabled;
+
+	[ObservableProperty]
+	private int _autoUpdateHours = 6;
+
+	[ObservableProperty]
+	private string _customHours = string.Empty;
+
+	[ObservableProperty]
+	private int _selectedInterval = 6;
+
+	[ObservableProperty]
+	private bool _intervalConfirmed;
+
+	private bool _movingIntervalEntry;
+
+	[ObservableProperty]
+	private bool _isUpdatePanelOpen;
+
+	[ObservableProperty]
+	private string? _selectedSourceId;
+
+	[ObservableProperty]
+	private ConnectButtonShape _connectShape;
+
+	[ObservableProperty]
+	private double _connectSize = 168.0;
+
+	[ObservableProperty]
+	private bool _sortByName;
+
+	[ObservableProperty]
+	private bool _sortDescending;
+
+	[ObservableProperty]
+	private bool _useCustomOrder;
+
+	[ObservableProperty]
+	private bool _needsReconnect;
+
+	[ObservableProperty]
+	private bool _hasQuickServers;
+
+	[ObservableProperty]
+	private string _todayTotal = "—";
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor("AllowOwnSources")]
+	[NotifyPropertyChangedFor("EmptyServersText")]
+	[NotifyPropertyChangedFor("ShowBuyBanner")]
+	private bool _isSubscription;
+
+	private bool _refetching;
+
+	[ObservableProperty]
+	private int _navIndex;
+
+	[ObservableProperty]
+	private bool _navRailPinned;
+
+	private const int AccountTabIndex = 4;
+
+	private bool _loadingAccount;
+
+	private List<string> _customOrder = new List<string>();
+
+	private bool _revertingSelection;
+
+	[ObservableProperty]
+	private bool _isTunSelected;
+
+	[ObservableProperty]
+	private bool _bestServerOnTop;
+
+	private int _dragStartedAt = -1;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand<UsageBarViewModel?>? openBarCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand<string>? setAppUsageDaysCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? toggleExitVisibleCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? reconnectCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? toggleKillSwitchCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? quickConnectCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? switchToSubscriptionCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? toggleNavRailCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showPlansCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? buyCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? licenceCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? buyOrRenewCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? renewNowCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand<int>? goToCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? refreshServersCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? updateSubscriptionsCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? toggleConnectionCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? connectBestCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<string?>? sortByCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? addSourceCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? editServerCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? acceptClipboardCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? dismissClipboardCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? copyShareAddressCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? moveUpCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? moveDownCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? toggleFavouriteCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<SourceFilterViewModel?>? removeSourceCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand<string?>? selectSourceCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<ServerRowViewModel?>? pingOneCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<object?>? setAutoUpdateCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? confirmIntervalCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand<SourceFilterViewModel?>? editSourceCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? acceptAutoUpdateCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? dismissAutoUpdateCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? connectToLastCommand;
+
+
+
+	public SettingsViewModel Settings { get; }
+
+	public SubscriptionsViewModel Subscriptions { get; }
+
+	public ObservableCollection<ServerRowViewModel> Servers { get; } = new ObservableCollection<ServerRowViewModel>();
+
+	public ObservableCollection<SourceFilterViewModel> SourceFilters { get; } = new ObservableCollection<SourceFilterViewModel>();
+
+	public IReadOnlyList<int> UpdateIntervals { get; } = new _003C_003Ez__ReadOnlyArray<int>(new int[4] { 6, 12, 24, 0 });
+
+	public string DownloadNumber
+	{
+		get
+		{
+			if (!IsConnected)
+			{
+				return "—";
+			}
+			return ByteSize.Number(BytesDownloaded);
+		}
+	}
+
+	public string DownloadUnit
+	{
+		get
+		{
+			if (!IsConnected)
+			{
+				return string.Empty;
+			}
+			return ByteSize.Unit(BytesDownloaded);
+		}
+	}
+
+	public string UploadNumber
+	{
+		get
+		{
+			if (!IsConnected)
+			{
+				return "—";
+			}
+			return ByteSize.Number(BytesUploaded);
+		}
+	}
+
+	public string UploadUnit
+	{
+		get
+		{
+			if (!IsConnected)
+			{
+				return string.Empty;
+			}
+			return ByteSize.Unit(BytesUploaded);
+		}
+	}
+
+	public ObservableCollection<UsageBarViewModel> UsageBars { get; } = new ObservableCollection<UsageBarViewModel>();
+
+	public SpeedGraph Speed { get; } = new SpeedGraph();
+
+	public ObservableCollection<SessionRowViewModel> Sessions { get; } = new ObservableCollection<SessionRowViewModel>();
+
+	public ObservableCollection<ServerUsageRowViewModel> TopServers { get; } = new ObservableCollection<ServerUsageRowViewModel>();
+
+	public ObservableCollection<AppUsageRowViewModel> TopApps { get; } = new ObservableCollection<AppUsageRowViewModel>();
+
+	public bool AppUsageIsToday => AppUsageDays == 1;
+
+	public bool AppUsageIsWeek => AppUsageDays == 7;
+
+	public bool AppUsageIsMonth => AppUsageDays == 30;
+
+	public bool CanAttributeUsage
+	{
+		get
+		{
+			VpnServer vpnServer = SelectedServer?.Server ?? _connection.Snapshot.Server;
+			if ((object)vpnServer == null)
+			{
+				return true;
+			}
+			if (CoreSelector.SelectFor(vpnServer) == VpnCoreKind.Xray)
+			{
+				return Settings.IsTunMode;
+			}
+			return true;
+		}
+	}
+
+	public string ExitAddressText
+	{
+		get
+		{
+			if (ExitAddress.Length != 0)
+			{
+				if (!IsExitVisible)
+				{
+					return new string('•', Math.Min(ExitAddress.Length, 15));
+				}
+				return ExitAddress;
+			}
+			return Strings.Get(IsCheckingExit ? "Exit.Looking" : "Exit.Unknown");
+		}
+	}
+
+	public string ExitToggleText => Strings.Get(IsExitVisible ? "Exit.Hide" : "Exit.Show");
+
+	public bool IsCustomInterval => SelectedInterval == 0;
+
+	public bool ShowIntervalConfirm
+	{
+		get
+		{
+			if (IsCustomInterval)
+			{
+				return !IntervalConfirmed;
+			}
+			return false;
+		}
+	}
+
+	public string IntervalSummary
+	{
+		get
+		{
+			int num = Math.Clamp(AutoUpdateHours, 1, 999);
+			if (num != 1)
+			{
+				return Strings.Format("Update.Hours", num);
+			}
+			return Strings.Get("Update.OneHour");
+		}
+	}
+
+	public ICollectionView ServerView { get; }
+
+	public bool CanUseKillSwitch => Settings.IsTunMode;
+
+	public ObservableCollection<ServerRowViewModel> QuickServers { get; } = new ObservableCollection<ServerRowViewModel>();
+
+	public ObservableCollection<NavEntryViewModel> NavEntries { get; } = new ObservableCollection<NavEntryViewModel>
+	{
+		new NavEntryViewModel(0, "Nav.Servers", "\ud83d\uddfa"),
+		new NavEntryViewModel(1, "Nav.Usage", "\ud83d\udcca"),
+		new NavEntryViewModel(2, "Nav.Look", "\ud83c\udfa8"),
+		new NavEntryViewModel(3, "Nav.Settings", "⚙")
+	};
+
+	public bool ShowBuyBanner => false;
+
+	public string EmptyServersText => Strings.Get(IsSubscription ? "Servers.EmptyPaid" : "Servers.Empty");
+
+	public bool HasSeveralSources => EditionSources.Count > 1;
+
+	public bool AllowOwnSources
+	{
+		get
+		{
+			if (!IsSubscription)
+			{
+				return Branding.Current.AllowManualSources;
+			}
+			return false;
+		}
+	}
+
+	private AppEdition CurrentEdition
+	{
+		get
+		{
+			if (!IsSubscription)
+			{
+				return AppEdition.Free;
+			}
+			return AppEdition.Subscription;
+		}
+	}
+
+	private IReadOnlyList<SubscriptionSource> EditionSources => _settings.SourcesFor(CurrentEdition);
+
+
+
+	public int TabIndex
+	{
+		get
+		{
+			return NavIndex;
+		}
+		set
+		{
+			NavIndex = value;
+		}
+	}
+
+	public string NameSortGlyph
+	{
+		get
+		{
+			if (!SortByName)
+			{
+				return string.Empty;
+			}
+			if (!SortDescending)
+			{
+				return "▲";
+			}
+			return "▼";
+		}
+	}
+
+	public string PingSortGlyph
+	{
+		get
+		{
+			if (!SortByName)
+			{
+				if (!SortDescending)
+				{
+					return "▲";
+				}
+				return "▼";
+			}
+			return string.Empty;
+		}
+	}
+
+	public bool IsConnected => State == ConnectionState.Connected;
+
+	public bool IsBusyConnecting
+	{
+		get
+		{
+			ConnectionState state = State;
+			if ((uint)(state - 1) <= 1u || (uint)(state - 4) <= 1u)
+			{
+				return true;
+			}
+			return false;
+		}
+	}
+
+	public bool CanConnect
+	{
+		get
+		{
+			ConnectionState state = State;
+			if (state == ConnectionState.Disconnected || state == ConnectionState.Faulted)
+			{
+				return true;
+			}
+			return false;
+		}
+	}
+
+	public bool CanCancelConnecting
+	{
+		get
+		{
+			ConnectionState state = State;
+			if ((uint)(state - 1) <= 1u)
+			{
+				return true;
+			}
+			return false;
+		}
+	}
+
+	public bool CanChangeServer
+	{
+		get
+		{
+			ConnectionState state = State;
+			bool flag = (((uint)(state - 1) <= 1u || state == ConnectionState.Disconnecting) ? true : false);
+			return !flag;
+		}
+	}
+
+	public string ServerListLockReason
+	{
+		get
+		{
+			if (!CanChangeServer)
+			{
+				return Strings.Get("Servers.Locked");
+			}
+			return string.Empty;
+		}
+	}
+
+	public string ConnectButtonText
+	{
+		get
+		{
+			switch (State)
+			{
+			case ConnectionState.Connected:
+                return Strings.Get(SelectedServer != null && SelectedServer.Server.Id != _connection.Snapshot.Server?.Id ? "Transfer.ConnectSelected" : "Disconnect");
+			case ConnectionState.Preparing:
+			case ConnectionState.Connecting:
+				return Strings.Get("Connecting");
+			case ConnectionState.Reconnecting:
+				return Strings.Get("Reconnecting");
+			case ConnectionState.Disconnecting:
+				return Strings.Get("Disconnecting");
+			default:
+				return Strings.Get("Connect");
+			}
+		}
+	}
+
+	public string SessionDuration
+	{
+		get
+		{
+			TimeSpan? timeSpan = _connection.Snapshot.SessionDuration(DateTimeOffset.UtcNow);
+			if (timeSpan.HasValue)
+			{
+				return $"{timeSpan.Value:hh\\:mm\\:ss}";
+			}
+			return "—";
+		}
+	}
+
+	public bool IsArranging { get; private set; }
+
+	public bool CanConfirmInterval
+	{
+		get
+		{
+			if (int.TryParse(CustomHours, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
+			{
+				if (result >= 1)
+				{
+					return result <= 168;
+				}
+				return false;
+			}
+			return false;
+		}
+	}
+
+	public string LastServerName
+	{
+		get
+		{
+			string lastServerName = _settings.LastServerName;
+			if (lastServerName == null || lastServerName.Length <= 0)
+			{
+				return "—";
+			}
+			return lastServerName;
+		}
+	}
+
+	public bool HasLastServer
+	{
+		get
+		{
+			string lastServerId = _settings.LastServerId;
+			if (lastServerId != null && lastServerId.Length > 0)
+			{
+				return !IsConnected;
+			}
+			return false;
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public ServerRowViewModel? SelectedServer
+	{
+		get
+		{
+			return _selectedServer;
+		}
+		set
+		{
+			if (!EqualityComparer<ServerRowViewModel>.Default.Equals(_selectedServer, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedServer);
+				_selectedServer = value;
+				OnSelectedServerChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedServer);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public long BytesDownloaded
+	{
+		get
+		{
+			return _bytesDownloaded;
+		}
+		set
+		{
+			if (!EqualityComparer<long>.Default.Equals(_bytesDownloaded, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.BytesDownloaded);
+				_bytesDownloaded = value;
+				OnBytesDownloadedChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.BytesDownloaded);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public long BytesUploaded
+	{
+		get
+		{
+			return _bytesUploaded;
+		}
+		set
+		{
+			if (!EqualityComparer<long>.Default.Equals(_bytesUploaded, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.BytesUploaded);
+				_bytesUploaded = value;
+				OnBytesUploadedChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.BytesUploaded);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? ClipboardOffer
+	{
+		get
+		{
+			return _clipboardOffer;
+		}
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_clipboardOffer, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ClipboardOffer);
+				_clipboardOffer = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ClipboardOffer);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool ShareCopied
+	{
+		get
+		{
+			return _shareCopied;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_shareCopied, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShareCopied);
+				_shareCopied = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShareCopied);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string UsageToday
+	{
+		get
+		{
+			return _usageToday;
+		}
+		[MemberNotNull("_usageToday")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_usageToday, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UsageToday);
+				_usageToday = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UsageToday);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string UsageWeek
+	{
+		get
+		{
+			return _usageWeek;
+		}
+		[MemberNotNull("_usageWeek")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_usageWeek, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UsageWeek);
+				_usageWeek = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UsageWeek);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string UsageMonth
+	{
+		get
+		{
+			return _usageMonth;
+		}
+		[MemberNotNull("_usageMonth")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_usageMonth, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UsageMonth);
+				_usageMonth = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UsageMonth);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string UsageBusiest
+	{
+		get
+		{
+			return _usageBusiest;
+		}
+		[MemberNotNull("_usageBusiest")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_usageBusiest, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UsageBusiest);
+				_usageBusiest = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UsageBusiest);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string UsageAverage
+	{
+		get
+		{
+			return _usageAverage;
+		}
+		[MemberNotNull("_usageAverage")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_usageAverage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UsageAverage);
+				_usageAverage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UsageAverage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasUsage
+	{
+		get
+		{
+			return _hasUsage;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasUsage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasUsage);
+				_hasUsage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasUsage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public UsageDetailViewModel? SelectedBar
+	{
+		get
+		{
+			return _selectedBar;
+		}
+		set
+		{
+			if (!EqualityComparer<UsageDetailViewModel>.Default.Equals(_selectedBar, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedBar);
+				_selectedBar = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedBar);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string ChartSpan
+	{
+		get
+		{
+			return _chartSpan;
+		}
+		[MemberNotNull("_chartSpan")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_chartSpan, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ChartSpan);
+				_chartSpan = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ChartSpan);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool ShowDownloadLine
+	{
+		get
+		{
+			return _showDownloadLine;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_showDownloadLine, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShowDownloadLine);
+				_showDownloadLine = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShowDownloadLine);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool ShowUploadLine
+	{
+		get
+		{
+			return _showUploadLine;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_showUploadLine, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShowUploadLine);
+				_showUploadLine = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShowUploadLine);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasSessions
+	{
+		get
+		{
+			return _hasSessions;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasSessions, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasSessions);
+				_hasSessions = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasSessions);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SessionFailureNotice
+	{
+		get
+		{
+			return _sessionFailureNotice;
+		}
+		[MemberNotNull("_sessionFailureNotice")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_sessionFailureNotice, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SessionFailureNotice);
+				_sessionFailureNotice = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SessionFailureNotice);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasServerUsage
+	{
+		get
+		{
+			return _hasServerUsage;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasServerUsage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasServerUsage);
+				_hasServerUsage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasServerUsage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public int AppUsageDays
+	{
+		get
+		{
+			return _appUsageDays;
+		}
+		set
+		{
+			if (!EqualityComparer<int>.Default.Equals(_appUsageDays, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageDays);
+				_appUsageDays = value;
+				OnAppUsageDaysChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageDays);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasAppUsage
+	{
+		get
+		{
+			return _hasAppUsage;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasAppUsage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasAppUsage);
+				_hasAppUsage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasAppUsage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageTotal
+	{
+		get
+		{
+			return _appUsageTotal;
+		}
+		[MemberNotNull("_appUsageTotal")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageTotal, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageTotal);
+				_appUsageTotal = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageTotal);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageCount
+	{
+		get
+		{
+			return _appUsageCount;
+		}
+		[MemberNotNull("_appUsageCount")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageCount, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageCount);
+				_appUsageCount = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageCount);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageLeader
+	{
+		get
+		{
+			return _appUsageLeader;
+		}
+		[MemberNotNull("_appUsageLeader")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageLeader, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageLeader);
+				_appUsageLeader = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageLeader);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageLeaderShare
+	{
+		get
+		{
+			return _appUsageLeaderShare;
+		}
+		[MemberNotNull("_appUsageLeaderShare")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageLeaderShare, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageLeaderShare);
+				_appUsageLeaderShare = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageLeaderShare);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageLiveCount
+	{
+		get
+		{
+			return _appUsageLiveCount;
+		}
+		[MemberNotNull("_appUsageLiveCount")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageLiveCount, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageLiveCount);
+				_appUsageLiveCount = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageLiveCount);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string AppUsageUnavailable
+	{
+		get
+		{
+			return _appUsageUnavailable;
+		}
+		[MemberNotNull("_appUsageUnavailable")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_appUsageUnavailable, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AppUsageUnavailable);
+				_appUsageUnavailable = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AppUsageUnavailable);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string ExitAddress
+	{
+		get
+		{
+			return _exitAddress;
+		}
+		[MemberNotNull("_exitAddress")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_exitAddress, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ExitAddress);
+				_exitAddress = value;
+				OnExitAddressChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ExitAddress);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string ExitCountry
+	{
+		get
+		{
+			return _exitCountry;
+		}
+		[MemberNotNull("_exitCountry")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_exitCountry, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ExitCountry);
+				_exitCountry = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ExitCountry);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsCheckingExit
+	{
+		get
+		{
+			return _isCheckingExit;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isCheckingExit, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsCheckingExit);
+				_isCheckingExit = value;
+				OnIsCheckingExitChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsCheckingExit);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsExitVisible
+	{
+		get
+		{
+			return _isExitVisible;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isExitVisible, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsExitVisible);
+				_isExitVisible = value;
+				OnIsExitVisibleChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsExitVisible);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool RouteIranDirect
+	{
+		get
+		{
+			return _routeIranDirect;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_routeIranDirect, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.RouteIranDirect);
+				_routeIranDirect = value;
+				OnRouteIranDirectChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.RouteIranDirect);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool FailoverEnabled
+	{
+		get
+		{
+			return _failoverEnabled;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_failoverEnabled, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.FailoverEnabled);
+				_failoverEnabled = value;
+				OnFailoverEnabledChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.FailoverEnabled);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool KillSwitch
+	{
+		get
+		{
+			return _killSwitch;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_killSwitch, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.KillSwitch);
+				_killSwitch = value;
+				OnKillSwitchChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.KillSwitch);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string StatusText
+	{
+		get
+		{
+			return _statusText;
+		}
+		[MemberNotNull("_statusText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_statusText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StatusText);
+				_statusText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StatusText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string StatusDetail
+	{
+		get
+		{
+			return _statusDetail;
+		}
+		[MemberNotNull("_statusDetail")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_statusDetail, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StatusDetail);
+				_statusDetail = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StatusDetail);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsBusy
+	{
+		get
+		{
+			return _isBusy;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isBusy, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsBusy);
+				_isBusy = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsBusy);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string BusyMessage
+	{
+		get
+		{
+			return _busyMessage;
+		}
+		[MemberNotNull("_busyMessage")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_busyMessage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.BusyMessage);
+				_busyMessage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.BusyMessage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? ErrorMessage
+	{
+		get
+		{
+			return _errorMessage;
+		}
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_errorMessage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ErrorMessage);
+				_errorMessage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ErrorMessage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public ConnectionState State
+	{
+		get
+		{
+			return _state;
+		}
+		set
+		{
+			if (!EqualityComparer<ConnectionState>.Default.Equals(_state, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.State);
+				_state = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.State);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string LatencyText
+	{
+		get
+		{
+			return _latencyText;
+		}
+		[MemberNotNull("_latencyText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_latencyText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LatencyText);
+				_latencyText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LatencyText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string CurrentServerText
+	{
+		get
+		{
+			return _currentServerText;
+		}
+		[MemberNotNull("_currentServerText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_currentServerText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CurrentServerText);
+				_currentServerText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CurrentServerText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsRefreshing
+	{
+		get
+		{
+			return _isRefreshing;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isRefreshing, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsRefreshing);
+				_isRefreshing = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsRefreshing);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string LastRefreshText
+	{
+		get
+		{
+			return _lastRefreshText;
+		}
+		[MemberNotNull("_lastRefreshText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_lastRefreshText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LastRefreshText);
+				_lastRefreshText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LastRefreshText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string LastDiagnostic
+	{
+		get
+		{
+			return _lastDiagnostic;
+		}
+		[MemberNotNull("_lastDiagnostic")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_lastDiagnostic, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LastDiagnostic);
+				_lastDiagnostic = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LastDiagnostic);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string ShareAddress
+	{
+		get
+		{
+			return _shareAddress;
+		}
+		[MemberNotNull("_shareAddress")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_shareAddress, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShareAddress);
+				_shareAddress = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShareAddress);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsSharingEnabled
+	{
+		get
+		{
+			return _isSharingEnabled;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isSharingEnabled, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSharingEnabled);
+				_isSharingEnabled = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSharingEnabled);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool ShowAutoUpdateSuggestion
+	{
+		get
+		{
+			return _showAutoUpdateSuggestion;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_showAutoUpdateSuggestion, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShowAutoUpdateSuggestion);
+				_showAutoUpdateSuggestion = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShowAutoUpdateSuggestion);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsAddOpen
+	{
+		get
+		{
+			return _isAddOpen;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isAddOpen, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsAddOpen);
+				_isAddOpen = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsAddOpen);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string NewSource
+	{
+		get
+		{
+			return _newSource;
+		}
+		[MemberNotNull("_newSource")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_newSource, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NewSource);
+				_newSource = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NewSource);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? AddMessage
+	{
+		get
+		{
+			return _addMessage;
+		}
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_addMessage, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AddMessage);
+				_addMessage = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AddMessage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool AutoUpdateEnabled
+	{
+		get
+		{
+			return _autoUpdateEnabled;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_autoUpdateEnabled, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AutoUpdateEnabled);
+				_autoUpdateEnabled = value;
+				OnAutoUpdateEnabledChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AutoUpdateEnabled);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public int AutoUpdateHours
+	{
+		get
+		{
+			return _autoUpdateHours;
+		}
+		set
+		{
+			if (!EqualityComparer<int>.Default.Equals(_autoUpdateHours, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AutoUpdateHours);
+				_autoUpdateHours = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AutoUpdateHours);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string CustomHours
+	{
+		get
+		{
+			return _customHours;
+		}
+		[MemberNotNull("_customHours")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_customHours, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CustomHours);
+				_customHours = value;
+				OnCustomHoursChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CustomHours);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public int SelectedInterval
+	{
+		get
+		{
+			return _selectedInterval;
+		}
+		set
+		{
+			if (!EqualityComparer<int>.Default.Equals(_selectedInterval, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedInterval);
+				_selectedInterval = value;
+				OnSelectedIntervalChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedInterval);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IntervalConfirmed
+	{
+		get
+		{
+			return _intervalConfirmed;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_intervalConfirmed, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IntervalConfirmed);
+				_intervalConfirmed = value;
+				OnIntervalConfirmedChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IntervalConfirmed);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsUpdatePanelOpen
+	{
+		get
+		{
+			return _isUpdatePanelOpen;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isUpdatePanelOpen, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsUpdatePanelOpen);
+				_isUpdatePanelOpen = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsUpdatePanelOpen);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? SelectedSourceId
+	{
+		get
+		{
+			return _selectedSourceId;
+		}
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_selectedSourceId, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedSourceId);
+				_selectedSourceId = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedSourceId);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public ConnectButtonShape ConnectShape
+	{
+		get
+		{
+			return _connectShape;
+		}
+		set
+		{
+			if (!EqualityComparer<ConnectButtonShape>.Default.Equals(_connectShape, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ConnectShape);
+				_connectShape = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ConnectShape);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public double ConnectSize
+	{
+		get
+		{
+			return _connectSize;
+		}
+		set
+		{
+			if (!EqualityComparer<double>.Default.Equals(_connectSize, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ConnectSize);
+				_connectSize = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ConnectSize);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SortByName
+	{
+		get
+		{
+			return _sortByName;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_sortByName, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SortByName);
+				_sortByName = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SortByName);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SortDescending
+	{
+		get
+		{
+			return _sortDescending;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_sortDescending, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SortDescending);
+				_sortDescending = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SortDescending);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool UseCustomOrder
+	{
+		get
+		{
+			return _useCustomOrder;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_useCustomOrder, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UseCustomOrder);
+				_useCustomOrder = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UseCustomOrder);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool NeedsReconnect
+	{
+		get
+		{
+			return _needsReconnect;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_needsReconnect, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NeedsReconnect);
+				_needsReconnect = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NeedsReconnect);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasQuickServers
+	{
+		get
+		{
+			return _hasQuickServers;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasQuickServers, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasQuickServers);
+				_hasQuickServers = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasQuickServers);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string TodayTotal
+	{
+		get
+		{
+			return _todayTotal;
+		}
+		[MemberNotNull("_todayTotal")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_todayTotal, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.TodayTotal);
+				_todayTotal = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.TodayTotal);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsSubscription
+	{
+		get
+		{
+			return _isSubscription;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isSubscription, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSubscription);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AllowOwnSources);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.EmptyServersText);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShowBuyBanner);
+				_isSubscription = value;
+				OnIsSubscriptionChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSubscription);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AllowOwnSources);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.EmptyServersText);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShowBuyBanner);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public int NavIndex
+	{
+		get
+		{
+			return _navIndex;
+		}
+		set
+		{
+			if (!EqualityComparer<int>.Default.Equals(_navIndex, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NavIndex);
+				_navIndex = value;
+				OnNavIndexChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NavIndex);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool NavRailPinned
+	{
+		get
+		{
+			return _navRailPinned;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_navRailPinned, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NavRailPinned);
+				_navRailPinned = value;
+				OnNavRailPinnedChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NavRailPinned);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsTunSelected
+	{
+		get
+		{
+			return _isTunSelected;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isTunSelected, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsTunSelected);
+				_isTunSelected = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsTunSelected);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool BestServerOnTop
+	{
+		get
+		{
+			return _bestServerOnTop;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_bestServerOnTop, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.BestServerOnTop);
+				_bestServerOnTop = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.BestServerOnTop);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand<UsageBarViewModel?> OpenBarCommand => openBarCommand ?? (openBarCommand = new RelayCommand<UsageBarViewModel>(OpenBar));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand<string> SetAppUsageDaysCommand => setAppUsageDaysCommand ?? (setAppUsageDaysCommand = new RelayCommand<string>(SetAppUsageDays));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ToggleExitVisibleCommand => toggleExitVisibleCommand ?? (toggleExitVisibleCommand = new RelayCommand(ToggleExitVisible));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ReconnectCommand => reconnectCommand ?? (reconnectCommand = new AsyncRelayCommand(ReconnectAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ToggleKillSwitchCommand => toggleKillSwitchCommand ?? (toggleKillSwitchCommand = new AsyncRelayCommand(ToggleKillSwitchAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> QuickConnectCommand => quickConnectCommand ?? (quickConnectCommand = new AsyncRelayCommand<ServerRowViewModel>(QuickConnectAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand SwitchToSubscriptionCommand => switchToSubscriptionCommand ?? (switchToSubscriptionCommand = new RelayCommand(SwitchToSubscription));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ToggleNavRailCommand => toggleNavRailCommand ?? (toggleNavRailCommand = new RelayCommand(ToggleNavRail));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowPlansCommand => showPlansCommand ?? (showPlansCommand = new RelayCommand(ShowPlans));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand BuyCommand => buyCommand ?? (buyCommand = new RelayCommand(Buy));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand LicenceCommand => licenceCommand ?? (licenceCommand = new RelayCommand(Licence));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand BuyOrRenewCommand => buyOrRenewCommand ?? (buyOrRenewCommand = new RelayCommand(BuyOrRenew));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand RenewNowCommand => renewNowCommand ?? (renewNowCommand = new RelayCommand(RenewNow));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand<int> GoToCommand => goToCommand ?? (goToCommand = new RelayCommand<int>(GoTo));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand RefreshServersCommand => refreshServersCommand ?? (refreshServersCommand = new AsyncRelayCommand(RefreshServersAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand UpdateSubscriptionsCommand => updateSubscriptionsCommand ?? (updateSubscriptionsCommand = new AsyncRelayCommand(UpdateSubscriptionsAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ToggleConnectionCommand => toggleConnectionCommand ?? (toggleConnectionCommand = new AsyncRelayCommand(ToggleConnectionAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ConnectBestCommand => connectBestCommand ?? (connectBestCommand = new AsyncRelayCommand(ConnectBestAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<string?> SortByCommand => sortByCommand ?? (sortByCommand = new AsyncRelayCommand<string>(SortByAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? syncFromMobileCommand;
+	public IAsyncRelayCommand SyncFromMobileCommand => syncFromMobileCommand ??= new AsyncRelayCommand(SyncFromMobileAsync);
+
+	public IAsyncRelayCommand AddSourceCommand => addSourceCommand ?? (addSourceCommand = new AsyncRelayCommand(AddSourceAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> EditServerCommand => editServerCommand ?? (editServerCommand = new AsyncRelayCommand<ServerRowViewModel>(EditServerAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand AcceptClipboardCommand => acceptClipboardCommand ?? (acceptClipboardCommand = new AsyncRelayCommand(AcceptClipboardAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand DismissClipboardCommand => dismissClipboardCommand ?? (dismissClipboardCommand = new RelayCommand(DismissClipboard));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand CopyShareAddressCommand => copyShareAddressCommand ?? (copyShareAddressCommand = new AsyncRelayCommand(CopyShareAddressAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> MoveUpCommand => moveUpCommand ?? (moveUpCommand = new AsyncRelayCommand<ServerRowViewModel>(MoveUpAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> MoveDownCommand => moveDownCommand ?? (moveDownCommand = new AsyncRelayCommand<ServerRowViewModel>(MoveDownAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> ToggleFavouriteCommand => toggleFavouriteCommand ?? (toggleFavouriteCommand = new AsyncRelayCommand<ServerRowViewModel>(ToggleFavouriteAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<SourceFilterViewModel?> RemoveSourceCommand => removeSourceCommand ?? (removeSourceCommand = new AsyncRelayCommand<SourceFilterViewModel>(RemoveSourceAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand<string?> SelectSourceCommand => selectSourceCommand ?? (selectSourceCommand = new RelayCommand<string>(SelectSource));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<ServerRowViewModel?> PingOneCommand => pingOneCommand ?? (pingOneCommand = new AsyncRelayCommand<ServerRowViewModel>(PingOneAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<object?> SetAutoUpdateCommand => setAutoUpdateCommand ?? (setAutoUpdateCommand = new AsyncRelayCommand<object>(SetAutoUpdateAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ConfirmIntervalCommand => confirmIntervalCommand ?? (confirmIntervalCommand = new AsyncRelayCommand(ConfirmIntervalAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand<SourceFilterViewModel?> EditSourceCommand => editSourceCommand ?? (editSourceCommand = new AsyncRelayCommand<SourceFilterViewModel>(EditSourceAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand AcceptAutoUpdateCommand => acceptAutoUpdateCommand ?? (acceptAutoUpdateCommand = new AsyncRelayCommand(AcceptAutoUpdateAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand DismissAutoUpdateCommand => dismissAutoUpdateCommand ?? (dismissAutoUpdateCommand = new AsyncRelayCommand(DismissAutoUpdateAsync));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand ConnectToLastCommand => connectToLastCommand ?? (connectToLastCommand = new AsyncRelayCommand(ConnectToLastAsync));
+
+	public event EventHandler? ExitAddressReplaced;
+
+	public event EventHandler? SwitchToSubscriptionRequested;
+
+	public DashboardViewModel(ConnectionManager connection, SubscriptionServerProvider servers, IHealthChecker health, SettingsCoordinator settingsCoordinator, IAppLogger logger, SettingsViewModel settings, SubscriptionsViewModel subscriptions)
+	{
+		_connection = connection;
+		_servers = servers;
+		_health = health;
+		_settingsCoordinator = settingsCoordinator;
+		_logger = logger;
+		Settings = settings;
+		Settings.Dashboard = this;
+		Subscriptions = subscriptions;
+		ServerView = CollectionViewSource.GetDefaultView(Servers);
+		ServerView.GroupDescriptions.Add(new PropertyGroupDescription("GroupName"));
+		NavIndex = 0;
+		foreach (NavEntryViewModel navEntry in NavEntries)
+		{
+			navEntry.IsCurrent = navEntry.Index == 0;
+		}
+		_connection.SnapshotChanged += OnSnapshotChanged;
+		_connection.AppUsageIncreased += OnAppUsageIncreased;
+		Settings.SettingsChanged += OnSettingsChanged;
+		Settings.ButtonPreviewed += (object? _, (ConnectButtonShape Shape, double Size, bool BestOnTop) button) =>
+		{
+			ConnectShape = button.Shape;
+			ConnectSize = Math.Clamp(button.Size, 96.0, 260.0);
+			BestServerOnTop = button.BestOnTop;
+		};
+		Subscriptions.SourcesChanged += OnSourcesChanged;
+		_sessionTimer = new DispatcherTimer
+		{
+			Interval = TimeSpan.FromSeconds(1L)
+		};
+		_sessionTimer.Tick += (object? _, EventArgs _) =>
+		{
+			OnPropertyChanged("SessionDuration");
+		};
+		_sessionTimer.Start();
+		_autoUpdateTimer = new DispatcherTimer();
+		_autoUpdateTimer.Tick += async (object? _, EventArgs _) =>
+		{
+			await AutoUpdateAsync().ConfigureAwait(continueOnCapturedContext: true);
+		};
+		_proxyGuard = new DispatcherTimer
+		{
+			Interval = TimeSpan.FromSeconds(5L)
+		};
+		_proxyGuard.Tick += async (object? _, EventArgs _) =>
+		{
+			await GuardProxyAsync().ConfigureAwait(continueOnCapturedContext: true);
+		};
+		_proxyGuard.Start();
+	}
+
+	private async Task GuardProxyAsync()
+	{
+		if (State != ConnectionState.Connected || Settings.IsTunMode)
+		{
+			_proxyLost = 0;
+			return;
+		}
+		if (!ProxyOwnership.IsTakenOver(_settings.HttpPort))
+		{
+			_proxyLost = 0;
+			return;
+		}
+		_logger.Log(LogLevel.Warning, "Another program has taken the system proxy. Taking it back.");
+		if (await _connection.ReassertProxyAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
+		{
+			_proxyLost = 0;
+			ErrorMessage = Strings.Get("Proxy.TakenBack");
+		}
+		else if (++_proxyLost >= 3)
+		{
+			_proxyLost = 0;
+			_logger.Log(LogLevel.Error, "The system proxy could not be held, so the tunnel is being stopped.");
+			ErrorMessage = Strings.Get("Proxy.Lost");
+			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private void RecordUsage(long downloaded, long uploaded)
+	{
+		DateTimeOffset now = DateTimeOffset.Now;
+		UsageHistory usageHistory = _settings.UsageFor(CurrentEdition);
+		long downloaded2 = usageHistory.ForDay(now).Downloaded;
+		long uploaded2 = usageHistory.ForDay(now).Uploaded;
+		UsageHistory updated = usageHistory.Add(downloaded, uploaded, now);
+		UsageDay usageDay = updated.ForDay(now);
+		long num = usageDay.Downloaded - downloaded2;
+		long num2 = usageDay.Uploaded - uploaded2;
+		if (num > 0 || num2 > 0)
+		{
+			updated = updated.AddHour(Math.Max(num, 0L), Math.Max(num2, 0L), now);
+		}
+		_settings = _settings.WithUsage(CurrentEdition, updated);
+		ShowUsage(updated, now);
+		if (!(now - _usageSavedAt < TimeSpan.FromMinutes(1L)))
+		{
+			_usageSavedAt = now;
+			AppEdition edition = CurrentEdition;
+			_settingsCoordinator.UpdateAsync((AppSettings current) => current.WithUsage(edition, updated));
+		}
+	}
+
+	private void ShowUsage(UsageHistory usage, DateTimeOffset now)
+	{
+		UsageToday = Describe(usage.ForDay(now).Total);
+		UsageWeek = Describe(usage.OverLast(7, now).Total);
+		UsageMonth = Describe(usage.OverLast(30, now).Total);
+		ShowToday(usage, now);
+		UsageBars.Clear();
+		if (AppUsageDays == 1)
+		{
+			List<UsageDay> list = new List<UsageDay>(24);
+			for (int i = 0; i < 24; i++)
+			{
+				list.Add(usage.ForHour(now.Date.AddHours(i)));
+			}
+			long num = ((list.Count > 0) ? list.Max((UsageDay h) => h.Total) : 0);
+			string b = UsageHistory.HourKey(now);
+			foreach (UsageDay item in list)
+			{
+				UsageBars.Add(new UsageBarViewModel(item, num, string.Equals(item.Date, b, StringComparison.Ordinal), isHour: true));
+			}
+			HasUsage = num > 0;
+			UsageBusiest = Describe(num);
+			List<UsageDay> list2 = list.Where((UsageDay h) => h.Total > 0).ToList();
+			UsageAverage = Describe((list2.Count > 0) ? ((long)list2.Average((UsageDay h) => h.Total)) : 0);
+			ChartSpan = Strings.Get("Usage.SpanToday");
+			return;
+		}
+		int appUsageDays = AppUsageDays;
+		List<UsageDay> list3 = new List<UsageDay>(appUsageDays);
+		for (int num2 = appUsageDays - 1; num2 >= 0; num2--)
+		{
+			list3.Add(usage.ForDay(now.AddDays(-num2)));
+		}
+		long num3 = ((list3.Count > 0) ? list3.Max((UsageDay d) => d.Total) : 0);
+		string b2 = UsageHistory.Key(now);
+		foreach (UsageDay item2 in list3)
+		{
+			UsageBars.Add(new UsageBarViewModel(item2, num3, string.Equals(item2.Date, b2, StringComparison.Ordinal)));
+		}
+		HasUsage = num3 > 0;
+		UsageBusiest = Describe(num3);
+		List<UsageDay> list4 = list3.Where((UsageDay d) => d.Total > 0).ToList();
+		UsageAverage = Describe((list4.Count > 0) ? ((long)list4.Average((UsageDay d) => d.Total)) : 0);
+		ChartSpan = Strings.Format("Usage.SpanDays", appUsageDays.ToString(CultureInfo.CurrentCulture));
+		static string Describe(long bytes)
+		{
+			if (bytes > 0)
+			{
+				return ByteSize.Number(bytes) + " " + ByteSize.Unit(bytes);
+			}
+			return "—";
+		}
+	}
+
+	[RelayCommand]
+	private void OpenBar(UsageBarViewModel? bar)
+	{
+		if (bar != null)
+		{
+			ErrorMessage = null;
+			UsageDetailViewModel selectedBar = SelectedBar;
+			if (selectedBar != null && string.Equals(selectedBar.Key, bar.Date, StringComparison.Ordinal))
+			{
+				SelectedBar = null;
+			}
+			else if (!bar.IsHour && AppUsageDays != 1 && string.Equals(bar.Date, UsageHistory.Key(DateTimeOffset.Now), StringComparison.Ordinal))
+			{
+				AppUsageDays = 1;
+			}
+			else
+			{
+				SelectedBar = DescribeBar(bar);
+			}
+		}
+	}
+
+	private UsageDetailViewModel DescribeBar(UsageBarViewModel bar)
+	{
+		long periodTotal = UsageBars.Sum((UsageBarViewModel b) => b.Downloaded + b.Uploaded);
+		long busiest = ((UsageBars.Count > 0) ? UsageBars.Max((UsageBarViewModel b) => b.Downloaded + b.Uploaded) : 0);
+		List<ConnectionRecord> sessions = _settings.History.Sessions.Where((ConnectionRecord session) => Covers(bar, session.StartedUtc.ToLocalTime())).ToList();
+		return new UsageDetailViewModel(bar, periodTotal, busiest, sessions, _settings.Mode);
+		static bool Covers(UsageBarViewModel usageBarViewModel, DateTimeOffset when)
+		{
+			return string.Equals(usageBarViewModel.IsHour ? UsageHistory.HourKey(when) : UsageHistory.Key(when), usageBarViewModel.Date, StringComparison.Ordinal);
+		}
+	}
+
+	private void RecordHistory(ConnectionSnapshot snapshot)
+	{
+		ConnectionState historyState = _historyState;
+		ConnectionState state = snapshot.State;
+		if (historyState == state)
+		{
+			return;
+		}
+		_historyState = state;
+		ConnectionHistory history = _settings.History;
+		switch (state)
+		{
+		default:
+			return;
+		case ConnectionState.Preparing:
+		case ConnectionState.Connecting:
+			if ((uint)(historyState - 1) > 1u)
+			{
+				_sessionDownloaded = 0L;
+				_sessionUploaded = 0L;
+				history = history.Begin(DisplayName(snapshot.Server) ?? Strings.Get("History.UnknownServer"), DateTimeOffset.UtcNow, IsSubscription);
+				break;
+			}
+			return;
+		case ConnectionState.Faulted:
+			history = history.End(ConnectionEnding.Failure, snapshot.Error?.Code.ToString() ?? string.Empty, DateTimeOffset.UtcNow, _sessionDownloaded, _sessionUploaded);
+			break;
+		case ConnectionState.Disconnected:
+			history = history.End(ConnectionEnding.ByRequest, string.Empty, DateTimeOffset.UtcNow, _sessionDownloaded, _sessionUploaded);
+			break;
+		case ConnectionState.Connected:
+		case ConnectionState.Reconnecting:
+		case ConnectionState.Disconnecting:
+			return;
+		}
+		if ((object)history != _settings.History)
+		{
+			_settings = _settings with
+			{
+				History = history
+			};
+			ShowHistory(history);
+			ShowServerUsage(history, DateTimeOffset.Now);
+			_settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				History = history
+			});
+		}
+	}
+
+	private void ShowHistory(ConnectionHistory history)
+	{
+		Sessions.Clear();
+		foreach (ConnectionRecord item in history.Newest())
+		{
+			Sessions.Add(new SessionRowViewModel(item));
+		}
+		HasSessions = Sessions.Count > 0;
+		int num = Math.Min(history.Sessions.Count, 10);
+		int num2 = history.FailuresAmongLast(num);
+		SessionFailureNotice = ((num >= 4 && num2 * 2 >= num) ? Strings.Format("History.ManyFailures", num2.ToString(CultureInfo.CurrentCulture), num.ToString(CultureInfo.CurrentCulture)) : string.Empty);
+	}
+
+	public void CloseHistory()
+	{
+		ConnectionHistory history = _settings.History.End(ConnectionEnding.Shutdown, string.Empty, DateTimeOffset.UtcNow, _sessionDownloaded, _sessionUploaded);
+		if ((object)history != _settings.History)
+		{
+			_settings = _settings with
+			{
+				History = history
+			};
+			_settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				History = history
+			});
+		}
+	}
+
+	private void ShowServerUsage(ConnectionHistory history, DateTimeOffset now)
+	{
+		DateTime date = now.AddDays(-(AppUsageDays - 1)).Date;
+		Dictionary<string, (long, TimeSpan, int)> dictionary = new Dictionary<string, (long, TimeSpan, int)>(StringComparer.CurrentCultureIgnoreCase);
+		foreach (ConnectionRecord session in history.Sessions)
+		{
+			if (!(session.StartedUtc.ToLocalTime().Date < date) && session.FromSubscription == IsSubscription)
+			{
+				string key = ((session.ServerName.Length > 0) ? session.ServerName : Strings.Get("History.UnknownServer"));
+				(long, TimeSpan, int) valueOrDefault = dictionary.GetValueOrDefault(key);
+				dictionary[key] = (valueOrDefault.Item1 + session.Total, valueOrDefault.Item2 + (session.Duration ?? TimeSpan.Zero), valueOrDefault.Item3 + 1);
+			}
+		}
+		List<KeyValuePair<string, (long, TimeSpan, int)>> list = dictionary.Where((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes > 0 || t.Value.Time > TimeSpan.Zero).OrderByDescending((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes).ThenByDescending((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Time)
+			.Take(12)
+			.ToList();
+		TopServers.Clear();
+		long busiest = ((list.Count > 0) ? list[0].Value.Item1 : 0);
+		long everything = list.Sum((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes);
+		int num = 1;
+		foreach (KeyValuePair<string, (long, TimeSpan, int)> item in list)
+		{
+			var (name, tuple2) = item;
+			ServerRowViewModel known = _allRows.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Name, name, StringComparison.CurrentCultureIgnoreCase));
+			TopServers.Add(new ServerUsageRowViewModel(name, tuple2.Item1, tuple2.Item2, tuple2.Item3, busiest, everything, num++, known));
+		}
+		HasServerUsage = TopServers.Count > 0;
+	}
+
+	[RelayCommand]
+	private void SetAppUsageDays(string days)
+	{
+		if (int.TryParse(days, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
+		{
+			AppUsageDays = result;
+		}
+	}
+
+	private void RecordAppUsage(IReadOnlyList<AppUsage> increases)
+	{
+		DateTimeOffset now = DateTimeOffset.Now;
+		AppUsageHistory appUsageHistory = _settings.AppUsageFor(CurrentEdition);
+		AppUsageHistory updated = appUsageHistory.Add(increases, now);
+		if ((object)updated == appUsageHistory)
+		{
+			return;
+		}
+		_settings = _settings.WithAppUsage(CurrentEdition, updated);
+		_liveProcesses.Clear();
+		foreach (AppUsage increase in increases)
+		{
+			if (increase.Total > 0)
+			{
+				_liveProcesses.Add(increase.Process);
+			}
+		}
+		ShowAppUsage(updated, now);
+		if (!(now - _appUsageSavedAt < TimeSpan.FromMinutes(1L)))
+		{
+			_appUsageSavedAt = now;
+			AppEdition edition = CurrentEdition;
+			_settingsCoordinator.UpdateAsync((AppSettings appSettings) => appSettings.WithAppUsage(edition, updated));
+		}
+	}
+
+	private void ShowAppUsage(AppUsageHistory usage, DateTimeOffset now)
+	{
+		OnPropertyChanged("AppUsageIsToday");
+		OnPropertyChanged("AppUsageIsWeek");
+		OnPropertyChanged("AppUsageIsMonth");
+		OnPropertyChanged("CanAttributeUsage");
+		IReadOnlyList<AppUsage> readOnlyList = usage.OverLast(AppUsageDays, now);
+		TopApps.Clear();
+		long num = 0L;
+		foreach (AppUsage item in readOnlyList)
+		{
+			num += item.Total;
+		}
+		long busiest = ((readOnlyList.Count > 0) ? readOnlyList[0].Total : 0);
+		int num2 = 1;
+		foreach (AppUsage item2 in readOnlyList)
+		{
+			TopApps.Add(new AppUsageRowViewModel(item2, busiest, num, num2++)
+			{
+				IsLive = _liveProcesses.Contains(item2.Process)
+			});
+		}
+		HasAppUsage = readOnlyList.Count > 0;
+		AppUsageTotal = ((num > 0) ? (ByteSize.Number(num) + " " + ByteSize.Unit(num)) : "—");
+		AppUsageCount = ((readOnlyList.Count > 0) ? Strings.Format("Usage.ProgramCount", readOnlyList.Count.ToString(CultureInfo.CurrentCulture)) : "—");
+		if (readOnlyList.Count > 0)
+		{
+			AppUsageLeader = KnownPrograms.NameOf(readOnlyList[0].Process);
+			AppUsageLeaderShare = ((TopApps.Count > 0) ? TopApps[0].PercentText : string.Empty);
+		}
+		else
+		{
+			AppUsageLeader = "—";
+			AppUsageLeaderShare = string.Empty;
+		}
+		int count = _liveProcesses.Count;
+		AppUsageLiveCount = ((count > 0) ? Strings.Format("Usage.LiveCount", count.ToString(CultureInfo.CurrentCulture)) : string.Empty);
+		AppUsageUnavailable = ((readOnlyList.Count > 0) ? string.Empty : Strings.Get(CanAttributeUsage ? "Usage.PerAppEmpty" : "Usage.PerAppNoCore"));
+	}
+
+	private void RaiseExit()
+	{
+		OnPropertyChanged("ExitAddressText");
+		OnPropertyChanged("ExitToggleText");
+	}
+
+	[RelayCommand]
+	private void ToggleExitVisible()
+	{
+		IsExitVisible = !IsExitVisible;
+	}
+
+	private async Task CheckExitAddressAsync()
+	{
+		if (IsCheckingExit)
+		{
+			return;
+		}
+		IsCheckingExit = true;
+		try
+		{
+			ExitAddressCheck exitAddressCheck = new ExitAddressCheck(_logger);
+			int httpProxyPort = ((IsConnected && !Settings.IsTunMode) ? _settings.HttpPort : 0);
+			ExitAddress exitAddress = await exitAddressCheck.QueryAsync(httpProxyPort, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			bool flag = !string.Equals(ExitAddress, exitAddress.Address, StringComparison.Ordinal);
+			ExitAddress = exitAddress.Address;
+			ExitCountry = exitAddress.CountryCode;
+			if (flag && exitAddress.Address.Length > 0)
+			{
+				ExitAddressReplaced?.Invoke(this, EventArgs.Empty);
+			}
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Warning, "The exit address could not be checked.", exception);
+			ExitAddress = string.Empty;
+			ExitCountry = string.Empty;
+		}
+		finally
+		{
+			IsCheckingExit = false;
+			_exitFetchedAt = DateTimeOffset.UtcNow;
+		}
+	}
+
+	private void RefreshExitAddressIfSettled(ConnectionState state)
+	{
+		if ((state != ConnectionState.Disconnected && state != ConnectionState.Connected && state != ConnectionState.Faulted) || 1 == 0)
+		{
+			return;
+		}
+		ConnectionState connectionState = ((state == ConnectionState.Connected) ? ConnectionState.Connected : ConnectionState.Disconnected);
+		if (_exitCheckedFor == connectionState)
+		{
+			TimeSpan timeSpan = DateTimeOffset.UtcNow - _exitFetchedAt;
+			bool num = ExitAddress.Length == 0 && timeSpan > RetryExitAfter;
+			bool flag = ExitAddress.Length > 0 && timeSpan > RecheckExitAfter;
+			if ((num | flag) && !IsCheckingExit)
+			{
+				CheckExitAddressAsync();
+			}
+		}
+		else
+		{
+			_exitCheckedFor = connectionState;
+			ExitAddress = string.Empty;
+			ExitCountry = string.Empty;
+			CheckExitAddressAsync();
+		}
+	}
+
+	public (bool Connected, string ServerName, IReadOnlyList<(string Id, string Name)> Servers) TrayState()
+	{
+		bool isConnected = IsConnected;
+		string currentServerText = CurrentServerText;
+		List<(string, string)> list = new List<(string, string)>();
+		list.AddRange(from r in Servers.Where((ServerRowViewModel r) => r.IsLocation).Take(30)
+			select (Id: r.Server.Id, Name: r.Name));
+		return (Connected: isConnected, ServerName: currentServerText, Servers: new _003C_003Ez__ReadOnlyList<(string, string)>(list));
+	}
+
+	public async Task ConnectFromTrayAsync(string serverId)
+	{
+		ServerRowViewModel row = Servers.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, serverId, StringComparison.Ordinal));
+		if (row == null)
+		{
+			return;
+		}
+		if (IsConnected)
+		{
+			if (!ConfirmSwitching())
+			{
+				return;
+			}
+			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+		}
+		SelectedServer = row;
+		await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	public Task ToggleFromTrayAsync()
+	{
+		return ToggleConnectionAsync();
+	}
+
+	private async Task FailoverAsync()
+	{
+		if (_failingOver || !FailoverEnabled || Servers.Count == 0)
+		{
+			return;
+		}
+		_failingOver = true;
+		try
+		{
+			ServerRowViewModel selectedServer = SelectedServer;
+			if (selectedServer != null)
+			{
+				_failoverTried.Add(selectedServer.Server.Id);
+			}
+			BusyMessage = Strings.Get("Route.FailoverWorking");
+			IsBusy = true;
+			for (int attempt = 0; attempt < 6; attempt++)
+			{
+				List<ServerRowViewModel> candidates = _allRows.Where((ServerRowViewModel r) => r.IsLocation && !_failoverTried.Contains(r.Server.Id)).ToList();
+				if (candidates.Count == 0)
+				{
+					_failoverTried.Clear();
+					_logger.Log(LogLevel.Warning, "Automatic move gave up: every server in the list has already been tried.");
+					ErrorMessage = Strings.Get("Route.FailoverExhausted");
+					return;
+				}
+				if (attempt == 0)
+				{
+					IHealthChecker health = _health;
+					List<VpnServer> list = new List<VpnServer>();
+					list.AddRange(candidates.Select((ServerRowViewModel r) => r.Server));
+					foreach (ServerHealth result in await health.CheckManyAsync(new _003C_003Ez__ReadOnlyList<VpnServer>(list), 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
+					{
+						_healthByServerId[result.ServerId] = result;
+						_allRows.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, result.ServerId, StringComparison.Ordinal))?.ApplyHealth(result);
+					}
+				}
+				ServerRowViewModel serverRowViewModel = (from r in candidates
+					where r.IsReachable && r.LatencyMilliseconds.HasValue
+					orderby r.LatencyMilliseconds
+					select r).FirstOrDefault();
+				if (serverRowViewModel == null)
+				{
+					_failoverTried.Clear();
+					_logger.Log(LogLevel.Warning, $"Automatic move gave up: none of the {candidates.Count} remaining servers answered.");
+					ErrorMessage = Strings.Get("Route.FailoverExhausted");
+					return;
+				}
+				_failoverTried.Add(serverRowViewModel.Server.Id);
+				_logger.Log(LogLevel.Information, $"Moving to {serverRowViewModel.Server} after the previous server stopped answering (attempt {attempt + 1} of {6}).");
+				BusyMessage = Strings.Format("Route.FailoverTrying", DisplayName(serverRowViewModel.Server) ?? serverRowViewModel.Name, (attempt + 1).ToString(CultureInfo.CurrentCulture), 6.ToString(CultureInfo.CurrentCulture));
+				SelectedServer = serverRowViewModel;
+				ApplyFilter();
+				await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+				if (State == ConnectionState.Connected)
+				{
+					_logger.Log(LogLevel.Information, $"The automatic move succeeded on attempt {attempt + 1}.");
+					return;
+				}
+				_logger.Log(LogLevel.Information, $"Attempt {attempt + 1} finished in state {State}.");
+				if (State != ConnectionState.Faulted)
+				{
+					return;
+				}
+			}
+			_logger.Log(LogLevel.Warning, $"Automatic move gave up after {6} attempts.");
+			ErrorMessage = Strings.Get("Route.FailoverExhausted");
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Warning, "The automatic move to another server failed.", exception);
+		}
+		finally
+		{
+			IsBusy = false;
+			BusyMessage = string.Empty;
+			_failingOver = false;
+		}
+	}
+
+	private async Task SaveRoutingAsync()
+	{
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			RouteIranDirect = RouteIranDirect,
+			FailoverEnabled = FailoverEnabled,
+			KillSwitch = KillSwitch
+		}).ConfigureAwait(continueOnCapturedContext: true);
+		_connection.UpdateSettings(_settings);
+	}
+
+	private async Task SaveRoutingThenApplyAsync()
+	{
+		await SaveRoutingAsync().ConfigureAwait(continueOnCapturedContext: true);
+		await ApplyNeedsReconnectAsync().ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	public async Task<bool> ApplyNeedsReconnectAsync(string titleKey = "Apply.Title", string bodyKey = "Apply.Body")
+	{
+		ConnectionState state = State;
+		if ((uint)(state - 3) > 1u)
+		{
+			return true;
+		}
+		ApplyQuestionWindow applyQuestionWindow = new ApplyQuestionWindow(titleKey, bodyKey);
+		applyQuestionWindow.Owner = OwnerWindow();
+		applyQuestionWindow.ShowDialog();
+		if (!applyQuestionWindow.ReconnectNow)
+		{
+			NeedsReconnect = true;
+			return false;
+		}
+		await ReconnectAsync().ConfigureAwait(continueOnCapturedContext: true);
+		return true;
+	}
+
+	[RelayCommand]
+	private async Task ReconnectAsync()
+	{
+		ServerRowViewModel server = SelectedServer;
+		BusyMessage = Strings.Get("Apply.Working");
+		IsBusy = true;
+		try
+		{
+			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			if (server != null)
+			{
+				SelectedServer = server;
+				await _connection.ConnectAsync(server.Server, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			}
+			NeedsReconnect = false;
+		}
+		catch (Exception ex)
+		{
+			_logger.Log(LogLevel.Error, "Reconnecting to apply a change failed.", ex);
+			ErrorMessage = Describe(ex);
+		}
+		finally
+		{
+			IsBusy = false;
+			BusyMessage = string.Empty;
+		}
+	}
+
+	[RelayCommand]
+	private async Task ToggleKillSwitchAsync()
+	{
+		if (!CanUseKillSwitch)
+		{
+			KillSwitchQuestionWindow killSwitchQuestionWindow = new KillSwitchQuestionWindow();
+			killSwitchQuestionWindow.Owner = OwnerWindow();
+			killSwitchQuestionWindow.ShowDialog();
+			if (killSwitchQuestionWindow.GoToSettings)
+			{
+				ShowSettings();
+			}
+			OnPropertyChanged("KillSwitch");
+		}
+		else
+		{
+			KillSwitch = !KillSwitch;
+			await ApplyNeedsReconnectAsync().ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private void ShowQuickServers()
+	{
+		List<ServerRowViewModel> list = (from r in _allRows
+			where r.IsLocation && r.IsReachable && r.LatencyMilliseconds.HasValue
+			orderby r.IsFavourite descending, r.LatencyMilliseconds
+			select r).Take(3).ToList();
+		QuickServers.Clear();
+		foreach (ServerRowViewModel item in list)
+		{
+			QuickServers.Add(item);
+		}
+		HasQuickServers = QuickServers.Count > 0;
+	}
+
+	[RelayCommand]
+	private async Task QuickConnectAsync(ServerRowViewModel? row)
+	{
+		if (row == null)
+		{
+			return;
+		}
+		if (IsConnected && SelectedServer?.Server.Id == row.Server.Id)
+		{
+			await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+			return;
+		}
+		if (IsConnected)
+		{
+			if (!ConfirmSwitching())
+			{
+				return;
+			}
+			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+		}
+		SelectedServer = row;
+		await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	private void ShowToday(UsageHistory usage, DateTimeOffset now)
+	{
+		UsageDay usageDay = usage.ForDay(now);
+		TodayTotal = ((usageDay.Total > 0) ? (ByteSize.Number(usageDay.Total) + " " + ByteSize.Unit(usageDay.Total)) : "—");
+	}
+
+	public void ShowAccountEntry(bool show)
+	{
+		IsSubscription = false;
+	}
+
+	[RelayCommand]
+	private void SwitchToSubscription()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	
+
+	private Task RefetchSubscriptionIfDeadAsync() => Task.CompletedTask;
+
+	
+
+	private bool BelongsHere(SubscriptionSource source)
+	{
+		return source.FromSubscription == IsSubscription;
+	}
+
+	[RelayCommand]
+	private void ToggleNavRail()
+	{
+		NavRailPinned = !NavRailPinned;
+	}
+
+	[RelayCommand]
+	public void ShowPlans()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	[RelayCommand]
+	private void Buy()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	[RelayCommand]
+	private void Licence()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	[RelayCommand]
+	private void BuyOrRenew()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	[RelayCommand]
+	private void RenewNow()
+	{
+		// Vendor purchases are unavailable in the standalone client.
+		NavIndex = 0;
+	}
+
+	private Task LoadAccountAsync() => Task.CompletedTask;
+
+	[RelayCommand]
+	private void GoTo(int index)
+	{
+		if (index < 0 || index >= NavEntries.Count)
+		{
+			return;
+		}
+		if (Settings.IsPreviewingTheme && index != NavIndex)
+		{
+			Settings.AskAboutTheme(Settings.PreviewThemeKey);
+			if (Settings.IsPreviewingTheme)
+			{
+				return;
+			}
+		}
+		ErrorMessage = null;
+		if (index == 4)
+		{
+			BuyOrRenew();
+		}
+		else
+		{
+			NavIndex = index;
+		}
+	}
+
+	public void ShowSettings()
+	{
+		NavIndex = 3;
+	}
+
+	private async Task MoveToSelectedAsync()
+	{
+		ServerRowViewModel target = SelectedServer;
+		if (target == null)
+		{
+			return;
+		}
+		BusyMessage = Strings.Get("Apply.Working");
+		IsBusy = true;
+		try
+		{
+			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			SelectedServer = target;
+			await _connection.ConnectAsync(target.Server, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+		}
+		catch (Exception ex)
+		{
+			_logger.Log(LogLevel.Error, "Moving to another server failed.", ex);
+			ErrorMessage = Describe(ex);
+		}
+		finally
+		{
+			IsBusy = false;
+			BusyMessage = string.Empty;
+		}
+	}
+
+	public async Task InitialiseAsync()
+	{
+		_settings = await _settingsCoordinator.LoadAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+		await Settings.LoadAsync().ConfigureAwait(continueOnCapturedContext: true);
+		Subscriptions.Load(_settings);
+		_servers.Sources = EditionSources;
+		_connection.UpdateSettings(_settings);
+		IsSharingEnabled = _settings.ShareOnLocalNetwork;
+		AutoUpdateEnabled = _settings.AutoUpdateSubscriptions;
+		AutoUpdateHours = _settings.AutoUpdateIntervalHours;
+		SelectedInterval = (UpdateIntervals.Contains(AutoUpdateHours) ? AutoUpdateHours : 0);
+		IntervalConfirmed = true;
+		CustomHours = ((SelectedInterval == 0) ? AutoUpdateHours.ToString(CultureInfo.InvariantCulture) : string.Empty);
+		ServerRowViewModel.Translate = _settings.TranslateServerNames;
+		ShowUsage(_settings.UsageFor(CurrentEdition), DateTimeOffset.Now);
+		ShowAppUsage(_settings.AppUsageFor(CurrentEdition), DateTimeOffset.Now);
+		ConnectionHistory closed = _settings.History.CloseOrphans();
+		if ((object)closed != _settings.History)
+		{
+			_settings = _settings with
+			{
+				History = closed
+			};
+			_settingsCoordinator.UpdateAsync((AppSettings appSettings) => appSettings with
+			{
+				History = closed
+			});
+		}
+		ShowServerUsage(closed, DateTimeOffset.Now);
+		RouteIranDirect = _settings.RouteIranDirect;
+		FailoverEnabled = _settings.FailoverEnabled;
+		KillSwitch = _settings.KillSwitch;
+		SortByName = _settings.SortServersByName;
+		SortDescending = _settings.SortDescending;
+		NavRailPinned = _settings.NavRailPinned;
+		_customOrder = _settings.ServerOrder.ToList();
+		HashSet<string> hashSet = new HashSet<string>(_settings.FavouriteServerIds, StringComparer.Ordinal);
+		foreach (ServerRowViewModel allRow in _allRows)
+		{
+			allRow.IsFavourite = hashSet.Contains(allRow.Server.Id);
+		}
+		UseCustomOrder = _settings.UseCustomOrder;
+		ApplyButtonAppearance(_settings);
+		UpdateShareAddress();
+		ConfigureAutoUpdate();
+		RebuildSourceFilters();
+		RefreshExitAddressIfSettled(_connection.State);
+		if (!string.IsNullOrWhiteSpace(_settings.LastServerName))
+		{
+			CurrentServerText = _settings.LastServerName;
+			StatusDetail = _settings.LastServerName;
+		}
+		// Saved configurations are read from disk before any network call, whatever the
+		// source list looks like, so a filtered or dead subscription link never blocks start-up.
+		await ShowSavedConfigsAsync().ConfigureAwait(continueOnCapturedContext: true);
+		_ = LoadAndAutoConnectInBackgroundAsync();
+		if (EditionSources.Count > 0)
+		{
+			ShowAutoUpdateSuggestion = !_settings.AutoUpdateSubscriptions && !_settings.AutoUpdatePrompted;
+			// Auto-connect runs from the saved list only; nothing is fetched until the user refreshes.
+		}
+	}
+
+	/// <summary>Shows the configurations saved by the last successful refresh, before any network call.</summary>
+	private async Task ShowSavedConfigsAsync()
+	{
+		try
+		{
+			IReadOnlyList<VpnServer> cached = ApplyOverrides(await _servers.GetCachedServersAsync(CancellationToken.None));
+			if (cached.Count == 0 || _allRows.Count > 0)
+			{
+				return;
+			}
+			foreach (VpnServer server in cached)
+			{
+				_allRows.Add(new ServerRowViewModel(server)
+				{
+					SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+					IsEdited = _settings.ServerOverrides.Any((ServerOverride o) => string.Equals(o.ServerId, server.Id, StringComparison.Ordinal))
+				});
+			}
+			ApplyFilter();
+			RestoreSelection();
+			RebuildSourceFilters();
+			_logger.Log(LogLevel.Information, $"Showing {cached.Count} saved configurations while the subscriptions refresh.");
+			_ = PingSavedConfigsAsync();
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Warning, "The saved configurations could not be shown.", exception);
+		}
+	}
+
+	/// <summary>Measures every saved configuration once at start-up; no subscription is fetched.</summary>
+	private async Task PingSavedConfigsAsync()
+	{
+		if (_startupPingStarted || _allRows.Count == 0)
+		{
+			return;
+		}
+		_startupPingStarted = true;
+		try
+		{
+			IReadOnlyList<VpnServer> servers = _allRows.Select((ServerRowViewModel r) => r.Server).ToList();
+			BusyMessage = Strings.Format("Servers.TestingCount", servers.Count);
+			foreach (ServerHealth health in await _health.CheckManyAsync(servers, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
+			{
+				_healthByServerId[health.ServerId] = health;
+			}
+			foreach (ServerRowViewModel row in _allRows)
+			{
+				if (_healthByServerId.TryGetValue(row.Server.Id, out ServerHealth savedHealth))
+				{
+					row.ApplyHealth(savedHealth);
+				}
+			}
+			ApplyFilter();
+			RestoreSelection();
+			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Warning, "The start-up latency test failed.", exception);
+		}
+		finally
+		{
+			BusyMessage = string.Empty;
+		}
+	}
+
+	/// <summary>Connects from the list saved on disk; the subscriptions are refreshed only when the user asks for it.</summary>
+	private async Task LoadAndAutoConnectInBackgroundAsync()
+	{
+		try
+		{
+			await AutoConnectIfAskedAsync().ConfigureAwait(continueOnCapturedContext: true);
+		}
+		catch (Exception ex)
+		{
+			_logger.Log(LogLevel.Error, "Auto-connect after start-up failed.", ex);
+		}
+	}
+
+	private async Task AutoConnectIfAskedAsync()
+	{
+		if (_settings.AutoConnectOnStartup && Servers.Count != 0)
+		{
+			ServerRowViewModel serverRowViewModel = SelectedServer ?? Servers.FirstOrDefault((ServerRowViewModel s) => string.Equals(s.Server.Id, _settings.LastServerId, StringComparison.Ordinal)) ?? Servers.FirstOrDefault((ServerRowViewModel s) => s.IsReachable);
+			if (serverRowViewModel != null)
+			{
+				SelectedServer = serverRowViewModel;
+				_logger.Log(LogLevel.Information, "Connecting on start-up, as configured.");
+				await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+			}
+		}
+	}
+
+	[RelayCommand]
+	private Task RefreshServersAsync()
+	{
+		return PingCurrentServersAsync();
+	}
+
+	[RelayCommand]
+    private async Task UpdateSubscriptionsAsync()
+    {
+        var sources = EditionSources.Where(x => x.Kind == SubscriptionKind.Url && x.IsEnabled).ToArray();
+        if (sources.Length == 0) { AddMessage = Strings.Get("Error.LoadFirst"); return; }
+        string? chosen = SelectedSourceId;
+        if (sources.Length > 1)
+        {
+            var choices = sources.Select(x => new ChooseSourceWindow.Choice(x.Id, x.Name, Strings.Get("Subs.RefreshDetail"))).ToList();
+            choices.Add(new ChooseSourceWindow.Choice(null, Strings.Get("Subs.RefreshAll"), Strings.Get("Subs.RefreshDetail")));
+            var dialog = new ChooseSourceWindow(choices, "Subs.RefreshTitle", "Subs.RefreshBody") { Owner = OwnerWindow() };
+            dialog.ShowDialog();
+            if (!dialog.Confirmed) return;
+            chosen = dialog.ChosenId;
+        }
+        await LoadServersAsync(probe: false, scoped: false, explicitSourceId: chosen);
+    }
+
+	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
+	{
+		if (_refreshCts != null)
+		{
+			await _refreshCts.CancelAsync().ConfigureAwait(continueOnCapturedContext: true);
+			_refreshCts.Dispose();
+		}
+		_refreshCts = new CancellationTokenSource();
+		CancellationToken token = _refreshCts.Token;
+		ErrorMessage = null;
+		IsBusy = true;
+		IsRefreshing = true;
+		BusyMessage = Strings.Get("Servers.Loading");
+		try
+		{
+			string scopeId = explicitSourceId ?? (scoped ? SelectedSourceId : null);
+			IReadOnlyList<SubscriptionSource> editionSources = EditionSources;
+			IReadOnlyList<SubscriptionSource> readOnlyList2;
+			if (scopeId != null)
+			{
+				List<SubscriptionSource> list = new List<SubscriptionSource>();
+				list.AddRange(editionSources.Where((SubscriptionSource x) => string.Equals(x.Id, scopeId, StringComparison.Ordinal)));
+				IReadOnlyList<SubscriptionSource> readOnlyList = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list);
+				readOnlyList2 = readOnlyList;
+			}
+			else
+			{
+				readOnlyList2 = editionSources;
+			}
+			IReadOnlyList<SubscriptionSource> readOnlyList3 = readOnlyList2;
+			if (readOnlyList3.Count == 0)
+			{
+				readOnlyList3 = editionSources;
+				scopeId = null;
+			}
+			_servers.Sources = readOnlyList3;
+			IReadOnlyList<VpnServer> readOnlyList4 = ApplyOverrides(await _servers.GetServersAsync(token).ConfigureAwait(continueOnCapturedContext: true));
+			List<ServerRowViewModel> collection = ((scopeId == null) ? new List<ServerRowViewModel>() : _allRows.Where((ServerRowViewModel r) => !string.Equals(r.SourceId, scopeId, StringComparison.Ordinal)).ToList());
+			_allRows.Clear();
+			_allRows.AddRange(collection);
+			foreach (VpnServer server in readOnlyList4)
+			{
+				_allRows.Add(new ServerRowViewModel(server)
+				{
+					SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+					IsEdited = _settings.ServerOverrides.Any((ServerOverride o) => string.Equals(o.ServerId, server.Id, StringComparison.Ordinal))
+				});
+			}
+			foreach (var row in _allRows) row.ApplyConnection(_connection.Snapshot);
+			ApplyFilter();
+			if (_allRows.Count == 0)
+			{
+				ErrorMessage = Strings.Get(IsSubscription ? "Error.EmptySubscription" : "Error.EmptyOwnSources");
+				return;
+			}
+			await Subscriptions.RecordCountsAsync(_servers.LastCounts, _servers.LastInfo).ConfigureAwait(continueOnCapturedContext: true);
+            if (_servers.LastFailures.Count > 0)
+                ErrorMessage = Strings.Format("Subs.RefreshPartial", _servers.LastFailures.Count);
+
+			RebuildSourceFilters();
+			if (!probe)
+			{
+				foreach (ServerRowViewModel allRow in _allRows)
+				{
+					if (_healthByServerId.TryGetValue(allRow.Server.Id, out ServerHealth value))
+					{
+						allRow.ApplyHealth(value);
+					}
+				}
+				ApplyFilter();
+				RestoreSelection();
+				LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+				return;
+			}
+			List<ServerRowViewModel> list2 = ((scopeId == null) ? _allRows.ToList() : _allRows.Where((ServerRowViewModel r) => string.Equals(r.SourceId, scopeId, StringComparison.Ordinal)).ToList());
+			foreach (ServerRowViewModel item in list2)
+			{
+				item.MarkUntested();
+			}
+			BusyMessage = Strings.Format("Servers.TestingCount", list2.Count);
+			IHealthChecker health = _health;
+			List<VpnServer> list3 = new List<VpnServer>();
+			list3.AddRange(list2.Select((ServerRowViewModel r) => r.Server));
+			foreach (ServerHealth item2 in await health.CheckManyAsync(new _003C_003Ez__ReadOnlyList<VpnServer>(list3), 16, token).ConfigureAwait(continueOnCapturedContext: true))
+			{
+				_healthByServerId[item2.ServerId] = item2;
+			}
+			foreach (ServerRowViewModel allRow2 in _allRows)
+			{
+				if (_healthByServerId.TryGetValue(allRow2.Server.Id, out ServerHealth value2))
+				{
+					allRow2.ApplyHealth(value2);
+				}
+			}
+			ApplyFilter();
+			RestoreSelection();
+			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+			await RefetchSubscriptionIfDeadAsync().ConfigureAwait(continueOnCapturedContext: true);
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception ex2)
+		{
+			_logger.Log(LogLevel.Error, "Refreshing the server list failed.", ex2);
+			ErrorMessage = Describe(ex2);
+		}
+		finally
+		{
+			IsBusy = false;
+			IsRefreshing = false;
+			BusyMessage = string.Empty;
+		}
+	}
+
+	private void RestoreSelection()
+	{
+		string previousId = SelectedServer?.Server.Id ?? _settings.LastServerId;
+		ServerRowViewModel serverRowViewModel = ((previousId == null) ? null : Servers.FirstOrDefault((ServerRowViewModel s) => string.Equals(s.Server.Id, previousId, StringComparison.Ordinal)));
+		if (IsConnected && serverRowViewModel == null)
+		{
+			return;
+		}
+		ServerRowViewModel serverRowViewModel2 = serverRowViewModel ?? Servers.FirstOrDefault((ServerRowViewModel s) => s.IsReachable && s.IsLocation) ?? Servers.FirstOrDefault((ServerRowViewModel s) => s.IsLocation);
+		if (serverRowViewModel2 == SelectedServer)
+		{
+			return;
+		}
+		_revertingSelection = true;
+		try
+		{
+			SelectedServer = serverRowViewModel2;
+		}
+		finally
+		{
+			_revertingSelection = false;
+		}
+	}
+
+	private static Window? OwnerWindow()
+	{
+		Window window = Application.Current?.MainWindow;
+		if (window == null || !window.IsVisible)
+		{
+			return null;
+		}
+		return window;
+	}
+
+	private bool ConfirmSwitching()
+	{
+		if (!_settings.ConfirmBeforeDisconnect)
+		{
+			return true;
+		}
+		Window window = OwnerWindow();
+		if (window == null)
+		{
+			return true;
+		}
+		ConfirmWindow confirmWindow = new ConfirmWindow("Switch.Title", "Switch.Body", "Switch.Yes", "Switch.No");
+		confirmWindow.Owner = window;
+		confirmWindow.ShowDialog();
+		if (confirmWindow.DoNotAskAgain)
+		{
+			_settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				ConfirmBeforeDisconnect = false
+			});
+			_settings = _settings with
+			{
+				ConfirmBeforeDisconnect = false
+			};
+		}
+		return confirmWindow.Confirmed;
+	}
+
+	private bool ConfirmStopping()
+	{
+		if (!_settings.ConfirmBeforeDisconnect)
+		{
+			return true;
+		}
+		Window window = Application.Current?.MainWindow;
+		if (window == null || !window.IsVisible)
+		{
+			return true;
+		}
+		ConnectionState state = State;
+		bool flag = (uint)(state - 1) <= 1u;
+		bool flag2 = flag;
+		ConfirmWindow confirmWindow = new ConfirmWindow(flag2 ? "Cancel.Title" : "Disconnect.Title", flag2 ? "Cancel.Body" : "Disconnect.Body", flag2 ? "Cancel.Yes" : "Disconnect.Yes", flag2 ? "Cancel.No" : "Disconnect.No")
+		{
+			Owner = window
+		};
+		confirmWindow.ShowDialog();
+		if (confirmWindow.Confirmed && confirmWindow.DoNotAskAgain)
+		{
+			_settings = _settings with
+			{
+				ConfirmBeforeDisconnect = false
+			};
+			Settings.Adopt(_settings);
+			_settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				ConfirmBeforeDisconnect = false
+			});
+		}
+		return confirmWindow.Confirmed;
+	}
+
+	[RelayCommand(AllowConcurrentExecutions = true)]
+	private async Task ToggleConnectionAsync()
+	{
+		ErrorMessage = null;
+		try
+		{
+            if (State == ConnectionState.Connected && SelectedServer != null && SelectedServer.Server.Id != _connection.Snapshot.Server?.Id)
+            {
+                if (ConfirmSwitching()) await MoveToSelectedAsync();
+                return;
+            }
+			ConnectionState state = State;
+			if ((uint)(state - 1) <= 3u)
+			{
+				if (ConfirmStopping())
+				{
+					await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+				}
+				return;
+			}
+			if (!CanConnect)
+			{
+				_logger.Log(LogLevel.Warning, $"Connect refused: the connection is in state {State}, which does not accept one.");
+				return;
+			}
+			VpnServer vpnServer = SelectedServer?.Server;
+			if ((object)vpnServer == null)
+			{
+				_logger.Log(LogLevel.Warning, "Connect refused: no server is selected.");
+				ErrorMessage = Strings.Get("Error.SelectServer");
+			}
+			else if (!(await _connection.ConnectAsync(vpnServer, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true)))
+			{
+				_logger.Log(LogLevel.Warning, "Connect refused: another connect or disconnect already holds the tunnel.");
+			}
+		}
+		catch (Exception ex)
+		{
+			_logger.Log(LogLevel.Error, "The connect command failed.", ex);
+			ErrorMessage = Describe(ex);
+		}
+	}
+
+	[RelayCommand]
+	private async Task ConnectBestAsync()
+	{
+		ErrorMessage = null;
+		if (_allRows.Count == 0)
+		{
+			ErrorMessage = Strings.Get("Error.LoadFirst");
+			return;
+		}
+		try
+		{
+			if (IsRefreshing || IsBusyConnecting) return;
+			string scopeId = SelectedSourceId;
+			// Ask which servers to test whenever the answer is not obvious: more than one
+			// subscription, or hand-added servers sitting next to a subscription.
+			if (EditionSources.Count > 1 || (EditionSources.Count > 0 && _allRows.Any((ServerRowViewModel r) => r.SourceId == null)))
+			{
+				List<ChooseSourceWindow.Choice> list = new List<ChooseSourceWindow.Choice>();
+				foreach (SubscriptionSource source in EditionSources.Where(source => scopeId == null || source.Id == scopeId))
+				{
+					int num = Enumerable.Count(_allRows, (ServerRowViewModel r) => string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
+					list.Add(new ChooseSourceWindow.Choice(source.Id, source.Name, Strings.Format("Best.ServerCount", num)));
+				}
+				list.Add(new ChooseSourceWindow.Choice(null, Strings.Get("Best.All"), Strings.Get("Best.AllDetail")));
+				Window window = OwnerWindow();
+				if (window != null)
+				{
+					ChooseSourceWindow chooseSourceWindow = new ChooseSourceWindow(list)
+					{
+						Owner = window
+					};
+					chooseSourceWindow.ShowDialog();
+					if (!chooseSourceWindow.Confirmed)
+					{
+						return;
+					}
+					scopeId = chooseSourceWindow.ChosenId;
+				}
+			}
+			IEnumerable<ServerRowViewModel> source2;
+			if (scopeId != null)
+			{
+				source2 = _allRows.Where((ServerRowViewModel r) => string.Equals(r.SourceId, scopeId, StringComparison.Ordinal));
+			}
+			else
+			{
+				IEnumerable<ServerRowViewModel> allRows = _allRows;
+				source2 = allRows;
+			}
+			List<VpnServer> servers = (from r in source2
+				where r.IsLocation
+				select r.Server).ToList();
+			if (servers.Count == 0)
+			{
+				ErrorMessage = Strings.Get("Error.LoadFirst");
+				return;
+			}
+			IsBusy = true;
+			IsRefreshing = true;
+			foreach (var row in source2) { row.MarkUntested(); _healthByServerId.Remove(row.Server.Id); }
+			BusyMessage = Strings.Get("Best.Testing");
+			try
+			{
+				foreach (ServerHealth item in await _health.CheckManyAsync(servers, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
+				{
+					_healthByServerId[item.ServerId] = item;
+				}
+				foreach (ServerRowViewModel allRow in _allRows)
+				{
+					if (_healthByServerId.TryGetValue(allRow.Server.Id, out ServerHealth value))
+					{
+						allRow.ApplyHealth(value);
+					}
+				}
+				ApplyFilter();
+			}
+			finally
+			{
+				IsBusy = false;
+				IsRefreshing = false;
+				BusyMessage = string.Empty;
+			}
+			if (Nexora.Core.Selection.FastestServer.Select(servers, id => _healthByServerId.GetValueOrDefault(id), DateTimeOffset.UtcNow) == null)
+			{
+				ErrorMessage = Strings.Get("Best.NoneReachable");
+				return;
+			}
+			if (IsConnected && !ConfirmSwitching()) return;
+			await _connection.ConnectToBestAsync(servers, (string id) => _healthByServerId.GetValueOrDefault(id), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+			VpnServer chosen = _connection.Snapshot.Server;
+			if ((object)chosen != null)
+			{
+				SelectedServer = Servers.FirstOrDefault((ServerRowViewModel s) => string.Equals(s.Server.Id, chosen.Id, StringComparison.Ordinal));
+			}
+		}
+		catch (Exception ex)
+		{
+			_logger.Log(LogLevel.Error, "Best-location connect failed.", ex);
+			ErrorMessage = Describe(ex);
+		}
+	}
+
+	[RelayCommand]
+	private async Task SortByAsync(string? column)
+	{
+		bool flag = string.Equals(column, "name", StringComparison.OrdinalIgnoreCase);
+		UseCustomOrder = false;
+		if (flag == SortByName)
+		{
+			SortDescending = !SortDescending;
+		}
+		else
+		{
+			SortByName = flag;
+			SortDescending = false;
+		}
+		OnPropertyChanged("NameSortGlyph");
+		OnPropertyChanged("PingSortGlyph");
+		ApplyFilter();
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			SortServersByName = SortByName,
+			SortDescending = SortDescending,
+			UseCustomOrder = false
+		}).ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	[RelayCommand]
+	private async Task AddSourceAsync()
+	{
+		AddSourceWindow addSourceWindow = new AddSourceWindow
+		{
+			Owner = OwnerWindow()
+		};
+		if (addSourceWindow.ShowDialog() == true && addSourceWindow.SourceText.Length != 0)
+		{
+			await AddTextAsync(addSourceWindow.SourceText, addSourceWindow.SourceName).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+
+	[RelayCommand]
+	private Task SyncFromMobileAsync() => ShowPortableTransferAsync();
+
+    private async Task ShowPortableTransferAsync(string? input = null)
+    {
+        var choices = _settingsCoordinator.Current.Subscriptions.Select(source => new PortableSyncChoice {
+            Name = source.Name, Detail = Strings.Get(source.Kind == SubscriptionKind.Url ? "Transfer.Subscription" : "Transfer.Group"),
+            IsSource = true, Entry = new MobileSyncEntry(source.Value, source.Name, source.Kind == SubscriptionKind.Url)
+        }).ToList();
+        foreach (var row in _allRows)
+        {
+            string link;
+            try { link = string.IsNullOrWhiteSpace(row.Server.OriginalLink) ? ShareLinkBuilder.Build(row.Server) : row.Server.OriginalLink; }
+            catch (NotSupportedException) { continue; }
+            if (string.IsNullOrWhiteSpace(link)) continue;
+            string? group = _settingsCoordinator.Current.Subscriptions.FirstOrDefault(x => x.Id == row.SourceId)?.Name;
+            choices.Add(new PortableSyncChoice { Name = row.Name, Detail = Strings.Get("Transfer.Config") + " · " + row.Server.Protocol,
+                IsSelected = input == null && row == SelectedServer,
+                Entry = new MobileSyncEntry(link, group, false) });
+        }
+        var current = _settingsCoordinator.Current;
+        var features = new MobileSyncFeatures(current.ContentFilter.HasFlag(ContentFilterCategories.Ads), current.ContentFilter.HasFlag(ContentFilterCategories.Malware),
+            current.ContentFilter.HasFlag(ContentFilterCategories.AdultContent), current.FragmentTls, current.RouteIranDirect);
+        var dialog = new PortableSyncWindow(choices, features) { Owner = OwnerWindow() };
+        if (input != null) dialog.LoadInput(input);
+        if (dialog.ShowDialog() != true || dialog.Received == null) return;
+        int added = await Subscriptions.ImportSyncAsync(dialog.Received.Entries, dialog.Received.Features, notify: false);
+        _settings = _settingsCoordinator.Current;
+        _servers.Sources = EditionSources;
+        var saved = ApplyOverrides(await _servers.GetCachedServersAsync(CancellationToken.None));
+        _allRows.Clear();
+        foreach (var server in saved)
+        {
+            var row = new ServerRowViewModel(server) { SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+                IsEdited = _settings.ServerOverrides.Any(o => o.ServerId == server.Id) };
+            row.ApplyConnection(_connection.Snapshot);
+            _allRows.Add(row);
+        }
+        ApplyFilter(); RestoreSelection(); RebuildSourceFilters(); ConfigureAutoUpdate();
+        await Settings.LoadAsync();
+        _connection.UpdateSettings(_settingsCoordinator.Current);
+        AddMessage = Strings.Format("Transfer.Imported", added);
+    }
+
+	private async Task AddTextAsync(string text, string? name)
+	{
+		string text2 = (text ?? string.Empty).Trim();
+        if (PortableSyncTransfer.IsTransfer(text2)) { await ShowPortableTransferAsync(text2); return; }
+		if (text2.Length == 0)
+		{
+			return;
+		}
+		if (WireGuardConf.TryBuildLink(text2, out string wireGuardLink))
+		{
+			AddMessage = await Subscriptions.AddConfigurationAsync(wireGuardLink, null, name).ConfigureAwait(continueOnCapturedContext: true);
+			SubscriptionSource wireGuardGroup = EditionSources.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Name, (name ?? string.Empty).Trim(), StringComparison.Ordinal));
+			if ((object)wireGuardGroup != null)
+			{
+				SelectSource(wireGuardGroup.Id);
+			}
+			return;
+		}
+		if (text2.Contains('\n') || text2.Contains('\r'))
+		{
+			ExtractedConfigs extracted = ConfigTextExtractor.Extract(text2);
+			if (extracted.Links.Count > 0)
+			{
+				string duplicate = Strings.Get("Subs.Duplicate");
+				int added = 0;
+				foreach (string link in extracted.Links)
+				{
+					string result = await Subscriptions.AddConfigurationAsync(link, null, name).ConfigureAwait(continueOnCapturedContext: true);
+					if (!string.Equals(result, duplicate, StringComparison.OrdinalIgnoreCase))
+					{
+						added++;
+					}
+				}
+				AddMessage = ((added == 0) ? Strings.Format("Sync.Received", 0) : (Strings.Format("Sync.Received", added) + " " + Strings.Get("Sync.Done")));
+				return;
+			}
+		}
+		if (text2.Contains('\n') || text2.Contains('\r') || !ShareLinkParser.TryParse(text2, out VpnServer _, out string _))
+		{
+			AddMessage = await Subscriptions.AddAsync(text2, name).ConfigureAwait(continueOnCapturedContext: true);
+			return;
+		}
+		GroupChooserWindow chooser = new GroupChooserWindow(text2, EditionSources)
+		{
+			Owner = OwnerWindow()
+		};
+		if (chooser.ShowDialog() == true)
+		{
+			AddMessage = await Subscriptions.AddConfigurationAsync(text2, chooser.SelectedGroupId, chooser.NewGroupName).ConfigureAwait(continueOnCapturedContext: true);
+			SubscriptionSource subscriptionSource = EditionSources.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Name, chooser.NewGroupName, StringComparison.Ordinal));
+			if ((object)subscriptionSource != null)
+			{
+				SelectSource(subscriptionSource.Id);
+			}
+		}
+	}
+
+	[RelayCommand]
+	private async Task EditServerAsync(ServerRowViewModel? row)
+	{
+		if (row == null)
+		{
+			return;
+		}
+		ServerOverride serverOverride = _settings.ServerOverrides.FirstOrDefault((ServerOverride o) => string.Equals(o.ServerId, row.Server.Id, StringComparison.Ordinal));
+		ConfigEditorWindow dialog = new ConfigEditorWindow(row.Server, serverOverride?.Link)
+		{
+			Owner = OwnerWindow()
+		};
+		if (dialog.ShowDialog() != true)
+		{
+			return;
+		}
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) =>
+		{
+			List<ServerOverride> list = current.ServerOverrides.Where((ServerOverride o) => !string.Equals(o.ServerId, dialog.ServerId, StringComparison.Ordinal)).ToList();
+			if (dialog.ResetRequested || dialog.ResultLink.Length == 0)
+			{
+				return current with
+				{
+					ServerOverrides = list
+				};
+			}
+			list.Add(new ServerOverride
+			{
+				ServerId = dialog.ServerId,
+				Link = dialog.ResultLink
+			});
+			return current with
+			{
+				ServerOverrides = list
+			};
+		}).ConfigureAwait(continueOnCapturedContext: true);
+		AddMessage = Strings.Get(dialog.ResetRequested ? "Edit.ResetDone" : "Edit.Saved");
+		await RefreshServersAsync().ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	public void OfferClipboard()
+	{
+		try
+		{
+			if (!Clipboard.ContainsText())
+			{
+				_logger.Log(LogLevel.Debug, "Ctrl+V pressed, but the clipboard holds no text.");
+				return;
+			}
+			string text = Clipboard.GetText().Trim();
+			if (text.Length != 0)
+			{
+				bool flag = ShareLinkParser.TryParse(text, out VpnServer _, out string _);
+				bool flag2 = !flag && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+                bool transfer = PortableSyncTransfer.IsTransfer(text);
+				bool flag3 = transfer || (!flag && !flag2 && ConfigTextExtractor.Extract(text).Links.Count > 0);
+				if (!flag && !flag2 && !flag3)
+				{
+					_logger.Log(LogLevel.Debug, "The clipboard holds nothing this application can add.");
+					return;
+				}
+				_clipboardText = text;
+				ClipboardOffer = Strings.Get(transfer ? "Transfer.Found" : flag ? "Paste.Found" : "Paste.FoundSub");
+				_logger.Log(LogLevel.Information, flag ? "Offering to add a configuration found on the clipboard." : "Offering to add a subscription found on the clipboard.");
+			}
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Debug, "Reading the clipboard failed.", exception);
+		}
+	}
+
+	[RelayCommand]
+	private async Task AcceptClipboardAsync()
+	{
+		string clipboardText = _clipboardText;
+		ClipboardOffer = null;
+		_clipboardText = string.Empty;
+		if (clipboardText.Length != 0)
+		{
+			await AddTextAsync(clipboardText, null).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	/// <summary>Adds a configuration file dropped onto the window (TR.conf, WireGuard, OpenVPN or a text of links).</summary>
+	public async Task ImportDroppedFileAsync(string path)
+	{
+		try
+		{
+			FileInfo file = new FileInfo(path);
+			if (!file.Exists)
+			{
+				AddMessage = Strings.Get("Subs.FileReadFailed");
+				return;
+			}
+			if (file.Length > PortableSyncTransfer.MaxBodyBytes)
+			{
+				AddMessage = Strings.Get("Subs.FileTooLarge");
+				return;
+			}
+			string content = File.ReadAllText(path).Trim();
+			if (content.Length == 0)
+			{
+				AddMessage = Strings.Get("Subs.FileReadFailed");
+				return;
+			}
+			await AddTextAsync(content, Path.GetFileNameWithoutExtension(path)).ConfigureAwait(continueOnCapturedContext: true);
+		}
+		catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is NotSupportedException)
+		{
+			_logger.Log(LogLevel.Warning, "The dropped file could not be read.", exception);
+			AddMessage = Strings.Get("Subs.FileReadFailed");
+		}
+	}
+
+	[RelayCommand]
+	private void DismissClipboard()
+	{
+		ClipboardOffer = null;
+		_clipboardText = string.Empty;
+	}
+
+	public string CopyNotice
+	{
+		get
+		{
+			return _copyNotice;
+		}
+		private set
+		{
+			if (!string.Equals(_copyNotice, value, StringComparison.Ordinal))
+			{
+				_copyNotice = value;
+				OnPropertyChanged("CopyNotice");
+			}
+		}
+	}
+
+	public async Task CopySelectedConfigAsync()
+	{
+		ServerRowViewModel? row = SelectedServer;
+		if (row == null)
+		{
+			return;
+		}
+		string text;
+		try
+		{
+			text = string.IsNullOrWhiteSpace(row.Server.OriginalLink) ? ShareLinkBuilder.Build(row.Server) : row.Server.OriginalLink;
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Debug, "Building the config link failed.", exception);
+			return;
+		}
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+		try
+		{
+			Clipboard.SetText(text);
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Debug, "Copying the config link failed.", exception);
+			return;
+		}
+		CopyNotice = Strings.Get("Subs.ConfigCopied");
+		try
+		{
+			await Task.Delay(2500);
+		}
+		catch (Exception)
+		{
+		}
+		CopyNotice = string.Empty;
+	}
+
+	private async Task CopyShareAddressAsync()
+	{
+		if (string.IsNullOrWhiteSpace(ShareAddress))
+		{
+			return;
+		}
+		try
+		{
+			Clipboard.SetText(ShareAddress);
+			ShareCopied = true;
+			await Task.Delay(TimeSpan.FromSeconds(2L)).ConfigureAwait(continueOnCapturedContext: true);
+			ShareCopied = false;
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Debug, "Copying the shared address failed.", exception);
+		}
+	}
+
+	[RelayCommand]
+	private Task MoveUpAsync(ServerRowViewModel? row)
+	{
+		return MoveAsync(row, -1);
+	}
+
+	[RelayCommand]
+	private Task MoveDownAsync(ServerRowViewModel? row)
+	{
+		return MoveAsync(row, 1);
+	}
+
+	private async Task MoveAsync(ServerRowViewModel? row, int offset)
+	{
+		if (row != null)
+		{
+			int num = Servers.Select((ServerRowViewModel r) => r.Server.Id).ToList().IndexOf(row.Server.Id);
+			if (num >= 0)
+			{
+				await MoveToAsync(row, num + offset).ConfigureAwait(continueOnCapturedContext: true);
+			}
+		}
+	}
+
+	public void BeginDrag(ServerRowViewModel? row)
+	{
+		_dragStartedAt = ((row == null) ? (-1) : Servers.IndexOf(row));
+		IsArranging = row != null;
+	}
+
+	public bool DragOver(ServerRowViewModel? row, ServerRowViewModel? target)
+	{
+		if (row == null || target == null || row == target)
+		{
+			return false;
+		}
+		int num = Servers.IndexOf(row);
+		int num2 = Servers.IndexOf(target);
+		if (num < 0 || num2 < 0 || num == num2)
+		{
+			return false;
+		}
+		Servers.Move(num, num2);
+		return true;
+	}
+
+	public void CancelDrag()
+	{
+		if (IsArranging)
+		{
+			IsArranging = false;
+			_dragStartedAt = -1;
+			ApplyFilter();
+		}
+	}
+
+	public async Task EndDragAsync(ServerRowViewModel? row)
+	{
+		int num = ((row == null) ? (-1) : Servers.IndexOf(row));
+		IsArranging = false;
+		if (row == null || num < 0 || num == _dragStartedAt)
+		{
+			_dragStartedAt = -1;
+			ApplyFilter();
+			return;
+		}
+		_dragStartedAt = -1;
+		List<string> list = new List<string>(Servers.Select((ServerRowViewModel r) => r.Server.Id).ToList());
+		IEnumerable<string> enumerable;
+		if (_customOrder.Count <= 0)
+		{
+			enumerable = _allRows.Select((ServerRowViewModel r) => r.Server.Id);
+		}
+		else
+		{
+			IEnumerable<string> customOrder = _customOrder;
+			enumerable = customOrder;
+		}
+		foreach (string item in enumerable)
+		{
+			if (!list.Contains(item, StringComparer.Ordinal))
+			{
+				list.Add(item);
+			}
+		}
+		foreach (ServerRowViewModel allRow in _allRows)
+		{
+			if (!list.Contains(allRow.Server.Id, StringComparer.Ordinal))
+			{
+				list.Add(allRow.Server.Id);
+			}
+		}
+		_customOrder = list;
+		UseCustomOrder = true;
+		SelectedServer = row;
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings appSettings) => appSettings with
+		{
+			ServerOrder = _customOrder,
+			UseCustomOrder = true
+		}).ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	public async Task MoveToAsync(ServerRowViewModel? row, int targetVisibleIndex)
+	{
+		if (row == null)
+		{
+			return;
+		}
+		if (!UseCustomOrder || _customOrder.Count == 0)
+		{
+			_customOrder = Servers.Select((ServerRowViewModel r) => r.Server.Id).ToList();
+			foreach (ServerRowViewModel allRow in _allRows)
+			{
+				if (!_customOrder.Contains(allRow.Server.Id, StringComparer.Ordinal))
+				{
+					_customOrder.Add(allRow.Server.Id);
+				}
+			}
+			UseCustomOrder = true;
+		}
+		int num = _customOrder.IndexOf(row.Server.Id);
+		if (num < 0)
+		{
+			return;
+		}
+		List<string> list = Servers.Select((ServerRowViewModel r) => r.Server.Id).ToList();
+		int num2 = list.IndexOf(row.Server.Id);
+		if (num2 < 0 || targetVisibleIndex == num2)
+		{
+			return;
+		}
+		targetVisibleIndex = Math.Clamp(targetVisibleIndex, 0, list.Count - 1);
+		int num3 = _customOrder.IndexOf(list[targetVisibleIndex]);
+		if (num3 >= 0)
+		{
+			_customOrder.RemoveAt(num);
+			int num4 = _customOrder.IndexOf(list[targetVisibleIndex]);
+			num4 = ((num4 < 0) ? Math.Min(num3, _customOrder.Count) : num4);
+			if (targetVisibleIndex > num2)
+			{
+				num4 = Math.Min(num4 + 1, _customOrder.Count);
+			}
+			_customOrder.Insert(num4, row.Server.Id);
+			ApplyFilter();
+			SelectedServer = row;
+			_settings = await _settingsCoordinator.UpdateAsync((AppSettings appSettings) => appSettings with
+			{
+				ServerOrder = _customOrder,
+				UseCustomOrder = true
+			}).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	[RelayCommand]
+	private async Task ToggleFavouriteAsync(ServerRowViewModel? row)
+	{
+		if (row != null)
+		{
+			row.IsFavourite = !row.IsFavourite;
+			List<string> favourites = (from r in _allRows
+				where r.IsFavourite
+				select r.Server.Id).ToList();
+			ApplyFilter();
+			_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				FavouriteServerIds = favourites
+			}).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	[RelayCommand]
+	private async Task RemoveSourceAsync(SourceFilterViewModel? filter)
+	{
+		if (filter?.SourceId != null)
+		{
+			await Subscriptions.RemoveAsync(filter.SourceId).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	[RelayCommand]
+	private void SelectSource(string? sourceId)
+	{
+		SelectedSourceId = (string.IsNullOrEmpty(sourceId) ? null : sourceId);
+		foreach (SourceFilterViewModel sourceFilter in SourceFilters)
+		{
+			sourceFilter.IsSelected = string.Equals(sourceFilter.SourceId, SelectedSourceId, StringComparison.Ordinal);
+		}
+		ApplyFilter();
+	}
+
+	[RelayCommand]
+	private async Task PingOneAsync(ServerRowViewModel? row)
+	{
+		if (row == null || row.IsPinging)
+		{
+			return;
+		}
+		row.IsPinging = true;
+		try
+		{
+			ServerHealth serverHealth = await _health.CheckAsync(row.Server, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			_healthByServerId[serverHealth.ServerId] = serverHealth;
+			row.ApplyHealth(serverHealth);
+		}
+		catch (Exception exception)
+		{
+			_logger.Log(LogLevel.Warning, "Pinging a single server failed.", exception);
+		}
+		finally
+		{
+			row.IsPinging = false;
+		}
+	}
+
+	[RelayCommand]
+	private async Task SetAutoUpdateAsync(object? parameter)
+	{
+		string s;
+		if (parameter is int num)
+		{
+			s = num.ToString(CultureInfo.InvariantCulture);
+		}
+		else
+		{
+			s = ((!(parameter is string text)) ? null : text);
+		}
+		if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
+		{
+			AutoUpdateHours = Math.Clamp(result, 1, 48);
+			AutoUpdateEnabled = true;
+		}
+		else
+		{
+			AutoUpdateEnabled = !AutoUpdateEnabled;
+		}
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			AutoUpdateSubscriptions = AutoUpdateEnabled,
+			AutoUpdateIntervalHours = AutoUpdateHours,
+			AutoUpdatePrompted = true
+		}).ConfigureAwait(continueOnCapturedContext: true);
+		Settings.Adopt(_settings);
+		ShowAutoUpdateSuggestion = false;
+		ConfigureAutoUpdate();
+	}
+
+	private void ApplyButtonAppearance(AppSettings settings)
+	{
+		IsTunSelected = settings.Mode == TunnelMode.Tun;
+		OnPropertyChanged("CanUseKillSwitch");
+		if (!Settings.IsTunMode && KillSwitch)
+		{
+			KillSwitch = false;
+		}
+		ConnectShape = settings.ConnectButtonShape;
+		ConnectSize = Math.Clamp(settings.ConnectButtonSize, 96.0, 260.0);
+		BestServerOnTop = settings.BestServerOnTop;
+		OnPropertyChanged("ConnectButtonText");
+	}
+
+	[RelayCommand]
+	private async Task ConfirmIntervalAsync()
+	{
+		bool flag = !int.TryParse(CustomHours, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours);
+		if (!flag)
+		{
+			bool flag2 = ((hours < 1 || hours > 168) ? true : false);
+			flag = flag2;
+		}
+		if (flag)
+		{
+			ErrorMessage = Strings.Get("Update.OutOfRange");
+			return;
+		}
+		await ApplyIntervalAsync(hours).ConfigureAwait(continueOnCapturedContext: true);
+		if (UpdateIntervals.Contains(hours))
+		{
+			_movingIntervalEntry = true;
+			try
+			{
+				SelectedInterval = hours;
+			}
+			finally
+			{
+				_movingIntervalEntry = false;
+			}
+		}
+		else
+		{
+			IntervalConfirmed = true;
+		}
+		OnPropertyChanged("IntervalSummary");
+	}
+
+	private async Task ApplyIntervalAsync(int hours)
+	{
+		AutoUpdateHours = Math.Clamp(hours, 1, 168);
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			AutoUpdateIntervalHours = AutoUpdateHours,
+			AutoUpdateSubscriptions = AutoUpdateEnabled,
+			AutoUpdatePrompted = true
+		}).ConfigureAwait(continueOnCapturedContext: true);
+		Settings.Adopt(_settings);
+		ConfigureAutoUpdate();
+	}
+
+	[RelayCommand]
+	private async Task EditSourceAsync(SourceFilterViewModel? filter)
+	{
+		if (filter?.SourceId == null)
+		{
+			return;
+		}
+		SubscriptionSource subscriptionSource = Subscriptions.Find(filter.SourceId);
+		if ((object)subscriptionSource != null)
+		{
+			AddSourceWindow addSourceWindow = new AddSourceWindow
+			{
+				Owner = OwnerWindow()
+			};
+			addSourceWindow.LoadForEdit(subscriptionSource.Value, subscriptionSource.Name);
+			if (addSourceWindow.ShowDialog() == true && addSourceWindow.SourceText.Length != 0)
+			{
+				AddMessage = await Subscriptions.EditAsync(filter.SourceId, addSourceWindow.SourceText, addSourceWindow.SourceName).ConfigureAwait(continueOnCapturedContext: true);
+			}
+		}
+	}
+
+	private IReadOnlyList<VpnServer> ApplyOverrides(IReadOnlyList<VpnServer> servers)
+	{
+		if (_settings.ServerOverrides.Count == 0)
+		{
+			return servers;
+		}
+		Dictionary<string, string> dictionary = _settings.ServerOverrides.GroupBy((ServerOverride o) => o.ServerId, StringComparer.Ordinal).ToDictionary((IGrouping<string, ServerOverride> g) => g.Key, (IGrouping<string, ServerOverride> g) => g.Last().Link, StringComparer.Ordinal);
+		List<VpnServer> list = new List<VpnServer>(servers.Count);
+		foreach (VpnServer server2 in servers)
+		{
+			if (dictionary.TryGetValue(server2.Id, out var value) && ShareLinkParser.TryParse(value, out VpnServer server, out string _))
+			{
+				list.Add(server with
+				{
+					Id = server2.Id,
+					Source = server2.Source
+				});
+			}
+			else
+			{
+				list.Add(server2);
+			}
+		}
+		return list;
+	}
+
+	private void RebuildSourceFilters()
+	{
+		OnPropertyChanged("HasSeveralSources");
+		SourceFilters.Clear();
+		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), _allRows.Count)
+		{
+			IsSelected = (SelectedSourceId == null)
+		});
+		foreach (SubscriptionSource source in EditionSources)
+		{
+			int count = Enumerable.Count(_allRows, (ServerRowViewModel r) => string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
+			SourceFilters.Add(new SourceFilterViewModel(source.Id, source.Name, count)
+			{
+				IsSelected = string.Equals(source.Id, SelectedSourceId, StringComparison.Ordinal)
+			});
+		}
+		if (SelectedSourceId != null && !EditionSources.Any((SubscriptionSource x) => string.Equals(x.Id, SelectedSourceId, StringComparison.Ordinal)))
+		{
+			SelectedSourceId = null;
+			ApplyFilter();
+		}
+	}
+
+	private void ApplyFilter()
+	{
+		if (IsArranging)
+		{
+			return;
+		}
+		string chosenId = SelectedServer?.Server.Id;
+		ApplyFilterCore();
+		if (chosenId != null && SelectedServer == null)
+		{
+			SelectedServer = Servers.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, chosenId, StringComparison.Ordinal));
+		}
+	}
+
+	private void ApplyFilterCore()
+	{
+        RefreshSubscriptionCards();
+		ShowQuickServers();
+		IEnumerable<ServerRowViewModel> enumerable = _allRows.Where(r => r.IsLocation || !EditionSources.Any(s => s.Id == r.SourceId && s.Kind == SubscriptionKind.Url));
+		IEnumerable<ServerRowViewModel> source = ((SelectedSourceId == null) ? enumerable : enumerable.Where((ServerRowViewModel r) => string.Equals(r.SourceId, SelectedSourceId, StringComparison.Ordinal)));
+		if (UseCustomOrder && _customOrder.Count > 0)
+		{
+			Dictionary<string, int> position = new Dictionary<string, int>(StringComparer.Ordinal);
+			for (int num = 0; num < _customOrder.Count; num++)
+			{
+				position[_customOrder[num]] = num;
+			}
+			List<ServerRowViewModel> list = source.OrderBy((ServerRowViewModel r) => (!position.TryGetValue(r.Server.Id, out var value)) ? int.MaxValue : value).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture).ToList();
+			Servers.Clear();
+			{
+				foreach (ServerRowViewModel item in list)
+				{
+					Servers.Add(item);
+				}
+				return;
+			}
+		}
+		IOrderedEnumerable<ServerRowViewModel> orderedEnumerable = (from r in source
+			orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
+			select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture);
+		if (SortByName)
+		{
+			orderedEnumerable = (SortDescending ? (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0
+				select r).ThenByDescending((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0
+				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
+		}
+		else
+		{
+			orderedEnumerable = (SortDescending ? (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
+				select r).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
+				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, r.LatencyMilliseconds ?? int.MaxValue
+				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
+		}
+		source = orderedEnumerable;
+		Servers.Clear();
+		foreach (ServerRowViewModel item2 in source)
+		{
+			Servers.Add(item2);
+		}
+	}
+
+	[RelayCommand]
+	private async Task AcceptAutoUpdateAsync()
+	{
+		await AnswerAutoUpdateAsync(enable: true).ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	[RelayCommand]
+	private async Task DismissAutoUpdateAsync()
+	{
+		await AnswerAutoUpdateAsync(enable: false).ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	private async Task AnswerAutoUpdateAsync(bool enable)
+	{
+		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			AutoUpdateSubscriptions = enable,
+			AutoUpdatePrompted = true
+		}).ConfigureAwait(continueOnCapturedContext: true);
+		Settings.Adopt(_settings);
+		ShowAutoUpdateSuggestion = false;
+		ConfigureAutoUpdate();
+	}
+
+	private void ConfigureAutoUpdate()
+	{
+		_autoUpdateTimer.Stop();
+		if (_settings.AutoUpdateSubscriptions && EditionSources.Count != 0)
+		{
+			int hours = Math.Clamp(_settings.AutoUpdateIntervalHours, 1, 48);
+			_autoUpdateTimer.Interval = TimeSpan.FromHours(hours);
+			_autoUpdateTimer.Start();
+		}
+	}
+
+	private async Task AutoUpdateAsync()
+	{
+		bool flag = IsRefreshing;
+		if (!flag)
+		{
+			ConnectionState state = State;
+			bool flag2 = (uint)(state - 1) <= 1u;
+			flag = flag2;
+		}
+		if (!flag)
+		{
+			_logger.Log(LogLevel.Information, "Refreshing subscriptions on schedule.");
+			await LoadServersAsync(probe: true, scoped: false).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private async void OnSourcesChanged(object? sender, EventArgs e)
+	{
+		_settings = Subscriptions.CurrentSettings;
+		_servers.Sources = EditionSources;
+		ConfigureAutoUpdate();
+		await LoadServersAsync(probe: false, scoped: false).ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	private void OnSettingsChanged(object? sender, AppSettings settings)
+	{
+		_settings = settings;
+		IsSharingEnabled = settings.ShareOnLocalNetwork;
+		ApplyButtonAppearance(settings);
+		UpdateShareAddress();
+		ConfigureAutoUpdate();
+		ServerRowViewModel.Translate = settings.TranslateServerNames;
+		foreach (ServerRowViewModel allRow in _allRows)
+		{
+			allRow.RefreshLanguage();
+		}
+		RebuildSourceFilters();
+		ApplyFilter();
+        StatusText = Strings.Get("Status." + (State == ConnectionState.Faulted ? "Failed" : State.ToString()));
+        CurrentServerText = DisplayName(_connection.Snapshot.Server) ?? "—";
+        StatusDetail = _connection.Snapshot.Server != null ? CurrentServerText : Strings.Get("Detail.ChooseServer");
+		RaiseLanguageDependent();
+	}
+
+	private async Task RememberServerAsync(VpnServer server)
+	{
+		string nameNow = DisplayName(server) ?? server.Name;
+		if (!string.Equals(_settings.LastServerId, server.Id, StringComparison.Ordinal) || !string.Equals(_settings.LastServerName, nameNow, StringComparison.Ordinal))
+		{
+			List<string> recent = new List<string> { server.Id };
+			recent.AddRange(_settings.RecentServerIds.Where((string id) => !string.Equals(id, server.Id, StringComparison.Ordinal)).Take(9));
+			_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
+			{
+				LastServerId = server.Id,
+				LastServerName = nameNow,
+				RecentServerIds = recent
+			}).ConfigureAwait(continueOnCapturedContext: true);
+			RaiseLastServer();
+		}
+	}
+
+	private void RaiseLastServer()
+	{
+		OnPropertyChanged("LastServerName");
+		OnPropertyChanged("HasLastServer");
+	}
+
+	[RelayCommand]
+	private async Task ConnectToLastAsync()
+	{
+		ServerRowViewModel serverRowViewModel = Servers.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, _settings.LastServerId, StringComparison.Ordinal));
+		if (serverRowViewModel == null)
+		{
+			ErrorMessage = EmptyServersText;
+			return;
+		}
+		SelectedServer = serverRowViewModel;
+		await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
+	}
+
+	private void UpdateShareAddress()
+	{
+		if (!_settings.ShareOnLocalNetwork)
+		{
+			ShareAddress = string.Empty;
+			return;
+		}
+		try
+		{
+			using Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+			socket.Connect("8.8.8.8", 65530);
+			string value = (socket.LocalEndPoint as IPEndPoint)?.Address.ToString();
+			string shareAddress;
+			if (!string.IsNullOrEmpty(value))
+			{
+				IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+				DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(1, 2, invariantCulture);
+				handler.AppendFormatted(value);
+				handler.AppendLiteral(":");
+				handler.AppendFormatted(_settings.HttpPort);
+				shareAddress = string.Create(invariantCulture, ref handler);
+			}
+			else
+			{
+				shareAddress = string.Empty;
+			}
+			ShareAddress = shareAddress;
+		}
+		catch (SocketException)
+		{
+			ShareAddress = string.Empty;
+		}
+	}
+
+	private string LatencyForPanel(ConnectionSnapshot snapshot)
+    {
+        return snapshot.TrafficVerified && snapshot.Latency.HasValue
+            ? $"{snapshot.Latency.Value.TotalMilliseconds:F0} {Strings.Get("Servers.PingUnit")}" : "—";
+    }
+
+	private void OnAppUsageIncreased(object? sender, IReadOnlyList<AppUsage> increases)
+	{
+		Dispatcher dispatcher = Application.Current?.Dispatcher;
+		if (dispatcher == null || dispatcher.CheckAccess())
+		{
+			RecordAppUsage(increases);
+			return;
+		}
+		dispatcher.BeginInvoke((Action)(() =>
+		{
+			RecordAppUsage(increases);
+		}));
+	}
+
+	private void OnSnapshotChanged(object? sender, ConnectionSnapshot snapshot)
+	{
+		Application.Current?.Dispatcher.Invoke(() =>
+		{
+			State = snapshot.State;
+            foreach (var row in _allRows) row.ApplyConnection(snapshot);
+			string statusText = snapshot.State switch
+			{
+				ConnectionState.Connected => Strings.Get("Status.Connected"), 
+				ConnectionState.Connecting => Strings.Get("Status.Connecting"), 
+				ConnectionState.Preparing => Strings.Get("Status.Preparing"), 
+				ConnectionState.Reconnecting => Strings.Get("Status.Reconnecting"), 
+				ConnectionState.Disconnecting => Strings.Get("Status.Disconnecting"), 
+				ConnectionState.Faulted => Strings.Get("Status.Failed"), 
+				_ => Strings.Get("Status.Disconnected"), 
+			};
+            if (snapshot.State == ConnectionState.Connected && snapshot.Mode == TunnelMode.SystemProxy && !snapshot.TrafficVerified)
+                statusText = Strings.Get("Status.ProxyReady");
+			StatusText = statusText;
+			switch (snapshot.State)
+			{
+			case ConnectionState.Connected:
+				statusText = DisplayName(snapshot.Server) ?? Strings.Get("Status.Connected");
+				break;
+			case ConnectionState.Preparing:
+			case ConnectionState.Connecting:
+				statusText = DisplayName(snapshot.Server) ?? Strings.Get("Detail.PleaseWait");
+				break;
+			case ConnectionState.Reconnecting:
+				statusText = Strings.Get("Detail.Restoring");
+				break;
+			case ConnectionState.Faulted:
+				statusText = Strings.Get("Detail.Failed");
+				break;
+			default:
+				statusText = Strings.Get("Detail.ChooseServer");
+				break;
+			}
+            if (snapshot.State == ConnectionState.Connected && snapshot.Mode == TunnelMode.SystemProxy && !snapshot.TrafficVerified)
+                statusText = Strings.Get(snapshot.IsCheckingTraffic ? "Status.CheckingTraffic" : "Status.TrafficUnconfirmed");
+			StatusDetail = statusText;
+			LatencyText = LatencyForPanel(snapshot);
+			CurrentServerText = DisplayName(snapshot.Server) ?? "—";
+			BytesDownloaded = snapshot.BytesDownloaded;
+			BytesUploaded = snapshot.BytesUploaded;
+			if (snapshot.BytesDownloaded > 0 || snapshot.BytesUploaded > 0)
+			{
+				_sessionDownloaded = snapshot.BytesDownloaded;
+				_sessionUploaded = snapshot.BytesUploaded;
+			}
+			RecordHistory(snapshot);
+			RefreshExitAddressIfSettled(snapshot.State);
+			RaiseLastServer();
+			if (snapshot.State == ConnectionState.Connected)
+			{
+				Speed.Add(snapshot.BytesDownloaded, snapshot.BytesUploaded, DateTimeOffset.Now);
+			}
+			else if (Speed.HasData)
+			{
+				Speed.Reset();
+			}
+			if (snapshot.State == ConnectionState.Connected)
+			{
+				RecordUsage(snapshot.BytesDownloaded, snapshot.BytesUploaded);
+			}
+			if (snapshot.State == ConnectionState.Connected)
+			{
+				VpnServer server = snapshot.Server;
+				if ((object)server != null)
+				{
+					RememberServerAsync(server);
+				}
+			}
+			if (snapshot.State == ConnectionState.Faulted && (object)snapshot.Error != null)
+			{
+				ErrorMessage = FriendlyError(snapshot.Error);
+				LastDiagnostic = snapshot.Error.Diagnostic ?? snapshot.Error.Code.ToString();
+				if (FailoverEnabled && !_connection.IsChoosingBestServer)
+				{
+					FailoverAsync();
+				}
+			}
+			if (snapshot.State == ConnectionState.Connected)
+			{
+				_failoverTried.Clear();
+			}
+			RaiseLanguageDependent();
+		});
+	}
+
+	private string? DisplayName(VpnServer? server)
+	{
+		if ((object)server == null)
+		{
+			return null;
+		}
+		return (_allRows.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, server.Id, StringComparison.Ordinal)) ?? new ServerRowViewModel(server)).Name;
+	}
+
+	private void RaiseLanguageDependent()
+	{
+		OnPropertyChanged("DownloadNumber");
+		OnPropertyChanged("DownloadUnit");
+		OnPropertyChanged("UploadNumber");
+		OnPropertyChanged("UploadUnit");
+		OnPropertyChanged("ConnectButtonText");
+		OnPropertyChanged("IsConnected");
+		OnPropertyChanged("IsBusyConnecting");
+		OnPropertyChanged("CanConnect");
+		OnPropertyChanged("CanCancelConnecting");
+		OnPropertyChanged("CanChangeServer");
+		OnPropertyChanged("ServerListLockReason");
+		OnPropertyChanged("SessionDuration");
+		OnPropertyChanged("IntervalSummary");
+		foreach (NavEntryViewModel navEntry in NavEntries)
+		{
+			navEntry.RefreshLanguage();
+		}
+	}
+
+	private static string FriendlyError(VpnError error)
+	{
+		switch (error.Code)
+		{
+		case VpnErrorCode.ServerUnreachable:
+			return Strings.Get("Error.ServerNoResponse");
+		case VpnErrorCode.ConnectionTimeout:
+			return Strings.Get("Error.Timeout");
+		case VpnErrorCode.HandshakeFailed:
+			return Strings.Get("Error.TrafficVerification");
+		case VpnErrorCode.TlsHandshakeFailed:
+			return Strings.Get("Error.Tls");
+        case VpnErrorCode.CertificatePinRequired:
+            return Strings.Get("Error.CertificatePin");
+		case VpnErrorCode.DnsResolutionFailed:
+			return Strings.Get("Error.Dns");
+		case VpnErrorCode.AuthenticationFailed:
+			return Strings.Get("Error.Authentication");
+		case VpnErrorCode.LocalPortUnavailable:
+			return Strings.Get("Error.PortBusy");
+		case VpnErrorCode.ConnectionLost:
+			return Strings.Get("Error.Dropped");
+		case VpnErrorCode.ElevationDenied:
+			return Strings.Get("Error.NeedsAdmin");
+		case VpnErrorCode.CoreBinaryMissing:
+			return Strings.Get("Error.CoreMissing");
+		case VpnErrorCode.CoreStartFailed:
+			return Strings.Get("Error.CoreFailed");
+		case VpnErrorCode.ProxyApplyFailed:
+			return Strings.Get("Error.ProxyFailed");
+		case VpnErrorCode.ServerListEmpty:
+			return Strings.Get("Error.NoServers");
+		case VpnErrorCode.BackendUnavailable:
+			return Strings.Get("Error.Subscription");
+		case VpnErrorCode.InvalidConfiguration:
+			return Strings.Get("Error.BadConfig");
+		case VpnErrorCode.UnsupportedProtocol:
+			return Strings.Get("Error.Unsupported");
+		default:
+			return Strings.Get("Error.Generic");
+		}
+	}
+
+	private static string Describe(Exception ex)
+	{
+		if (!(ex is VpnException ex2))
+		{
+			if (!(ex is HttpRequestException))
+			{
+				if (ex is TaskCanceledException)
+				{
+					return Strings.Get("Error.Generic");
+				}
+				return Strings.Get("Error.Generic");
+			}
+			return Strings.Get("Error.Subscription");
+		}
+		return FriendlyError(ex2.Error);
+	}
+
+	public void Dispose()
+	{
+		if (!_disposed)
+		{
+			_disposed = true;
+			_sessionTimer.Stop();
+			_autoUpdateTimer.Stop();
+			_connection.SnapshotChanged -= OnSnapshotChanged;
+			_connection.AppUsageIncreased -= OnAppUsageIncreased;
+			Settings.SettingsChanged -= OnSettingsChanged;
+			_proxyGuard.Stop();
+			Subscriptions.SourcesChanged -= OnSourcesChanged;
+			_refreshCts?.Dispose();
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnSelectedServerChanged(ServerRowViewModel? value)
+    {
+        RefreshSubscriptionCards();
+        // Browsing, copying and exporting must never alter the active tunnel.
+        OnPropertyChanged(nameof(ConnectButtonText));
+    }
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnBytesDownloadedChanged(long value)
+	{
+		OnPropertyChanged("DownloadNumber");
+		OnPropertyChanged("DownloadUnit");
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnBytesUploadedChanged(long value)
+	{
+		OnPropertyChanged("UploadNumber");
+		OnPropertyChanged("UploadUnit");
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnAppUsageDaysChanged(int value)
+	{
+		SelectedBar = null;
+		DateTimeOffset now = DateTimeOffset.Now;
+		ShowUsage(_settings.UsageFor(CurrentEdition), now);
+		ShowAppUsage(_settings.AppUsageFor(CurrentEdition), now);
+		ShowServerUsage(_settings.History, now);
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnExitAddressChanged(string value)
+	{
+		RaiseExit();
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnIsCheckingExitChanged(bool value)
+	{
+		OnPropertyChanged("ExitAddressText");
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnIsExitVisibleChanged(bool value)
+	{
+		RaiseExit();
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnRouteIranDirectChanged(bool value)
+	{
+		SaveRoutingThenApplyAsync();
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnFailoverEnabledChanged(bool value)
+	{
+		SaveRoutingAsync();
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnKillSwitchChanged(bool value)
+	{
+		SaveRoutingAsync();
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnAutoUpdateEnabledChanged(bool value)
+	{
+		ApplyIntervalAsync(AutoUpdateHours);
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnCustomHoursChanged(string value)
+	{
+		string text = new string(new ReadOnlySpan<char>(value.Where(char.IsAsciiDigit).ToArray()));
+		if (!string.Equals(text, value, StringComparison.Ordinal))
+		{
+			CustomHours = text;
+			return;
+		}
+		IntervalConfirmed = false;
+		OnPropertyChanged("IntervalSummary");
+		OnPropertyChanged("CanConfirmInterval");
+		OnPropertyChanged("ShowIntervalConfirm");
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnSelectedIntervalChanged(int value)
+	{
+		OnPropertyChanged("IsCustomInterval");
+		OnPropertyChanged("ShowIntervalConfirm");
+		if (value == 0)
+		{
+			CustomHours = AutoUpdateHours.ToString(CultureInfo.InvariantCulture);
+			IntervalConfirmed = false;
+			OnPropertyChanged("IntervalSummary");
+			OnPropertyChanged("CanConfirmInterval");
+			OnPropertyChanged("ShowIntervalConfirm");
+		}
+		else
+		{
+			OnPropertyChanged("IntervalSummary");
+			if (!_movingIntervalEntry)
+			{
+				ApplyIntervalAsync(value);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnIntervalConfirmedChanged(bool value)
+	{
+		OnPropertyChanged("ShowIntervalConfirm");
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnIsSubscriptionChanged(bool value)
+	{
+		if ((object)_settings != null)
+		{
+			_servers.Sources = EditionSources;
+			RefreshServersAsync();
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnNavIndexChanged(int value)
+	{
+		foreach (NavEntryViewModel navEntry in NavEntries)
+		{
+			navEntry.IsCurrent = navEntry.Index == value;
+		}
+		OnPropertyChanged("TabIndex");
+		if (value == 4)
+		{
+			LoadAccountAsync();
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnNavRailPinnedChanged(bool value)
+	{
+		_settingsCoordinator.UpdateAsync((AppSettings current) => current with
+		{
+			NavRailPinned = value
+		});
+	}
+}

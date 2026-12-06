@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.ThemeConfirmWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="470" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Name="Root" Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1" CornerRadius="{DynamicResource Radius.Card}" Padding="24,20">
+    <StackPanel>
+      <TextBlock Style="{StaticResource Text.Heading}" TextWrapping="Wrap" Text="{loc:Str Theme.ConfirmTitle}" />
+      <TextBlock Name="ThemeName" Style="{StaticResource Text.Technical}" FontSize="17" Margin="0,8,0,0" />
+      <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,10,0,0" Text="{loc:Str Theme.ConfirmBody}" />
+      <Border CornerRadius="{DynamicResource Radius.Input}" Padding="14,12" Margin="0,16,0,0" Background="{DynamicResource Surface.Raised}">
+        <CheckBox Name="ShapesToo" Style="{StaticResource TickBox}" Checked="OnScopeChanged" Unchecked="OnScopeChanged">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Text.ServerName}" TextWrapping="Wrap" Text="{loc:Str Custom.ShapesToo}" />
+            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{loc:Str Theme.ScopeHint}" />
+          </StackPanel>
+        </CheckBox>
+      </Border>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+        <Button Style="{StaticResource Button.Secondary}" Content="{loc:Str Theme.Cancel}" Click="OnRevertClicked" />
+        <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Theme.KeepLooking}" Click="OnLaterClicked" />
+        <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0" IsDefault="True" Content="{loc:Str Theme.Apply}" Click="OnApplyClicked" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

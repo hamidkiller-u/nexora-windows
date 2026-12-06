@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.GroupChooserWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="520" WindowStartupLocation="CenterScreen" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Name="Root" Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="24,20">
+    <StackPanel>
+      <TextBlock Style="{StaticResource Text.Heading}" Text="{loc:Str Group.Title}" />
+      <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,16" Text="{loc:Str Group.Intro}" />
+      <Border Background="{DynamicResource Surface.Raised}" CornerRadius="6" Padding="10,8">
+        <TextBlock Name="Preview" Style="{StaticResource Text.TechnicalCaption}" TextTrimming="CharacterEllipsis" />
+      </Border>
+      <RadioButton Name="ExistingChoice" GroupName="Where" Margin="0,16,0,0" Foreground="{DynamicResource Brush.Text}" Content="{loc:Str Group.Existing}" />
+      <ComboBox Name="GroupBox" Style="{StaticResource ComboBox.Input}" Margin="24,8,0,0" HorizontalAlignment="Left" Width="320" DisplayMemberPath="Name" IsEnabled="{Binding IsChecked, ElementName=ExistingChoice}" />
+      <TextBlock Name="NoGroups" Style="{StaticResource Text.Caption}" Margin="24,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="{loc:Str Group.NoGroups}" />
+      <Border Name="SubscriptionNote" Visibility="Collapsed" Background="{DynamicResource Surface.Raised}" CornerRadius="6" Padding="10,8" Margin="24,8,0,0">
+        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Text="{loc:Str Group.NotSubscription}" />
+      </Border>
+      <RadioButton Name="NewChoice" GroupName="Where" Margin="0,14,0,0" Foreground="{DynamicResource Brush.Text}" Content="{loc:Str Group.New}" />
+      <TextBox Name="NewNameBox" Style="{StaticResource TextBox.Input}" Margin="24,8,0,0" HorizontalAlignment="Left" Width="320" IsEnabled="{Binding IsChecked, ElementName=NewChoice}" />
+      <TextBlock Name="Message" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+        <Button Style="{StaticResource Button.Secondary}" Content="{loc:Str Subs.Close}" Click="OnCancelClicked" />
+        <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0" IsDefault="True" Content="{loc:Str Group.Choose}" Click="OnAddClicked" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

@@ -1,0 +1,6 @@
+{
+  "description": "Synthetic cross-platform fixture generated with Python standard-library GZIP and base64url. No working servers or private credentials.",
+  "json": "{\"kind\":\"nexora-sync\",\"version\":1,\"sources\":[{\"kind\":\"subscription\",\"name\":\"اشتراک من\",\"value\":\"https://subscription.example.invalid/CaseSensitive?token=MiXeD\"},{\"kind\":\"configs\",\"name\":\"Personal\",\"value\":\"trojan://Synthetic%2BPassword@example.invalid:443?security=tls#US%201.3\"}],\"features\":{\"blockAds\":true,\"fragmentTls\":false}}",
+  "link": "nexora://import?v=1&data=H4sIAAAAAAACCl2PzUrDUBCFX0VGuout_VkFSv3bCoUoCOLi9mbSXnszN9yZ1IaQpb5K0Z3gw6R9Gm8WanE3nHNmvjM1rA2lEAPh1nl1xhVpiGCDno0jiIcRsCu9Rob4sf4Jc7lg7U0hXSYCUjkGtd21X-1H-9nuDu8n-9f9W3dI2bLzViIFx4PB8WYftyovLPYNhZhJB9eKMUFiI2aDM3FrpOmtecAbaKJftnaUmSX_YeehqyNlj2ji3bOigEsqkhWK0b3R1VwxvzifXvzDxpPJeMaoS2-kmorl0_ukNzof9sfQPEWQoZLSd__XsLBOry_TMIsvMXheLXMkubNBypRlbJpvbHous1IBAAA",
+  "expectedSourceCount": 2
+}

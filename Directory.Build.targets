@@ -1,0 +1,10 @@
+<Project>
+  <!-- This source tree already contains the generated MVVM members. Running the
+       generator again creates duplicate properties and commands, including in WPF's
+       temporary compilation project. Keep the runtime package, remove its generator. -->
+  <Target Name="RemoveExistingMvvmSourceGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'CommunityToolkit.Mvvm.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
+</Project>

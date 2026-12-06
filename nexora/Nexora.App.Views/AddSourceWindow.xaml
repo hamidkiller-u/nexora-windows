@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.AddSourceWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="580" WindowStartupLocation="CenterScreen" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Name="Root" Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="24,20" ClipToBounds="True" MouseLeftButtonDown="OnRootDrag">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="0,0,8,0">
+      <StackPanel>
+        <TextBlock Style="{StaticResource Text.Heading}" Text="{loc:Str Subs.AddTitle}" />
+        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,16" Text="{loc:Str Subs.Intro}" />
+        <TextBlock Style="{StaticResource Text.Label}" Text="{loc:Str Protocols.Title}" Margin="0,0,0,5"/>
+        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" FlowDirection="LeftToRight" Text="VLESS · VMess · Trojan · Shadowsocks · WireGuard · SSH · Hysteria2 · TUIC · DNSTT · OpenVPN" Margin="0,0,0,14"/>
+        <TextBox Name="SourceBox" Style="{StaticResource TextBox.Input}" Height="96" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto" FlowDirection="LeftToRight" ContextMenu="{x:Null}" ToolTip="{loc:Str Subs.Placeholder}" />
+        <TextBlock Style="{StaticResource Text.Label}" Margin="0,14,0,0" Text="{loc:Str Subs.NameLabel}" />
+        <TextBox Name="NameBox" Style="{StaticResource TextBox.Input}" />
+        <TextBlock Name="Message" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" />
+        <Border Name="QrPanel" Margin="0,14,0,0" Padding="10" CornerRadius="10" Background="White" HorizontalAlignment="Center" Visibility="Collapsed">
+          <StackPanel>
+            <Image Name="QrImage" Width="240" Height="240" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            <Thumb Name="QrGrip" Width="18" Height="18" Margin="0,6,0,0" HorizontalAlignment="Right" Cursor="SizeNWSE" DragDelta="OnQrGripDrag">
+              <Thumb.Template>
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                  <Border Background="#FFB9B9B9" CornerRadius="3" />
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" MaxWidth="240" Margin="0,6,0,0" TextAlignment="Center" Foreground="#FF333333" Text="{loc:Str Qr.Hint}" />
+          </StackPanel>
+        </Border>
+        <WrapPanel Margin="0,20,0,0">
+          <Button Name="ScanButton" Style="{StaticResource Button.Secondary}" Content="{loc:Str Subs.Scan}" Click="OnScanClicked" />
+          <Button Name="ImageButton" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Subs.FromImage}" Click="OnImageClicked" />
+          <Button Name="ClipboardButton" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Subs.FromClipboard}" Click="OnClipboardClicked" />
+          <Button Name="FileButton" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Subs.FromFile}" Click="OnFileClicked" />
+          <Button Name="ShowQrButton" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Qr.Show}" Click="OnShowQrClicked" />
+        </WrapPanel>
+        <Grid Margin="0,14,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Name="CancelButton" Style="{StaticResource Button.Secondary}" Content="{loc:Str Subs.Close}" Click="OnCancelClicked" />
+            <Button Name="AddButton" Style="{StaticResource Button.Primary}" Margin="8,0,0,0" IsDefault="True" Content="{loc:Str Subs.Add}" Click="OnAddClicked" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</Window>

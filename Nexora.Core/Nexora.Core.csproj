@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Nexora.Core</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget Condition="'$(PlatformTarget)' == ''">x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <OutputPath>bin/$(Configuration)/$(PlatformTarget)/</OutputPath>
+    <IntermediateOutputPath>obj/$(Configuration)/$(PlatformTarget)/</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Nexora.Core.Blocklists.ads.txt.gz" />
+    <None Remove="Nexora.Core.Blocklists.adult.txt.gz" />
+    <None Remove="Nexora.Core.Blocklists.danger.txt.gz" />
+    <None Remove="Nexora.Core.Blocklists.yt.txt.gz" />
+    <None Remove="Nexora.Core.GeoIp.ir-domains.txt.gz" />
+    <None Remove="Nexora.Core.GeoIp.ir-ipv4.txt.gz" />
+    <None Remove="Nexora.Core.Rules.youtube-ads.rules" />
+    <EmbeddedResource Include="Nexora.Core.Blocklists.ads.txt.gz" LogicalName="Nexora.Core.Blocklists.ads.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.Blocklists.adult.txt.gz" LogicalName="Nexora.Core.Blocklists.adult.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.Blocklists.danger.txt.gz" LogicalName="Nexora.Core.Blocklists.danger.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.Blocklists.yt.txt.gz" LogicalName="Nexora.Core.Blocklists.yt.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.GeoIp.ir-domains.txt.gz" LogicalName="Nexora.Core.GeoIp.ir-domains.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.GeoIp.ir-ipv4.txt.gz" LogicalName="Nexora.Core.GeoIp.ir-ipv4.txt.gz" />
+    <EmbeddedResource Include="Nexora.Core.Rules.youtube-ads.rules" LogicalName="Nexora.Core.Rules.youtube-ads.rules" />
+  </ItemGroup>
+  <ItemGroup />
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+</Project>

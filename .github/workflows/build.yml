@@ -1,0 +1,41 @@
+name: Build Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, x86]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fetch pinned cores
+        shell: pwsh
+        run: ./eng/fetch-cores.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Fetch and build pinned DNSTT client
+        shell: pwsh
+        run: ./eng/fetch-dnstt.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Build and run isolated regression checks
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=${{ matrix.architecture }} -p:NuGetAudit=false
+      - name: Create setup without installing
+        shell: pwsh
+        run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Inspect embedded payload without installing
+        shell: pwsh
+        run: ./installer/verify.ps1 -Architecture ${{ matrix.architecture }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nexora-Windows-${{ matrix.architecture }}
+          path: Nexora-Setup-${{ matrix.architecture }}.exe
+          if-no-files-found: error
+

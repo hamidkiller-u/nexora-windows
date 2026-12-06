@@ -1,0 +1,57 @@
+# vpnsell2023 — YouTube advertising rules
+#
+# What this can do:  block the hosts YouTube's banner, overlay, companion and tracking
+#                    requests come from.
+# What it cannot do: remove the advert that plays before the video. Those are served from
+#                    googlevideo.com, the same host as the video itself, chosen inside an
+#                    HTTPS response this client never sees. There is no domain to block that
+#                    does not also block every video, which is why googlevideo.com is on the
+#                    allow list below and always will be.
+#
+# One rule per line. A domain covers everything beneath it.
+
+version 1
+updated 2026-08-20
+
+# ---------------------------------------------------------------- never block these
+# YouTube stops working without them. An update that removes one of these is refused.
+allow youtube.com
+allow youtu.be
+allow googlevideo.com
+allow ytimg.com
+allow ggpht.com
+allow youtube-nocookie.com
+allow googleapis.com
+allow gstatic.com
+
+# ---------------------------------------------------------------- advertising hosts
+block googleads.g.doubleclick.net
+block pubads.g.doubleclick.net
+block securepubads.g.doubleclick.net
+block stats.g.doubleclick.net
+block ad.doubleclick.net
+block static.doubleclick.net
+block m.doubleclick.net
+block pagead2.googlesyndication.com
+block pagead.googlesyndication.com
+block tpc.googlesyndication.com
+block ade.googlesyndication.com
+block googleadservices.com
+block www.googleadservices.com
+block adservice.google.com
+block adservice.google.co.uk
+block adservice.google.de
+block s0.2mdn.net
+block ads.youtube.com
+block ad.youtube.com
+block adservice.youtube.com
+block clients1.google.com
+block imasdk.googleapis.com.edgekey.net
+
+# ---------------------------------------------------------------- measurement used by the ad stack
+block youtube.doubleclick.net
+block googletagservices.com
+block www.googletagservices.com
+block partner.googleadservices.com
+block video-stats.video.google.com
+block csi.gstatic.com.edgekey.net

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nexora Sync v1",
+  "type": "object",
+  "required": ["kind", "version", "sources"],
+  "properties": {
+    "kind": {"const": "nexora-sync"},
+    "version": {"const": 1},
+    "device": {"type": "string"},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "value"],
+        "properties": {
+          "kind": {"enum": ["subscription", "configs"]},
+          "name": {"type": ["string", "null"]},
+          "value": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": true
+      }
+    },
+    "features": {
+      "type": ["object", "null"],
+      "properties": {
+        "blockAds": {"type": ["boolean", "null"]},
+        "blockMalware": {"type": ["boolean", "null"]},
+        "blockAdultContent": {"type": ["boolean", "null"]},
+        "fragmentTls": {"type": ["boolean", "null"]},
+        "routeIranDirect": {"type": ["boolean", "null"]}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

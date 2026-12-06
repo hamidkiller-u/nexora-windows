@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.ChooseSourceWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="460" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="{DynamicResource Thickness.Border}" CornerRadius="{DynamicResource Radius.Card}" Padding="24,20">
+    <StackPanel>
+      <TextBlock Name="Heading" Style="{StaticResource Text.Heading}" TextWrapping="Wrap" />
+      <TextBlock Name="Description" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,16" />
+      <ItemsControl Name="Choices">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Button Style="{StaticResource Button.ModeCard}" HorizontalContentAlignment="Stretch" Margin="0,0,0,8" Tag="{Binding Id}" Click="OnChosen">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Text.ServerName}" Text="{Binding Name}" />
+                <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,3,0,0" Text="{Binding Detail}" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Right" Margin="0,6,0,0" Content="{loc:Str Common.Cancel}" Click="OnCancel" />
+    </StackPanel>
+  </Border>
+</Window>

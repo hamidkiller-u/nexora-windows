@@ -1,0 +1,80 @@
+# 0.9.3
+
+- Ping measures and displays connection latency only; it does not measure download speed. Best server selection uses ping latency.
+- Added optional or mandatory Windows updates from a SHA-256-verified HTTPS manifest and verified setup packages.
+- Added x86 and x64 Windows setup builds.
+- Removed the public free-config shortcut; supported protocols are listed in the add-source dialog.
+- Updated Persian and English country, operator and numbered server-name translations.
+
+# 0.9.2-preview.6
+
+- Added six compact server-list/card layouts with illustrated choices in Themes, immediate application and saved preferences. Long labels are bounded and their full text remains available as a tooltip.
+- Fixed missing server names in Compact/FourColumns, restored bundled country flags, and kept row actions inside responsive card widths.
+- Translated enclosed country badges and common Iranian operator labels for display. Disabling name translation restores the exact original provider label without modifying stored configuration names.
+- Added a pinned, source-built DNSTT Windows client with a free DoH resolver default, public-key validation and SSH/SOCKS5 upstream bridges through sing-box.
+- Added secure DNSTT process cleanup and kept its bundled client source, Go build version and third-party dependency licences traceable.
+- Imported and exported full OpenVPN `.ovpn` profiles without flattening inline certificates or credentials into profile text.
+- Added process-managed OpenVPN whole-system TUN sessions with loopback management shutdown and short-lived username/password files.
+- Blocked OpenVPN profile directives that can run local commands or replace the management channel; relative certificate paths require self-contained profiles or absolute paths.
+- OpenVPN connection requires the free OpenVPN Community command-line client and a working Windows TUN driver; System Proxy mode remains unsupported.
+- Kept MasterDNS separate and unsupported; it is not interchangeable with DNSTT.
+- Added regression coverage for DNSTT SSH/SOCKS bridging, profile round trips, DoH validation, OpenVPN profile preservation, credential handling and script-directive rejection.
+
+# 0.9.2-preview.5
+
+- Removed the green square outline around the active connection button.
+- Completed the Android Gold theme preview with its matching layout, shapes and single-column server list.
+- Fixed server-name translation for lower-case `de`, Germany, Deutschland, and the «نیم بها» label.
+- Show ping only after real tunnel traffic is measured. Best server now requires a successful traffic and download measurement, and ranks measured speed ahead of latency alone.
+- Kept regular System Proxy startup independent of weak or absent internet responses.
+- The installer now starts Nexora after Finish when the launch option remains selected.
+- Regression checks cover themes, country labels, weak-network connection readiness, measured ping and best-server ranking.
+
+# 0.9.2-preview.4
+
+- Added the Android Gold theme, including its own button design and one-column server layout; theme selection now applies layout and spacing alongside colours.
+- Refined the four-step Persian setup and the compact/expanded server views.
+- Added link-based configuration and subscription transfer, with import preview and confirmation.
+- Added dual-language labels for common server names, country flags, VPN options and the ping control.
+- Confirmed six local Trojan, VMess and VLESS handshakes across the bundled cores.
+
+# 0.9.2-preview.3
+
+- System Proxy activates immediately after local core readiness; weak or absent internet no longer blocks startup or triggers teardown solely on failed verification.
+- Added separate proxy-ready / background-check / verified-traffic status with cancellation that rejects stale results.
+- Added an explicit isolated quality test using HTTP time to first byte and up to 1 MiB download, with measured throughput shown separately from TCP reachability.
+- Best measures up to three candidates and prefers fresh measured throughput; a low-latency slow tunnel receives poor quality.
+- Normalised NimBaha/نیم‌بها variants to «نیم بها» in Persian, preserving 1.2/1.3 and original credentials.
+
+# 0.9.2-preview.2
+
+- Added selected configuration/group/subscription transfer through QR, original single links, portable Nexora links and `.nexora` files; no shared network needed.
+- Added receive preview and explicit confirmation, bounded decompression, version validation and atomic additive data/preference import.
+- Retained original imported links before display localisation and preserved the original subscription URL for refresh.
+- New manual groups appear offline; transfer confirmation never fetches a subscription.
+- Removed the disabled Barry-Far repository from the opt-in free-source list.
+- Server selection no longer switches an active connection or starts a latency check; connection/switching uses the Connect button.
+- Fixed default TLS for Trojan links, SNI `peer` aliases and explicit per-config certificate preferences.
+- Mapped fp=unsafe to native TLS without uTLS in sing-box, retaining certificate validation.
+- Fixed a setup compilation error in the Back button handler.
+- Added specific TLS, DNS, timeout, authentication, port and configuration diagnostics.
+- Replaced removed Xray allowInsecure emission with supported pcs/vcn verification fields and a specific error for incompatible insecure-only settings.
+- Added real loopback Trojan/VMess/VLESS protocol round trips through sing-box and Xray, separate from public-server availability.
+- Replaced the Android handoff with a portable-transfer specification and identified MasterDNS as a separate protocol requiring an adapter.
+
+# 0.9.2-preview.1
+
+- Fixed the missing QR Sync command and added a local phone transfer page.
+- Added version 1 sync status/import/export endpoints with a per-session token, expiry and optional portable feature settings.
+- Preserved per-source subscription cache during partial refresh failures and made cache writes atomic.
+- Preserved nested TLS, Reality, SNI, ALPN and supported transport fields in structured imports; retained Vision flow for Reality.
+- Verify the core before switching the Windows system proxy. Verification now tries independent endpoints concurrently.
+- Fixed successful return values after a failed connection; automatic selection verifies up to three ranked candidates. Local port conflicts are diagnosed before core launch.
+- Added explicit connecting/connected labels and theme-independent state colours.
+- Added immediate language changes and improved US flag and common traffic-label localisation while retaining version/provider text.
+- Added opt-in Xray TLS fragmentation and recognised VPN-client closure.
+- Added opt-in public GitHub source lists. Removed private credentials previously embedded in sample sources.
+- Replaced local library references with pinned public NuGet packages and added source publication exclusions and build workflow.
+- Redesigned the Persian setup, unified the preview version, disabled automatic launch by default and forced fresh payload packaging.
+
+No real VPN/TUN connection, public free-server availability, installation, Android app or Windows network reset was exercised for this preview. Internal build/regression checks are separate from owner acceptance tests.

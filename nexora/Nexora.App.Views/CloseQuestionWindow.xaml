@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="Nexora.App.Views.CloseQuestionWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:Nexora.App.Localization" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" SizeToContent="Height" Width="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:views="clr-namespace:Nexora.App.Views">
+  <Border Name="Root" Style="{StaticResource Panel.Dialog}" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="24,20">
+    <StackPanel>
+      <TextBlock Style="{StaticResource Text.Heading}" Text="{loc:Str Close.Title}" />
+      <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,16" Text="{loc:Str Close.Body}" />
+      <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Stretch" Height="40" Content="{loc:Str Close.Tray}" Click="OnTrayClicked" />
+      <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Stretch" Height="40" Margin="0,8,0,0" Content="{loc:Str Close.Quit}" Click="OnQuitClicked" />
+      <CheckBox Name="RememberBox" Style="{StaticResource TickBox}" Margin="0,16,0,0" Content="{loc:Str Close.Remember}" />
+    </StackPanel>
+  </Border>
+</Window>

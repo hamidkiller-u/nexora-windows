@@ -1,0 +1,9 @@
+{
+  "productName": "Nexora",
+  "defaultTheme": "ocean",
+  "defaultAccent": "",
+  "allowManualSources": true,
+  "requiresLicence": false,
+  "apiBaseUrl": "",
+  "updateManifestUrl": "https://hamidgogoli.ir/windows-update.json"
+}

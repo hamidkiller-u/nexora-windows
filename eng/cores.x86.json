@@ -1,0 +1,18 @@
+[
+  {
+    "folder": "singbox",
+    "version": "1.12.12",
+    "url": "https://github.com/SagerNet/sing-box/releases/download/v1.12.12/sing-box-1.12.12-windows-386.zip",
+    "entry": "sing-box-1.12.12-windows-386/sing-box.exe",
+    "file": "sing-box.exe",
+    "sha256": "E01EABCD157E8F1B59297E80EE543336B0A63B0C8B26B61762DFC6E903DBB9C7"
+  },
+  {
+    "folder": "xray",
+    "version": "26.11.9",
+    "url": "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-32.zip",
+    "entry": "xray.exe",
+    "file": "xray.exe",
+    "sha256": "DD09BB020FDCDB9B9F135EC8C65740B99416F65B4CC43710DD5218DF178C8E91"
+  }
+]
