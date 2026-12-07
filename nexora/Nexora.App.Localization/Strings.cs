@@ -1944,6 +1944,9 @@ public sealed class Strings : INotifyPropertyChanged
 
         English["Subs.RefreshThis"] = "Update {0}"; Persian["Subs.RefreshThis"] = "به‌روزرسانی {0}";
 
+        English["AppUpdate.FullSetupFallback"] = "Downloading the full verified installer for this installation…";
+        Persian["AppUpdate.FullSetupFallback"] = "در حال دریافت نصب‌کننده کامل و تأییدشده برای این نسخه…";
+
 	}
 
 	private Dictionary<string, string> _active = English;

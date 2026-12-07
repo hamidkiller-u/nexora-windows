@@ -552,7 +552,7 @@ public partial class App : Application
 			});
                 return process != null;
 		}
-		catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or FormatException)
+		catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or FormatException)
 		{
 			ServiceProvider? services = _services;
 			if (services != null)

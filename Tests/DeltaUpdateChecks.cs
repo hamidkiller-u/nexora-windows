@@ -55,6 +55,7 @@ internal static class DeltaUpdateChecks
         Directory.CreateDirectory(root);
         try
         {
+            VerifyFullInstallerCommand(root, check);
             string installed=Path.Combine(root,"نسخه نصب‌شده ' test");Directory.CreateDirectory(installed);
             foreach(string n in new[]{"first.dll","locked.dll","retired.dll"})File.WriteAllText(Path.Combine(installed,n),"old-"+n);
             File.WriteAllText(Path.Combine(installed,"settings.json"),"must-remain");
@@ -96,6 +97,26 @@ internal static class DeltaUpdateChecks
                 "Applying an update retains personal state and removes its downloaded package");
         }
         finally {try{Directory.Delete(root,true);}catch(IOException){} }
+    }
+    static void VerifyFullInstallerCommand(string root, Action<bool,string> check)
+    {
+        string source = Path.Combine(root, "stub.cs"), installer = Path.Combine(root, "stub-setup.exe");
+        File.WriteAllText(source, "using System; using System.IO; using System.Reflection; static class Stub { static int Main(string[] args) { string file=Assembly.GetExecutingAssembly().Location; File.WriteAllLines(file+\".args\",args); return Path.GetFileName(file).Contains(\"failure\")?7:0; } }");
+        string compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe");
+        var start = new ProcessStartInfo(compiler) { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true, RedirectStandardError=true };
+        foreach (string arg in new[] { "/nologo", "/target:winexe", "/out:"+installer, source }) start.ArgumentList.Add(arg);
+        using (var process = Process.Start(start)!) { process.WaitForExit(30000); if (process.ExitCode != 0) throw new Exception(process.StandardOutput.ReadToEnd()+process.StandardError.ReadToEnd()); }
+        string install = Path.Combine(root, "نصب سفارشی ' quoted"), app = Path.Combine(install,"app"); Directory.CreateDirectory(app);
+        string relaunch=Path.Combine(app,"stub-client.exe"); File.Copy(installer,relaunch);
+        int code=Execute(UpdateService.InstallAfterExitCommand(installer,Path.Combine(root,"install.log"),0,relaunch));
+        for(int i=0;i<200 && !File.Exists(relaunch+".args");i++) Thread.Sleep(10);
+        check(code==0 && File.ReadAllLines(installer+".args").SequenceEqual(new[]{"/silent","/nolaunch","/dir:"+install}) && File.Exists(relaunch+".args"),
+            "Full update uses the setup's supported switches, preserves its quoted installation path and relaunches after success");
+        File.Delete(relaunch+".args");
+        string failed=Path.Combine(root,"failure-setup.exe");File.Copy(installer,failed);
+        code=Execute(UpdateService.InstallAfterExitCommand(failed,Path.Combine(root,"install.log"),0,relaunch));
+        Thread.Sleep(100);
+        check(code!=0 && !File.Exists(relaunch+".args"),"A failed full setup does not relaunch the old client as if installation succeeded");
     }
     static string Hash(byte[] b)=>Convert.ToHexString(SHA256.HashData(b));
     static void Make(string path,PatchMetadata metadata,Dictionary<string,string> payloads,KeyValuePair<string,string>? extra=null)

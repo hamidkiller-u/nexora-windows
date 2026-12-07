@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.11 — 2026-12-07
+
+- Recover from mixed older installation files by downloading the independently checksum-verified full installer when a small update does not apply.
+- Handle invalid update archives locally so an update error cannot reach the application-wide tunnel shutdown handler.
+- Refresh the download size and progress when switching packages; closing the update dialog cancels without scheduling installation.
+- Use the bundled setup executable’s actual silent and no-launch switches, preserve the existing installation folder, and relaunch only after a successful setup exit.
+- Publish a full-installer feed for existing clients that do not yet contain this recovery fix.
+
+
 ## 0.9.10 — 2026-12-07
 
 - Run REALITY with Xray, matching Xray-based clients; the same eight saved configurations improved from one verified ping to eight in a local comparison.

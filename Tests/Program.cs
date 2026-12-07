@@ -23,6 +23,10 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--update-download-check") {
+            Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1]));
+            UpdateDownloadFallbackChecks.Run(Check).GetAwaiter().GetResult(); return;
+        }
         if (args.Length == 2 && args[0] == "--ping-workflow-check") { ProductVisualChecks.CheckPingWorkflow(args[1], false); return; }
         if (args.Length == 2 && args[0] == "--ping-ui-live") { ProductVisualChecks.CheckPingWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--theme-preview-check") { ProductVisualChecks.CheckThemePreview(args[1]); return; }
@@ -104,6 +108,7 @@ static class Program
         Check(Nexora.Infrastructure.Update.UpdateService.RunningVersion == typeof(DashboardViewModel).Assembly.GetName().Version,
             "The updater version matches the installed application version");
         await ExitAddressChecks.Run(Check);
+        await UpdateDownloadFallbackChecks.Run(Check);
         var logger = new Logger();
         using var store = new JsonSettingsStore(logger);
         using var coordinator = new SettingsCoordinator(store);
