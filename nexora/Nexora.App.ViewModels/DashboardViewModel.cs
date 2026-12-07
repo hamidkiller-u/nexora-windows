@@ -171,11 +171,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private ConnectionState _exitCheckedFor = ConnectionState.Preparing;
 
-	private DateTimeOffset _exitFetchedAt = DateTimeOffset.MinValue;
+	private int _exitGeneration;
+    private DateTimeOffset _exitFetchedAt = DateTimeOffset.MinValue;
 
-	private static readonly TimeSpan RetryExitAfter = TimeSpan.FromSeconds(45L);
+	private static readonly TimeSpan RetryExitAfter = TimeSpan.FromSeconds(3L);
 
-	private static readonly TimeSpan RecheckExitAfter = TimeSpan.FromMinutes(10L);
+	private static readonly TimeSpan RecheckExitAfter = TimeSpan.FromSeconds(10L);
 
 	[ObservableProperty]
 	private bool _routeIranDirect;
@@ -2344,6 +2345,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			navEntry.IsCurrent = navEntry.Index == 0;
 		}
 		_connection.SnapshotChanged += OnSnapshotChanged;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
 		_connection.AppUsageIncreased += OnAppUsageIncreased;
 		Settings.SettingsChanged += OnSettingsChanged;
 		Settings.ButtonPreviewed += (object? _, (ConnectButtonShape Shape, double Size, bool BestOnTop) button) =>
@@ -2361,6 +2363,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			OnPropertyChanged("SessionDuration");
             foreach (var card in SubscriptionCards) card.RefreshExpiry();
+            RefreshExitAddressIfSettled(State);
 		};
 		_sessionTimer.Start();
 		_autoUpdateTimer = new DispatcherTimer();
@@ -2714,64 +2717,77 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		IsExitVisible = !IsExitVisible;
 	}
 
-	private async Task CheckExitAddressAsync()
-	{
-		if (IsCheckingExit)
-		{
-			return;
-		}
-		IsCheckingExit = true;
-		try
-		{
-			ExitAddressCheck exitAddressCheck = new ExitAddressCheck(_logger);
-			int httpProxyPort = ((IsConnected && !Settings.IsTunMode) ? _settings.HttpPort : 0);
-			ExitAddress exitAddress = await exitAddressCheck.QueryAsync(httpProxyPort, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-			bool flag = !string.Equals(ExitAddress, exitAddress.Address, StringComparison.Ordinal);
-			ExitAddress = exitAddress.Address;
-			ExitCountry = exitAddress.CountryCode;
-			if (flag && exitAddress.Address.Length > 0)
-			{
-				ExitAddressReplaced?.Invoke(this, EventArgs.Empty);
-			}
-		}
-		catch (Exception exception)
-		{
-			_logger.Log(LogLevel.Warning, "The exit address could not be checked.", exception);
-			ExitAddress = string.Empty;
-			ExitCountry = string.Empty;
-		}
-		finally
-		{
-			IsCheckingExit = false;
-			_exitFetchedAt = DateTimeOffset.UtcNow;
-		}
-	}
+    private CancellationTokenSource? _exitCts;
+    private async Task CheckExitAddressAsync(bool restart = false)
+    {
+        if (_disposed || (IsCheckingExit && !restart)) return;
+        if (restart) _exitCts?.Cancel();
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        _exitCts = cts;
+        int generation = ++_exitGeneration;
+        IsCheckingExit = true;
+        try
+        {
+            int port = IsConnected && !Settings.IsTunMode ? _settings.HttpPort : 0;
+            var result = await new ExitAddressCheck(_logger).QueryAsync(port, cts.Token);
+            if (generation != _exitGeneration || _disposed) return;
+            bool changed = !string.Equals(ExitAddress, result.Address, StringComparison.Ordinal);
+            ExitAddress = result.Address;
+            ExitCountry = result.CountryCode.Length > 0 ? result.CountryCode : IpCountryLookup.Resolve(result.Address) ?? "";
+            if (changed && result.IsKnown) ExitAddressReplaced?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            _logger.Log(LogLevel.Debug, "The exit address could not be checked.", exception);
+            if (generation == _exitGeneration) { ExitAddress = ""; ExitCountry = ""; }
+        }
+        finally
+        {
+            if (generation == _exitGeneration)
+            {
+                IsCheckingExit = false;
+                _exitFetchedAt = DateTimeOffset.UtcNow;
+                _exitCts = null;
+            }
+            cts.Dispose();
+        }
+    }
 
-	private void RefreshExitAddressIfSettled(ConnectionState state)
-	{
-		if ((state != ConnectionState.Disconnected && state != ConnectionState.Connected && state != ConnectionState.Faulted) || 1 == 0)
-		{
-			return;
-		}
-		ConnectionState connectionState = ((state == ConnectionState.Connected) ? ConnectionState.Connected : ConnectionState.Disconnected);
-		if (_exitCheckedFor == connectionState)
-		{
-			TimeSpan timeSpan = DateTimeOffset.UtcNow - _exitFetchedAt;
-			bool num = ExitAddress.Length == 0 && timeSpan > RetryExitAfter;
-			bool flag = ExitAddress.Length > 0 && timeSpan > RecheckExitAfter;
-			if ((num | flag) && !IsCheckingExit)
-			{
-				CheckExitAddressAsync();
-			}
-		}
-		else
-		{
-			_exitCheckedFor = connectionState;
-			ExitAddress = string.Empty;
-			ExitCountry = string.Empty;
-			CheckExitAddressAsync();
-		}
-	}
+    private void RefreshExitAddressIfSettled(ConnectionState state)
+    {
+        if (state is not (ConnectionState.Disconnected or ConnectionState.Connected or ConnectionState.Faulted))
+        {
+            if (_exitCheckedFor != state)
+            {
+                _exitCheckedFor = state;
+                _exitGeneration++;
+                _exitCts?.Cancel();
+                _exitCts = null;
+                IsCheckingExit = false;
+                ExitAddress = ""; ExitCountry = "";
+            }
+            return;
+        }
+        var settled = state == ConnectionState.Connected ? ConnectionState.Connected : ConnectionState.Disconnected;
+        if (_exitCheckedFor != settled)
+        {
+            _exitCheckedFor = settled;
+            ExitAddress = ""; ExitCountry = "";
+            _ = CheckExitAddressAsync(true);
+        }
+        else if (!IsCheckingExit && DateTimeOffset.UtcNow - _exitFetchedAt > (ExitAddress.Length == 0 ? RetryExitAfter : RecheckExitAfter))
+            _ = CheckExitAddressAsync();
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs args)
+    {
+        Application.Current?.Dispatcher.BeginInvoke(new Action(() => {
+            if (_disposed || State is not (ConnectionState.Connected or ConnectionState.Disconnected or ConnectionState.Faulted)) return;
+            ExitAddress = ""; ExitCountry = "";
+            _ = CheckExitAddressAsync(true);
+        }));
+    }
 
 	public (bool Connected, string ServerName, IReadOnlyList<(string Id, string Name)> Servers) TrayState()
 	{
@@ -3271,7 +3287,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     {
         var sources = EditionSources.Where(x => x.Kind == SubscriptionKind.Url && x.IsEnabled).ToArray();
         if (sources.Length == 0) { AddMessage = Strings.Get("Error.LoadFirst"); return; }
-        string? chosen = SelectedSourceId;
+        string? chosen = sources.Length == 1 ? sources[0].Id : SelectedSourceId;
         if (sources.Length > 1)
         {
             var choices = sources.Select(x => new ChooseSourceWindow.Choice(x.Id, x.Name, Strings.Get("Subs.RefreshDetail"))).ToList();
@@ -3287,7 +3303,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     public bool IsUpdatingSubscriptions { get; private set; }
 	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
 	{
-        if (IsUpdatingSubscriptions) return;
+        if (IsUpdatingSubscriptions || IsRefreshing) return;
         IsUpdatingSubscriptions = true;
         OnPropertyChanged(nameof(IsUpdatingSubscriptions));
         using var updateCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -3343,45 +3359,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                 ErrorMessage = Strings.Format("Subs.RefreshPartial", _servers.LastFailures.Count);
 
 			RebuildSourceFilters();
-			if (!probe)
-			{
-				foreach (ServerRowViewModel allRow in _allRows)
-				{
-					if (_healthByServerId.TryGetValue(allRow.Server.Id, out ServerHealth value))
-					{
-						allRow.ApplyHealth(value);
-					}
-				}
-				ApplyFilter();
-				RestoreSelection();
-				LastRefreshText = Strings.Format("Subs.LastUpdated", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
-				return;
-			}
-			List<ServerRowViewModel> list2 = ((scopeId == null) ? _allRows.ToList() : _allRows.Where((ServerRowViewModel r) => string.Equals(r.SourceId, scopeId, StringComparison.Ordinal)).ToList());
-			foreach (ServerRowViewModel item in list2)
-			{
-				item.MarkUntested();
-			}
-			BusyMessage = Strings.Format("Servers.TestingCount", list2.Count);
-			IHealthChecker health = _health;
-			List<VpnServer> list3 = new List<VpnServer>();
-			list3.AddRange(list2.Select((ServerRowViewModel r) => r.Server));
-			foreach (ServerHealth item2 in await health.CheckManyAsync(new _003C_003Ez__ReadOnlyList<VpnServer>(list3), 16, token).ConfigureAwait(continueOnCapturedContext: true))
-			{
-				_healthByServerId[item2.ServerId] = item2;
-			}
-			foreach (ServerRowViewModel allRow2 in _allRows)
-			{
-				if (_healthByServerId.TryGetValue(allRow2.Server.Id, out ServerHealth value2))
-				{
-					allRow2.ApplyHealth(value2);
-				}
-			}
-			ApplyFilter();
-			RestoreSelection();
-			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
-			await RefetchSubscriptionIfDeadAsync().ConfigureAwait(continueOnCapturedContext: true);
-		}
+            foreach (var row in _allRows)
+                if (_healthByServerId.TryGetValue(row.Server.Id, out var cached)) row.ApplyHealth(cached);
+            ApplyFilter(); RestoreSelection();
+            LastRefreshText = Strings.Format("Subs.LastUpdated", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+        }
+
 		catch (OperationCanceledException)
 		{
 		}
@@ -3595,32 +3578,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				ErrorMessage = Strings.Get("Error.LoadFirst");
 				return;
 			}
-			IsBusy = true;
-			IsRefreshing = true;
             var toTest = servers.Where(server => !_healthByServerId.TryGetValue(server.Id, out var health)
-                || health.IsStale(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2))).ToArray();
-			BusyMessage = Strings.Get("Best.Testing");
-			try
-			{
-				foreach (ServerHealth item in await _health.CheckManyAsync(toTest, 16, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
-				{
-					_healthByServerId[item.ServerId] = item;
-				}
-				foreach (ServerRowViewModel allRow in _allRows)
-				{
-					if (_healthByServerId.TryGetValue(allRow.Server.Id, out ServerHealth value))
-					{
-						allRow.ApplyHealth(value);
-					}
-				}
-				ApplyFilter();
-			}
-			finally
-			{
-				IsBusy = false;
-				IsRefreshing = false;
-				BusyMessage = string.Empty;
-			}
+                || health.IsStale(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2))).Select(server =>
+                    _allRows.First(row => row.Server.Id == server.Id)).ToArray();
+            if (toTest.Length > 0)
+            {
+                await RunPingRowsAsync(toTest);
+                if (_refreshCts?.IsCancellationRequested == true) return;
+            }
+
 			if (Nexora.Core.Selection.FastestServer.Select(servers, id => _healthByServerId.GetValueOrDefault(id), DateTimeOffset.UtcNow) == null)
 			{
 				ErrorMessage = Strings.Get("Best.NoneReachable");
@@ -4183,28 +4149,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	}
 
 	[RelayCommand]
-	private async Task PingOneAsync(ServerRowViewModel? row)
-	{
-		if (row == null || row.IsPinging)
-		{
-			return;
-		}
-		row.IsPinging = true;
-		try
-		{
-			ServerHealth serverHealth = await _health.CheckAsync(row.Server, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-			_healthByServerId[serverHealth.ServerId] = serverHealth;
-			row.ApplyHealth(serverHealth);
-		}
-		catch (Exception exception)
-		{
-			_logger.Log(LogLevel.Warning, "Pinging a single server failed.", exception);
-		}
-		finally
-		{
-			row.IsPinging = false;
-		}
-	}
+    private async Task PingOneAsync(ServerRowViewModel? row)
+    {
+        if (row is not null && row.IsLocation) await RunPingRowsAsync(new[] { row });
+    }
 
 	[RelayCommand]
 	private async Task SetAutoUpdateAsync(object? parameter)
@@ -4398,14 +4346,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				position[_customOrder[num]] = num;
 			}
 			List<ServerRowViewModel> list = source.OrderBy((ServerRowViewModel r) => (!position.TryGetValue(r.Server.Id, out var value)) ? int.MaxValue : value).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture).ToList();
-			Servers.Clear();
-			{
-				foreach (ServerRowViewModel item in list)
-				{
-					Servers.Add(item);
-				}
-				return;
-			}
+            SyncServerRows(list);
+            return;
 		}
 		IOrderedEnumerable<ServerRowViewModel> orderedEnumerable = (from r in source
 			orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
@@ -4427,12 +4369,21 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
 		}
 		source = orderedEnumerable;
-		Servers.Clear();
-		foreach (ServerRowViewModel item2 in source)
-		{
-			Servers.Add(item2);
-		}
+        SyncServerRows(source.ToArray());
 	}
+
+    private void SyncServerRows(System.Collections.Generic.IEnumerable<ServerRowViewModel> source)
+    {
+        var desired = source.ToArray();
+        var keep = desired.ToHashSet();
+        for (int i = Servers.Count - 1; i >= 0; i--) if (!keep.Contains(Servers[i])) Servers.RemoveAt(i);
+        for (int i = 0; i < desired.Length; i++)
+        {
+            int current = Servers.IndexOf(desired[i]);
+            if (current < 0) Servers.Insert(i, desired[i]);
+            else if (current != i) Servers.Move(current, i);
+        }
+    }
 
 	[RelayCommand]
 	private async Task AcceptAutoUpdateAsync()
@@ -4791,11 +4742,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			_sessionTimer.Stop();
 			_autoUpdateTimer.Stop();
 			_connection.SnapshotChanged -= OnSnapshotChanged;
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            _exitGeneration++;
+            _exitCts?.Cancel();
 			_connection.AppUsageIncreased -= OnAppUsageIncreased;
 			Settings.SettingsChanged -= OnSettingsChanged;
 			_proxyGuard.Stop();
 			Subscriptions.SourcesChanged -= OnSourcesChanged;
-			_refreshCts?.Dispose();
+			_refreshCts?.Cancel();
+            _refreshCts?.Dispose();
 		}
 	}
 

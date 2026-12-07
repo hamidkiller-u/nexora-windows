@@ -211,12 +211,12 @@
                         <Button Style="{StaticResource Button.Round}" Content="+" Command="{Binding AddSourceCommand}" ToolTip="{loc:Str Paste.Hint}" />
                       </StackPanel>
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding SyncFromMobileCommand}" Content="{loc:Str Sync.Button}" ToolTip="{loc:Str Sync.Hint}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}" />
-                      <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding UpdateSubscriptionsCommand}" Content="{loc:Str Servers.UpdateNow}" ToolTip="{loc:Str Servers.UpdateHint}" IsEnabled="{Binding IsUpdatingSubscriptions, Converter={StaticResource InverseBool}}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}" />
+                      <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding UpdateSubscriptionsCommand}" ToolTip="{loc:Str Servers.UpdateHint}" IsEnabled="{Binding IsUpdatingSubscriptions, Converter={StaticResource InverseBool}}" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}"><StackPanel Orientation="Horizontal"><TextBlock Text="↻" FontSize="18" Margin="0,0,6,0"/><TextBlock Text="{loc:Str Servers.UpdateNow}" VerticalAlignment="Center"/></StackPanel></Button>
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Command="{Binding RefreshServersCommand}" IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBool}}">
                         <TextBlock>
                           <FrameworkElement.Style>
                             <Style TargetType="{x:Type TextBlock}">
-                              <Setter Property="Text" Value="{loc:Str Servers.Ping}" />
+                              <Setter Property="Text" Value="{Binding PingButtonText}" />
                               <Style.Triggers>
                                 <DataTrigger Value="True" Binding="{Binding IsRefreshing}">
                                   <Setter Property="Text" Value="{loc:Str Servers.Pinging}" />
@@ -226,6 +226,10 @@
                           </FrameworkElement.Style>
                         </TextBlock>
                       </Button>
+                      <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Ping.Cancel}" Command="{Binding CancelPingCommand}" Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibility}}" />
+                      <TextBox x:Name="PingCountInput" Style="{StaticResource TextBox.Technical}" Text="10" Width="56" Height="34" MaxLength="5" Margin="8,0,0,0" Padding="6,0" VerticalContentAlignment="Center" ToolTip="{loc:Str Ping.TopHint}" />
+                      <Button x:Name="SelectTopPingButton" Style="{StaticResource Button.Secondary}" Margin="4,0,0,0" Content="{loc:Str Ping.SelectTop}" Click="OnSelectTopForPing" />
+                      <Button x:Name="ClearPingSelectionButton" Style="{StaticResource Button.Secondary}" Margin="4,0,0,0" Content="{loc:Str Ping.All}" Click="OnClearPingSelection" />
                   </WrapPanel>
                 </StackPanel>
                 <ItemsControl Grid.Row="2" Margin="0,14,0,0" ItemsSource="{Binding SourceFilters}" Visibility="{Binding HasSeveralSources, Converter={StaticResource BoolToVisibility}}">
@@ -255,7 +259,9 @@
                             </Style>
                           </FrameworkElement.Style>
                           <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
-                          <TextBlock Opacity="0.75" VerticalAlignment="Center" Margin="7,0,0,0" Text="{Binding Count}" />
+                          <Border Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" MinWidth="26">
+                            <TextBlock Style="{StaticResource Text.TechnicalCaption}" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Center" FontSize="11" Text="{Binding Count}" />
+                          </Border>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}">
                           <Button Style="{StaticResource Button.ChipClose}" Content="✎" Width="20" Height="20" FontSize="11" Margin="0" ToolTip="{loc:Str Subs.Edit}" Command="{Binding DataContext.EditSourceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
@@ -301,7 +307,7 @@
                 </Expander>
                 <ItemsControl x:Name="SubscriptionSummary" Grid.Row="4" ItemsSource="{Binding SubscriptionCards}" Margin="0,12,0,0" Visibility="{Binding HasSubscriptionCards, Converter={StaticResource BoolToVisibility}}">
                   <ItemsControl.ItemTemplate><DataTemplate>
-                    <Border Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="16" Padding="18,14" Margin="0,0,0,8">
+                    <Border NumberSubstitution.CultureSource="Override" NumberSubstitution.CultureOverride="en-US" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="{DynamicResource Radius.Card}" Padding="18,14" Margin="0,0,0,8">
                       <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
@@ -309,14 +315,26 @@
                           <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Caption}"/><TextBlock Text="{Binding Updated}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0"/></StackPanel>
                           <Grid Margin="0,14,0,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <StackPanel><TextBlock Text="{loc:Str SubCard.Consumed}" Style="{StaticResource Text.Caption}"/>
-                              <TextBlock Text="{Binding UsedAmount}" FlowDirection="LeftToRight" HorizontalAlignment="Left" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Brush.Accent}" Margin="0,4,0,0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1"><TextBlock Text="{loc:Str SubCard.Total}" Style="{StaticResource Text.Caption}"/>
-                              <TextBlock Text="{Binding TotalAmount}" FlowDirection="LeftToRight" HorizontalAlignment="Left" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" Margin="0,8,0,0"/>
-                            </StackPanel>
+                            <Border Background="{DynamicResource Surface.Raised}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,10" Margin="0,0,8,0">
+                              <StackPanel>
+                                <TextBlock Text="{loc:Str SubCard.Consumed}" Style="{StaticResource Text.Caption}"/>
+                                <WrapPanel Margin="0,5,0,0" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding UsedNumber}" Style="{StaticResource Text.Technical}" Foreground="{DynamicResource Brush.Accent}" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                  <TextBlock Text="{Binding UsedUnit}" Style="{StaticResource Text.Caption}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                </WrapPanel>
+                              </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="{DynamicResource Surface.Raised}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,10">
+                              <StackPanel>
+                                <TextBlock Text="{loc:Str SubCard.Total}" Style="{StaticResource Text.Caption}"/>
+                                <WrapPanel Margin="0,5,0,0" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding TotalNumber}" Style="{StaticResource Text.Technical}" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                  <TextBlock Text="{Binding TotalUnit}" Style="{StaticResource Text.Caption}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                </WrapPanel>
+                              </StackPanel>
+                            </Border>
                           </Grid>
-                          <ProgressBar Height="12" FlowDirection="LeftToRight" Margin="0,12,0,8" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Surface.Raised}" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding PercentLabel}">
+                          <ProgressBar Height="8" FlowDirection="LeftToRight" Margin="0,12,0,8" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Surface.Raised}" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding PercentLabel}">
                             <ProgressBar.Template><ControlTemplate TargetType="ProgressBar">
                               <Grid x:Name="PART_Track"><Border Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"/>
                                 <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="6"/>
@@ -329,7 +347,10 @@
                             <TextBlock Text="{Binding Expiry}" Foreground="{DynamicResource Brush.Accent}" FontSize="13"/>
                           </WrapPanel>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Button.Round}" Content="↻" FontSize="24" VerticalAlignment="Top" ToolTip="{loc:Str Servers.UpdateNow}" IsEnabled="{Binding DataContext.IsUpdatingSubscriptions, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}" Command="{Binding DataContext.UpdateSubscriptionsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Button.Round}" VerticalAlignment="Top" AutomationProperties.Name="{Binding RefreshHint}" IsEnabled="{Binding DataContext.IsUpdatingSubscriptions, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}" Command="{Binding DataContext.UpdateOneSubscriptionCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding SourceId}">
+                          <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Brush.OnAccent}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 18,7 A 7,7 0 1 0 19,13 M 18,2 L 18,7 L 13,7"/>
+                          <Button.ToolTip><ToolTip Style="{StaticResource ToolTip.Usage}" Placement="Mouse" HorizontalOffset="12" VerticalOffset="16"><TextBlock Text="{Binding RefreshHint}" Foreground="{DynamicResource Brush.Text}"/></ToolTip></Button.ToolTip>
+                        </Button>
                       </Grid>
                     </Border>
                   </DataTemplate></ItemsControl.ItemTemplate>
@@ -339,7 +360,7 @@
                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding ServerListLockReason}" />
                   </Border>
                   <Border Background="{DynamicResource Surface.Raised}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding BusyMessage}" />
+                    <DockPanel><Button DockPanel.Dock="Right" Content="{loc:Str Ping.Cancel}" Style="{StaticResource Button.Secondary}" Command="{Binding CancelPingCommand}" Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibility}}"/><TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Text="{Binding BusyMessage}" /></DockPanel>
                   </Border>
                   <Border Background="{DynamicResource Surface.Danger}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibility}}">
                     <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Text="{Binding ErrorMessage}" />
@@ -374,7 +395,7 @@
                     </StackPanel>
                   </Grid>
                   <TextBlock Grid.Row="1" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="380" TextWrapping="Wrap" Text="{Binding EmptyServersText}" Visibility="{Binding Path=Servers.Count, Converter={StaticResource ZeroToVisibility}}" />
-                  <ListBox ToolTip="{loc:Str Servers.SelectionLegend}" Name="ServerList" Grid.Row="1" Style="{StaticResource ListBox.Servers}" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AllowDrop="True" ItemsSource="{Binding ServerView}" SelectedItem="{Binding SelectedServer, Mode=TwoWay}" PreviewMouseLeftButtonDown="OnServerListMouseDown" PreviewMouseMove="OnServerListMouseMove" Drop="OnServerListDrop" DragOver="OnServerListDragOver" MouseLeftButtonUp="OnServerRowClicked">
+                  <ListBox ToolTip="{loc:Str Servers.SelectionLegend}" Name="ServerList" SelectionMode="Extended" SelectionChanged="OnPingSelectionChanged" Grid.Row="1" Style="{StaticResource ListBox.Servers}" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AllowDrop="True" ItemsSource="{Binding ServerView}" SelectedItem="{Binding SelectedServer, Mode=TwoWay}" PreviewMouseLeftButtonDown="OnServerListMouseDown" PreviewMouseMove="OnServerListMouseMove" Drop="OnServerListDrop" DragOver="OnServerListDragOver" MouseLeftButtonUp="OnServerRowClicked">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <UniformGrid><UniformGrid.Columns><MultiBinding Converter="{StaticResource ResponsiveColumns}"><Binding Path="DataContext.Settings.ServerLayout" RelativeSource="{RelativeSource AncestorType=Window}"/><Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=ListBox}"/></MultiBinding></UniformGrid.Columns></UniformGrid>

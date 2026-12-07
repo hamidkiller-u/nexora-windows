@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -10,53 +11,70 @@ namespace Nexora.Infrastructure.Network;
 
 public sealed class ExitAddressCheck(IAppLogger logger)
 {
-	private readonly IAppLogger _logger = logger ?? throw new ArgumentNullException("logger");
+    private static readonly string[] Services = ["https://www.cloudflare.com/cdn-cgi/trace",
+        "https://api.ipify.org?format=json", "https://ipinfo.io/json"];
 
-	private static readonly (string Url, string AddressField, string CountryField)[] Services = new (string, string, string)[2]
-	{
-		("https://ipinfo.io/json", "ip", "country"),
-		("http://ip-api.com/json/?fields=query,countryCode", "query", "countryCode")
-	};
+    public async Task<ExitAddress> QueryAsync(int httpProxyPort, CancellationToken cancellationToken)
+    {
+        using var handler = new HttpClientHandler { UseProxy = httpProxyPort > 0,
+            Proxy = httpProxyPort > 0 ? new WebProxy("127.0.0.1", httpProxyPort) : null,
+            UseCookies = false, AllowAutoRedirect = false };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(4) };
+        return await QueryWithClientAsync(client, cancellationToken).ConfigureAwait(false);
+    }
 
-	public async Task<ExitAddress> QueryAsync(int httpProxyPort, CancellationToken cancellationToken)
-	{
-		using HttpClientHandler handler = ((httpProxyPort > 0) ? new HttpClientHandler
-		{
-			Proxy = new WebProxy("127.0.0.1", httpProxyPort),
-			UseProxy = true
-		} : new HttpClientHandler
-		{
-			UseProxy = false
-		});
-		using HttpClient client = new HttpClient(handler)
-		{
-			Timeout = TimeSpan.FromSeconds(12L)
-		};
-		(string Url, string AddressField, string CountryField)[] services = Services;
-		for (int i = 0; i < services.Length; i++)
-		{
-			var (url, addressField, countryField) = services[i];
-			cancellationToken.ThrowIfCancellationRequested();
-			try
-			{
-				using JsonDocument jsonDocument = JsonDocument.Parse(await client.GetStringAsync(url, cancellationToken).ConfigureAwait(continueOnCapturedContext: false));
-				JsonElement rootElement = jsonDocument.RootElement;
-				string text = (rootElement.TryGetProperty(addressField, out var value) ? value.GetString() : null);
-				string text2 = (rootElement.TryGetProperty(countryField, out var value2) ? value2.GetString() : null);
-				if (!string.IsNullOrWhiteSpace(text))
-				{
-					return new ExitAddress(text.Trim(), (text2 ?? string.Empty).Trim());
-				}
-			}
-			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-			{
-				throw;
-			}
-			catch (Exception exception)
-			{
-				_logger.Log(LogLevel.Debug, "The address check at " + url + " did not answer.", exception);
-			}
-		}
-		return new ExitAddress(string.Empty, string.Empty);
-	}
+    public async Task<ExitAddress> QueryWithClientAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        async Task<ExitAddress?> Probe(string url)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
+                using var response = await client.SendAsync(request, stop.Token).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                var body = await response.Content.ReadAsStringAsync(stop.Token).ConfigureAwait(false);
+                string? address, country;
+                if (url.Contains("cdn-cgi/trace", StringComparison.Ordinal))
+                {
+                    var lines = body.Split('\n');
+                    address = lines.FirstOrDefault(line => line.StartsWith("ip=", StringComparison.Ordinal))?[3..].Trim();
+                    country = lines.FirstOrDefault(line => line.StartsWith("loc=", StringComparison.Ordinal))?[4..].Trim();
+                }
+                else
+                {
+                    using var json = JsonDocument.Parse(body);
+                    address = json.RootElement.TryGetProperty("ip", out var ip) ? ip.GetString() : null;
+                    country = json.RootElement.TryGetProperty("country", out var location) ? location.GetString() : null;
+                }
+                return IPAddress.TryParse(address, out var parsed) ? new ExitAddress(parsed.ToString(), country ?? "") : null;
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return null; }
+            catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+            {
+                logger.Log(LogLevel.Debug, "An IP lookup service did not answer.");
+                return null;
+            }
+        }
+        var pending = Services.Select(Probe).ToList();
+        ExitAddress? result = null;
+        try
+        {
+            while (pending.Count > 0)
+            {
+                var done = await Task.WhenAny(pending).ConfigureAwait(false);
+                pending.Remove(done);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await done.ConfigureAwait(false) is { } address) { result = address; break; }
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await Task.WhenAll(pending).ConfigureAwait(false);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return result ?? new ExitAddress("", "");
+    }
 }

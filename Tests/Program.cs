@@ -23,6 +23,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--ping-workflow-check") { ProductVisualChecks.CheckPingWorkflow(args[1], false); return; }
+        if (args.Length == 2 && args[0] == "--ping-ui-live") { ProductVisualChecks.CheckPingWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--theme-preview-check") { ProductVisualChecks.CheckThemePreview(args[1]); return; }
         if (args.Length == 3 && args[0] == "--private-tun") { TunChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if (args.Length == 3 && args[0] == "--private-quality") { QualityChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
@@ -99,6 +101,9 @@ static class Program
 
     static async Task Run()
     {
+        Check(Nexora.Infrastructure.Update.UpdateService.RunningVersion == typeof(DashboardViewModel).Assembly.GetName().Version,
+            "The updater version matches the installed application version");
+        await ExitAddressChecks.Run(Check);
         var logger = new Logger();
         using var store = new JsonSettingsStore(logger);
         using var coordinator = new SettingsCoordinator(store);

@@ -20,7 +20,7 @@ using Nexora.Infrastructure.Update;
 using Application = System.Windows.Application;
 using ListBox = System.Windows.Controls.ListBox;
 
-internal static class ProductVisualChecks
+internal static partial class ProductVisualChecks
 {
     public static void CheckThemePreview(string directory)
     {

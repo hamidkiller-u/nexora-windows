@@ -313,7 +313,7 @@ public partial class MainWindow : Window, IComponentConnector
 	private void OnServerListMouseDown(object sender, MouseButtonEventArgs e)
 	{
 		_dragOrigin = e.GetPosition(null);
-		_dragging = RowUnder(e.OriginalSource as DependencyObject);
+		_dragging = Keyboard.Modifiers == ModifierKeys.None ? RowUnder(e.OriginalSource as DependencyObject) : null;
 	}
 
 	private void OnServerListMouseMove(object sender, MouseEventArgs e)

@@ -48,7 +48,7 @@ internal static class SelectionUiChecks
         var a = new VpnServer { Id="select-a",Name="A",Host="192.0.2.1",Port=443,Protocol=VpnProtocol.Trojan,Credential="synthetic" };
         var b = a with { Id="select-b",Name="B" };
         var rows=(List<ServerRowViewModel>)typeof(DashboardViewModel).GetField("_allRows",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(dashboard)!;
-        var pingRow=new ServerRowViewModel(a);rows.Add(pingRow);
+        var pingRow=new ServerRowViewModel(a);rows.Add(pingRow); dashboard.Servers.Add(pingRow);
         dashboard.PingOneCommand.ExecuteAsync(pingRow).GetAwaiter().GetResult();
         check(healthChecker.Calls==1 && pingRow.LatencyText.StartsWith("42 ") && engine.Started==0,"Single ping command displays latency using only the health checker");
         dashboard.RefreshServersCommand.ExecuteAsync(null).GetAwaiter().GetResult();

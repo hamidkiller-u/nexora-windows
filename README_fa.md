@@ -27,12 +27,12 @@
 
 ## دانلود
 
-**نسخهٔ ۰.۹.۹ · ویندوز ۱۰ و ۱۱**
+**نسخهٔ ۰.۹.۱۰ · ویندوز ۱۰ و ۱۱**
 
 | سیستم شما | فایل نصب |
 | ---: | ---: |
-| **ویندوز ۶۴ بیتی** — مناسب بیشتر کامپیوترها | [**دانلود نسخهٔ x64 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x64.exe) |
-| **ویندوز ۳۲ بیتی** | [**دانلود نسخهٔ x86 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.9/Nexora-Setup-0.9.9-x86.exe) |
+| **ویندوز ۶۴ بیتی** — مناسب بیشتر کامپیوترها | [**دانلود نسخهٔ x64 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.10/Nexora-Setup-0.9.10-x64.exe) |
+| **ویندوز ۳۲ بیتی** | [**دانلود نسخهٔ x86 با فرمت EXE**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.10/Nexora-Setup-0.9.10-x86.exe) |
 
 پیش‌نیاز .NET همراه فایل نصب است؛ نیازی به نصب جداگانهٔ آن نداری.
 

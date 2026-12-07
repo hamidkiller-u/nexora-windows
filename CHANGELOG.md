@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.10 — 2026-12-07
+
+- Run REALITY with Xray, matching Xray-based clients; the same eight saved configurations improved from one verified ping to eight in a local comparison.
+- Test the visible list from top to bottom, publish and rank each result immediately, and cancel active and queued probes without discarding completed results.
+- Support Ctrl and Shift selection and a selectable count from the top of the list, including Persian and Arabic digits.
+- Use concurrent IP lookup providers, refresh after connection/network changes, retry unavailable lookups quickly, and reject stale results.
+- Refresh only the subscription belonging to the card, with a source-specific tooltip, a vector refresh icon, separate count badges and themed numeric values.
+
+
 ## 0.9.9 — 2026-12-06
 
 - Replace download-based quality scores with quick HTTPS ping in milliseconds, up to four isolated probes at once and incremental results. No speed downloads.

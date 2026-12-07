@@ -1932,6 +1932,18 @@ public sealed class Strings : INotifyPropertyChanged
         English["SubCard.Percent"] = "{0}% used"; Persian["SubCard.Percent"] = "{0}٪ مصرف‌شده";
         English["Settings.RestartNeeded"] = "Saving and restarting…"; Persian["Settings.RestartNeeded"] = "در حال ذخیره و راه‌اندازی مجدد…";
 
+        English["Ping.Selected"] = "Test selected ({0})"; Persian["Ping.Selected"] = "تست انتخاب‌شده‌ها ({0})";
+        English["Ping.Cancel"] = "Cancel test"; Persian["Ping.Cancel"] = "لغو تست";
+        English["Ping.Progress"] = "Testing servers: {0} / {1}"; Persian["Ping.Progress"] = "در حال تست سرورها: {0} از {1}";
+        English["Ping.Canceled"] = "Test canceled: {0} / {1} completed"; Persian["Ping.Canceled"] = "تست لغو شد؛ {0} از {1} انجام شد";
+        English["Ping.SelectTop"] = "Select top"; Persian["Ping.SelectTop"] = "انتخاب از بالا";
+        English["Ping.TopHint"] = "Number of servers to select from the top"; Persian["Ping.TopHint"] = "تعداد سرور برای انتخاب از بالای فهرست";
+        English["Ping.All"] = "All servers"; Persian["Ping.All"] = "همه سرورها";
+        English["Servers.SelectionLegend"] = "Ctrl+click selects individual servers; Shift selects a range. Ping tests your selection, or all when no test selection is set.";
+        Persian["Servers.SelectionLegend"] = "با Ctrl و کلیک تک‌تک سرورها و با Shift یک بازه را انتخاب کنید. تست پینگ فقط انتخاب‌شده‌ها را آزمایش می‌کند؛ با انتخاب همه، کل فهرست تست می‌شود.";
+
+        English["Subs.RefreshThis"] = "Update {0}"; Persian["Subs.RefreshThis"] = "به‌روزرسانی {0}";
+
 	}
 
 	private Dictionary<string, string> _active = English;

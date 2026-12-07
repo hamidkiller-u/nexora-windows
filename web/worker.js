@@ -36,8 +36,6 @@ export default {
       if (path === '/windows-update.json') return text(request, updateManifest, 'application/json', 'no-cache, no-store, must-revalidate');
       const match = /^\/downloads\/(Nexora-Setup-(\d+\.\d+\.\d+)-(?:x64|x86)\.exe|Nexora-Windows-Update-\d+\.\d+\.\d+-to-(\d+\.\d+\.\d+)-(?:x64|x86|any)\.zip)$/.exec(path);
       if (match) {
-        if (match[2] && match[2] !== "0.9.9") return new Response("This Windows release has been replaced. Download the latest version.", {status:410});
-        if (match[3] && match[3] !== "0.9.9") return new Response("Update superseded. Check for updates again.", {status:410});
         const headers = new Headers();
         for (const name of ['Range', 'If-Range', 'If-None-Match']) {
           if (request.headers.has(name)) headers.set(name, request.headers.get(name));

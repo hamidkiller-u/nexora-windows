@@ -46,20 +46,22 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
                 SplitTunnelBypassApps = Array.Empty<string>(), SplitTunnelBypassSites = Array.Empty<string>(),
-                StartupTimeout = TimeSpan.FromSeconds(5)
+                StartupTimeout = TimeSpan.FromSeconds(8)
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
             await using var engine = new SingBoxEngine(logger, Path.Combine(directory, "core.json"));
             await engine.StartAsync(server, options, timeout.Token).ConfigureAwait(false);
             using var handler = new HttpClientHandler {
                 UseProxy = true, Proxy = new WebProxy($"http://127.0.0.1:{options.HttpPort}"),
                 AllowAutoRedirect = false, UseCookies = false
             };
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
-            return await MeasureAsync(server.Id, client, new[] {
-                new Uri("https://www.gstatic.com/generate_204"), new Uri("https://cp.cloudflare.com/generate_204")
-            }, timeout.Token).ConfigureAwait(false);
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
+            var endpoints = new[] { new Uri("https://www.gstatic.com/generate_204"),
+                new Uri("https://cp.cloudflare.com/generate_204"), new Uri("https://www.google.com/generate_204") };
+            var result = await MeasureAsync(server.Id, client, endpoints, timeout.Token).ConfigureAwait(false);
+            if (!result.TrafficVerified) result = await MeasureAsync(server.Id, client, endpoints, timeout.Token).ConfigureAwait(false);
+            return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)

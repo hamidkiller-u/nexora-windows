@@ -33,6 +33,11 @@ public static class CoreSelector
 			return false;
 		}
 		string text = Get(server, "encryption");
+        if (Get(server, "security").Equals("reality", StringComparison.OrdinalIgnoreCase))
+        {
+            reason = "REALITY uses Xray's native handshake, consistent with Xray clients";
+            return true;
+        }
         if (new[] { "pcs", "pinnedPeerCertSha256", "vcn", "verifyPeerCertByName" }.Any(key => !string.IsNullOrWhiteSpace(Get(server, key))))
         {
             reason = "the TLS configuration requires Xray certificate verification fields";

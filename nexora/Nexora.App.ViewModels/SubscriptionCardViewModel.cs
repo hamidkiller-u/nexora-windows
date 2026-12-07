@@ -17,6 +17,11 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
     public double UsedPercent => HasProgress? Math.Clamp(100d*info.UsedBytes!.Value/info.TotalBytes!.Value,0,100):0;
     public string UsedAmount => info.UsedBytes is {} used ? Size(used) : "—";
     public string TotalAmount => info.TotalBytes is {} total ? Size(total) : "—";
+    public string UsedNumber => info.UsedBytes is {} used ? ByteSize.Number(used) : "—";
+    public string UsedUnit => info.UsedBytes is {} used ? ByteSize.Unit(used) : "";
+    public string TotalNumber => info.TotalBytes is {} total ? ByteSize.Number(total) : "—";
+    public string TotalUnit => info.TotalBytes is {} total ? ByteSize.Unit(total) : "";
+    public string RefreshHint => Strings.Format("Subs.RefreshThis", Title);
     public string PercentLabel => HasProgress ? Strings.Format("SubCard.Percent", UsedPercent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)) : "";
     public string RemainingLabel => info.RemainingBytes is {} remaining ? Strings.Format("SubCard.Remaining", Size(remaining)) : Volume;
     public string Volume => info.TotalBytes is > 0 && info.UsedBytes.HasValue

@@ -22,7 +22,11 @@ internal static class DeltaUpdateChecks
         Directory.CreateDirectory(Path.Combine(stage,"payload"));
         using(var zip=ZipFile.OpenRead(archive))
             foreach(var file in patch.Files)
-                zip.GetEntry(file.Path)!.ExtractToFile(UpdatePatch.SafePath(Path.Combine(stage,"payload"),file.Path));
+            {
+                string destination = UpdatePatch.SafePath(Path.Combine(stage,"payload"),file.Path);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                zip.GetEntry(file.Path)!.ExtractToFile(destination);
+            }
         string script=Path.Combine(stage,"apply.ps1"), plan=Path.Combine(stage,"plan.json");
         using(var resource=typeof(UpdatePatch).Assembly.GetManifestResourceStream("Nexora.Update.ApplyPatch.ps1")!)
         using(var output=File.Create(script))resource.CopyTo(output);
