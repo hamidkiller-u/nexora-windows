@@ -78,6 +78,34 @@ internal static class BatchImportChecks
             check(uiCoordinator.Current.Subscriptions.Count == 2 && dashboard.Servers.Count == 3,
                 "Base64 batches without newlines follow the same grouped import and selected-group display route");
         }
+        await uiCoordinator.UpdateAsync(current => current with { Subscriptions = current.Subscriptions.Concat(new[] {
+            new SubscriptionSource { Id="offline-url", Name="unavailable", Kind=SubscriptionKind.Url, Value="https://example.invalid/slow" } }).ToArray() });
+        var providerField = typeof(DashboardViewModel).GetField("_servers", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((SubscriptionServerProvider)providerField.GetValue(dashboard)!).Sources = uiCoordinator.Current.Subscriptions;
+        int beforeRequests = handler.Requests;
+        var single = await uiSources.AddConfigurationsAsync(new[] { links[999] }, null, "Immediate config");
+        for (int i=0; i<100 && !dashboard.Servers.Any(r => r.SourceId == single.SourceId); i++) await Task.Delay(10);
+        check(dashboard.Servers.Any(r => r.SourceId == single.SourceId) && handler.Requests == beforeRequests,
+            "Adding a manual config is immediately visible and never refetches existing subscriptions");
+        handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresh = (Task)typeof(DashboardViewModel).GetMethod("LoadServersAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(dashboard, new object?[] { false, false, null })!;
+        var concurrent = await uiSources.AddConfigurationsAsync(new[] { links[998] }, null, "Added during refresh");
+        for(int i=0;i<100 && !dashboard.Servers.Any(r=>r.SourceId==concurrent.SourceId);i++) await Task.Delay(10);
+        handler.Pending.SetResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content=new StringContent(links[997]) });
+        await refresh;
+        check(dashboard.Servers.Any(r=>r.SourceId==concurrent.SourceId),
+            "A subscription response cannot erase a manual group added while it was downloading");
+        handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        refresh = (Task)typeof(DashboardViewModel).GetMethod("LoadServersAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(dashboard, new object?[] { false, false, "offline-url" })!;
+        await uiSources.RemoveAsync("offline-url");
+        handler.Pending.SetResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content=new StringContent(links[997]) });
+        await refresh;
+        var allRows=(List<ServerRowViewModel>)typeof(DashboardViewModel).GetField("_allRows", BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dashboard)!;
+        check(allRows.All(r=>r.SourceId!="offline-url") && dashboard.SourceFilters.All(f=>f.SourceId!="offline-url"),
+            "A delayed subscription response cannot resurrect a removed subscription");
+        handler.Pending=null;
         await manager.DisposeAsync();
     }
 
@@ -101,7 +129,7 @@ internal static class BatchImportChecks
         public Task<AppSettings> LoadAsync(CancellationToken ct) => Task.FromResult(Settings);
         public Task SaveAsync(AppSettings value,CancellationToken ct) { Settings=value;Saves++;return Task.CompletedTask; } }
     private sealed class Logger : IAppLogger { public void Log(LogLevel l,string m,Exception? e=null) {} }
-    private sealed class NoNetwork : HttpMessageHandler { public int Requests; protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct) { Requests++;throw new InvalidOperationException("Batch import must be offline."); } }
+    private sealed class NoNetwork : HttpMessageHandler { public int Requests; public TaskCompletionSource<HttpResponseMessage>? Pending; protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct) { Requests++; if(Pending != null) return Pending.Task.WaitAsync(ct); throw new InvalidOperationException("Batch import must be offline."); } }
     private sealed class Engine:IVpnEngine {public bool IsRunning=>false;public event EventHandler<string>?Crashed{add{}remove{}}public Task StartAsync(VpnServer s,VpnOptions o,CancellationToken ct)=>Task.CompletedTask;public Task StopAsync(CancellationToken ct)=>Task.CompletedTask;public ValueTask DisposeAsync()=>ValueTask.CompletedTask;}
     private sealed class Proxy:ISystemProxyManager {public bool HasOrphanedBackup=>false;public Task ApplyAsync(int p,IReadOnlyList<string>b,CancellationToken ct)=>Task.CompletedTask;public Task RestoreAsync(CancellationToken ct)=>Task.CompletedTask;}
     private sealed class Verifier:IConnectivityVerifier {public Task<TimeSpan?>VerifyAsync(int p,CancellationToken ct)=>Task.FromResult<TimeSpan?>(null);}

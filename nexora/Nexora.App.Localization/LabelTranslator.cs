@@ -31,6 +31,18 @@ internal sealed class LabelTranslator
         _toEnglish = Pattern(_english.Keys);
     }
 
+    internal static string TransformUnprotected(string value, Func<string, string> transform)
+    {
+        var result = new System.Text.StringBuilder(value.Length);
+        int start = 0;
+        foreach (Match match in Protected.Matches(value))
+        {
+            result.Append(transform(value.Substring(start, match.Index - start)));
+            result.Append(match.Value); start = match.Index + match.Length;
+        }
+        result.Append(transform(value.Substring(start))); return result.ToString();
+    }
+
     public string Translate(string value)
     {
         bool persian = Strings.Current.Language == AppLanguage.Persian;
@@ -42,6 +54,7 @@ internal sealed class LabelTranslator
         {
             result.Append(TranslatePart(value.Substring(start, match.Index - start)));
             result.Append(match.Value);
+            if (match.Value.StartsWith("@", StringComparison.Ordinal)) result.Append(" ").Append(Strings.Get("Label.HandleHint"));
             start = match.Index + match.Length;
         }
         result.Append(TranslatePart(value.Substring(start)));

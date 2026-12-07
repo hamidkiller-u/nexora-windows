@@ -227,9 +227,6 @@
                         </TextBlock>
                       </Button>
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Ping.Cancel}" Command="{Binding CancelPingCommand}" Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibility}}" />
-                      <TextBox x:Name="PingCountInput" Style="{StaticResource TextBox.Technical}" Text="10" Width="56" Height="34" MaxLength="5" Margin="8,0,0,0" Padding="6,0" VerticalContentAlignment="Center" ToolTip="{loc:Str Ping.TopHint}" />
-                      <Button x:Name="SelectTopPingButton" Style="{StaticResource Button.Secondary}" Margin="4,0,0,0" Content="{loc:Str Ping.SelectTop}" Click="OnSelectTopForPing" />
-                      <Button x:Name="ClearPingSelectionButton" Style="{StaticResource Button.Secondary}" Margin="4,0,0,0" Content="{loc:Str Ping.All}" Click="OnClearPingSelection" />
                   </WrapPanel>
                 </StackPanel>
                 <ItemsControl Grid.Row="2" Margin="0,14,0,0" ItemsSource="{Binding SourceFilters}" Visibility="{Binding HasSeveralSources, Converter={StaticResource BoolToVisibility}}">
@@ -259,7 +256,7 @@
                             </Style>
                           </FrameworkElement.Style>
                           <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
-                          <Border Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" MinWidth="26">
+                          <Border Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" MinWidth="26" ToolTip="{Binding CountHint}" FlowDirection="LeftToRight">
                             <TextBlock Style="{StaticResource Text.TechnicalCaption}" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Center" FontSize="11" Text="{Binding Count}" />
                           </Border>
                         </StackPanel>

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.12 — 2026-12-07
+
+- Remove numeric top-selection and all-servers toolbar controls; retain Ctrl/Shift selection, incremental ping and cancellation.
+- Count usable server configurations in subscription badges; omit account counters and service-status notices.
+- Add manual configurations immediately from saved data and fetch only new or changed URL subscriptions.
+- Show days, hours and minutes for exact subscription expiry; preserve uncertainty in rounded provider counters.
+- Translate Arvan and common network/hosting providers, preserve channel handles and URLs, and explain @ labels without changing original links.
+- Import embedded configuration links even when other lines already parsed; recognise v2ray/ipsec during text extraction.
+- Repair canceled connection state and automatic reconnection retries; cancel delayed retries before a new user connection.
+- Require old clients to update using 1.48 MiB managed-only patches from 0.9.4–0.9.11 and an AnyCPU 0.9.3 bootstrap. Accept only known published assembly hashes, including known mixed installations.
+
+
 ## 0.9.11 — 2026-12-07
 
 - Recover from mixed older installation files by downloading the independently checksum-verified full installer when a small update does not apply.

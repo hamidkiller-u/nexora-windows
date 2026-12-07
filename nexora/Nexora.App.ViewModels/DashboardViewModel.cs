@@ -3300,10 +3300,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         await LoadServersAsync(probe: false, scoped: false, explicitSourceId: chosen);
     }
 
+    private readonly SemaphoreSlim _subscriptionLoadGate = new(1, 1);
     public bool IsUpdatingSubscriptions { get; private set; }
 	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
 	{
-        if (IsUpdatingSubscriptions || IsRefreshing) return;
+        await _subscriptionLoadGate.WaitAsync();
+        if (_disposed) { _subscriptionLoadGate.Release(); return; }
         IsUpdatingSubscriptions = true;
         OnPropertyChanged(nameof(IsUpdatingSubscriptions));
         using var updateCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -3331,19 +3333,27 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			IReadOnlyList<SubscriptionSource> readOnlyList3 = readOnlyList2;
 			if (readOnlyList3.Count == 0)
 			{
+                if (scopeId != null) return;
 				readOnlyList3 = editionSources;
 				scopeId = null;
 			}
-			_servers.Sources = readOnlyList3;
-			IReadOnlyList<VpnServer> readOnlyList4 = ApplyOverrides(await _servers.GetServersAsync(token).ConfigureAwait(continueOnCapturedContext: true));
-			List<ServerRowViewModel> collection = ((scopeId == null) ? new List<ServerRowViewModel>() : _allRows.Where((ServerRowViewModel r) => !string.Equals(r.SourceId, scopeId, StringComparison.Ordinal)).ToList());
+			var provider = _servers.ForSources(readOnlyList3);
+			IReadOnlyList<VpnServer> readOnlyList4 = ApplyOverrides(await provider.GetServersAsync(token).ConfigureAwait(continueOnCapturedContext: true));
+            if (_disposed) return;
+            var currentSources = EditionSources.Where(s => s.IsEnabled).ToDictionary(s => s.Id, StringComparer.Ordinal);
+            var loadedIds = provider.Sources.Where(s => currentSources.TryGetValue(s.Id, out var current) &&
+                current.Value == s.Value && current.Kind == s.Kind).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+            readOnlyList4 = readOnlyList4.Where(s => loadedIds.Contains(provider.SourceByServerId.GetValueOrDefault(s.Id) ?? "")).ToArray();
+            // A slow fetch must not erase newly imported groups or resurrect removed/edited sources.
+            var collection = _allRows.Where(r => r.SourceId == null ||
+                (currentSources.ContainsKey(r.SourceId) && !loadedIds.Contains(r.SourceId))).ToList();
 			_allRows.Clear();
 			_allRows.AddRange(collection);
 			foreach (VpnServer server in readOnlyList4)
 			{
 				_allRows.Add(new ServerRowViewModel(server)
 				{
-					SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+					SourceId = provider.SourceByServerId.GetValueOrDefault(server.Id),
 					IsEdited = _settings.ServerOverrides.Any((ServerOverride o) => string.Equals(o.ServerId, server.Id, StringComparison.Ordinal))
 				});
 			}
@@ -3354,9 +3364,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				ErrorMessage = Strings.Get(IsSubscription ? "Error.EmptySubscription" : "Error.EmptyOwnSources");
 				return;
 			}
-			await Subscriptions.RecordCountsAsync(_servers.LastCounts, _servers.LastInfo).ConfigureAwait(continueOnCapturedContext: true);
-            if (_servers.LastFailures.Count > 0)
-                ErrorMessage = Strings.Format("Subs.RefreshPartial", _servers.LastFailures.Count);
+			await Subscriptions.RecordCountsAsync(provider.LastCounts.Where(p => loadedIds.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value), provider.LastInfo.Where(p => loadedIds.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value)).ConfigureAwait(continueOnCapturedContext: true);
+            if (provider.LastFailures.Count > 0)
+                ErrorMessage = Strings.Format("Subs.RefreshPartial", provider.LastFailures.Count);
 
 			RebuildSourceFilters();
             foreach (var row in _allRows)
@@ -3378,6 +3388,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			IsBusy = false;
             IsUpdatingSubscriptions = false;
             OnPropertyChanged(nameof(IsUpdatingSubscriptions));
+            _subscriptionLoadGate.Release();
 			BusyMessage = string.Empty;
 		}
 	}
@@ -3683,6 +3694,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             var row = new ServerRowViewModel(server) { SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
                 IsEdited = _settings.ServerOverrides.Any(o => o.ServerId == server.Id) };
             row.ApplyConnection(_connection.Snapshot);
+            if (_healthByServerId.TryGetValue(server.Id, out var health)) row.ApplyHealth(health);
             _allRows.Add(row);
         }
         ApplyFilter(); RestoreSelection(); RebuildSourceFilters(); ConfigureAutoUpdate();
@@ -3752,6 +3764,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             var row = new ServerRowViewModel(server) { SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
                 IsEdited = _settings.ServerOverrides.Any(o => o.ServerId == server.Id) };
             row.ApplyConnection(_connection.Snapshot);
+            if (_healthByServerId.TryGetValue(server.Id, out var health)) row.ApplyHealth(health);
             _allRows.Add(row);
         }
         RebuildSourceFilters();
@@ -4299,13 +4312,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		OnPropertyChanged("HasSeveralSources");
 		SourceFilters.Clear();
-		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), _allRows.Count)
+		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), _allRows.Count(r => r.IsLocation))
 		{
 			IsSelected = (SelectedSourceId == null)
 		});
 		foreach (SubscriptionSource source in EditionSources)
 		{
-			int count = Enumerable.Count(_allRows, (ServerRowViewModel r) => string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
+			int count = Enumerable.Count(_allRows, (ServerRowViewModel r) => r.IsLocation && string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
 			SourceFilters.Add(new SourceFilterViewModel(source.Id, source.Name, count)
 			{
 				IsSelected = string.Equals(source.Id, SelectedSourceId, StringComparison.Ordinal)
@@ -4438,10 +4451,24 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private async void OnSourcesChanged(object? sender, EventArgs e)
 	{
-		_settings = Subscriptions.CurrentSettings;
-		_servers.Sources = EditionSources;
-		ConfigureAutoUpdate();
-		await LoadServersAsync(probe: false, scoped: false).ConfigureAwait(continueOnCapturedContext: true);
+        try
+        {
+            var previous = _servers.Sources.ToDictionary(s => s.Id, StringComparer.Ordinal);
+            _settings = Subscriptions.CurrentSettings;
+            var sources = EditionSources.ToArray();
+            var changed = sources.Where(s => s.IsEnabled && s.Kind == SubscriptionKind.Url &&
+                (!previous.TryGetValue(s.Id, out var old) || old.Value != s.Value || !old.IsEnabled)).ToArray();
+            string target = sources.LastOrDefault(s => !previous.ContainsKey(s.Id))?.Id ?? SelectedSourceId ?? "";
+            // Manual configs and saved groups appear immediately, without fetching or probing other subscriptions.
+            await ReloadImportedGroupAsync(target);
+            foreach (var source in changed)
+                await LoadServersAsync(probe: false, scoped: false, explicitSourceId: source.Id);
+        }
+        catch (Exception exception)
+        {
+            _logger.Log(LogLevel.Warning, "Updating changed sources failed.", exception);
+            ErrorMessage = Describe(exception);
+        }
 	}
 
 	private void OnSettingsChanged(object? sender, AppSettings settings)

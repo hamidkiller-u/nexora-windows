@@ -33,6 +33,8 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 		return serverId + "@" + sourceId;
 	}
 
+    public SubscriptionServerProvider ForSources(IReadOnlyList<SubscriptionSource> sources) => new(_httpClient, _logger) { Sources = sources };
+
     public IReadOnlyDictionary<string, string> LastFailures { get; private set; } = new Dictionary<string, string>();
     public Dictionary<string, SubscriptionInfo> LastInfo { get; } = new(StringComparer.Ordinal);
 

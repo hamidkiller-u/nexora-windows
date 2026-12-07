@@ -36,7 +36,15 @@ public static class SubscriptionParser
 			}
 			if (!ShareLinkParser.TryParse(text2, out VpnServer server, out string error))
 			{
-				list2.Add((i + 1, error));
+                var extractedLine = ConfigTextExtractor.Extract(text2);
+                foreach (string link in extractedLine.Links)
+                {
+                    if (!ShareLinkParser.TryParse(link, out var embedded, out _)) continue;
+                    string id = embedded.Id; int suffix = 2;
+                    while (!hashSet.Add(id)) id = $"{embedded.Id}-{suffix++}";
+                    list.Add(embedded with { Id = id, Source = ServerSource.Subscription });
+                }
+                if (extractedLine.Links.Count == 0) list2.Add((i + 1, error));
 				continue;
 			}
 			string text3 = server.Id;

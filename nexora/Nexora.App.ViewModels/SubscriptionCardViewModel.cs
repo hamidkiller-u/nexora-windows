@@ -40,7 +40,7 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
         // Round once in minutes so an exact hour never appears as 1 h 60 min.
         int minutes = (int)Math.Ceiling(remaining.TotalMinutes);
         int days = minutes / 1440, hours = minutes % 1440 / 60, rest = minutes % 60;
-        if (days > 0) return hours > 0 ? Strings.Format("SubCard.DaysHours", days, hours) : Strings.Format("SubCard.Days", days);
+        if (days > 0) return Strings.Format("SubCard.DaysHoursMinutes", days, hours, rest);
         if (hours > 0) return rest > 0 ? Strings.Format("SubCard.HoursMinutes", hours, rest) : Strings.Format("SubCard.Hours", hours);
         return Strings.Format("SubCard.Minutes", minutes);
     }

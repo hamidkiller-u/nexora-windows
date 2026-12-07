@@ -34,6 +34,8 @@ internal static class SubscriptionInfoChecks
         check(Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero with { ExpiresUtc=now.AddSeconds(30) },now)=="1 min left"
             && Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero with { ExpiresUtc=now },now)=="Expired",
             "Sub-hour and expired subscriptions have distinct accurate states");
+        check(Nexora.App.ViewModels.SubscriptionCardViewModel.FormatExpiry(zero with { ExpiresUtc=now.AddDays(2).AddHours(3).AddMinutes(4) },now)=="2 days 3 h 4 min left",
+            "Exact multi-day expiry includes days, hours and minutes");
         var source=new SubscriptionSource{Id="meta-source",Name="demo",Kind=SubscriptionKind.Url,Value="https://example.invalid/sub"};
         using var http=new HttpClient(new Handler(sample,header));
         var provider=new SubscriptionServerProvider(http,new Logger()){Sources=new[]{source}};

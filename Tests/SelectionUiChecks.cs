@@ -68,6 +68,8 @@ internal static class SelectionUiChecks
         dashboard.SelectSourceCommand.Execute(source.Id);
         check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Title=="demo-account" && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card shows account metadata while retaining only real configs in the server list");
         check(dashboard.Servers.Contains(notice) && !notice.IsLocation, "Disabled-service configuration stays visible without being treated as a usable location");
+        check(dashboard.SourceFilters.Single(f => f.SourceId == source.Id).Count == 1,
+            "Subscription chips count usable configs and exclude account counters and service notices");
         dashboard.SelectSourceCommand.Execute(manual.Id);
         check(!dashboard.HasSubscriptionCards,"Manual configuration groups hide the subscription card");
         dashboard.SelectSourceCommand.Execute(null);

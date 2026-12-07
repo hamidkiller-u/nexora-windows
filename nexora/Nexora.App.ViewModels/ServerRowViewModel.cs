@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -376,7 +376,7 @@ public sealed class ServerRowViewModel : ObservableObject
 			if (item.Equals("no", StringComparison.OrdinalIgnoreCase)) pattern += @"(?!\s+ads?\b)";
 			if (Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
 			{
-				text = Regex.Replace(text, pattern, " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+				text = LabelTranslator.TransformUnprotected(text, part => Regex.Replace(part, pattern, " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 			}
 		}
 		string cleaned = text.Trim(new char[7] { ' ', '|', '-', '_', '·', '،', ',' }).Trim();

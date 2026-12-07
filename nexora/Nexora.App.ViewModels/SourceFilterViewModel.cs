@@ -18,6 +18,7 @@ public sealed class SourceFilterViewModel(string? sourceId, string name, int cou
 	public string Name { get; } = name;
 
 	public int Count { get; } = count;
+    public string CountHint => Nexora.App.Localization.Strings.Format("Subs.ConfigCount", Count);
 
 	public bool CanRemove { get; } = sourceId != null;
 

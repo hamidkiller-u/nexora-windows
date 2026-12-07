@@ -38,9 +38,10 @@ public sealed class ConnectionStateMachine
 			ConnectionState.Faulted
 		},
 		[ConnectionState.Disconnecting] = new ConnectionState[1],
-		[ConnectionState.Faulted] = new ConnectionState[3]
+		[ConnectionState.Faulted] = new ConnectionState[4]
 		{
 			ConnectionState.Preparing,
+            ConnectionState.Reconnecting,
 			ConnectionState.Disconnecting,
 			ConnectionState.Disconnected
 		}

@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory=$true)][string]$CurrentPath,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [ValidateSet('x64','x86')][string]$Architecture = 'x64',
-    [string]$BaselineManifest
+    [string]$BaselineManifest,
+    [string[]]$CompatibleManifests = @(),
+    [switch]$ManagedOnly
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -33,18 +35,28 @@ foreach ($f in $baseline.files) {
     if ($before.ContainsKey($f.path)) { throw 'Duplicate baseline path.' }
     $before[$f.path] = $f
 }
+# Accept only hashes from published inventories, including known mixed managed-only installations.
+$known = @{}
+foreach ($manifestPath in @($BaselineManifest) + $CompatibleManifests) {
+    $inventory = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $legacy = $inventory.version -eq '0.9.3' -and !$inventory.format
+    if ((!$legacy -and ($inventory.format -ne 1 -or $inventory.architecture -ne $Architecture)) -or [version]$inventory.version -gt [version]$baseline.version) { throw 'Incompatible recovery inventory.' }
+    foreach ($f in $inventory.files) { $known[$f.path] = @(@($known[$f.path]) + @($f.sha256) | Where-Object { $_ } | Select-Object -Unique) }
+}
 $after = @{}
 $changed = @()
 foreach ($f in $files) {
     $after[$f.path] = $f
+    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll')) { continue }
     $old = $before[$f.path]
-    if (!$old -or $old.sha256 -ne $f.sha256) {
-        $hashes = @(); if($old){$hashes=@($old.sha256)}
+    if (!$old -or $old.sha256 -ne $f.sha256 -or @($known[$f.path] | Where-Object { $_ -ne $f.sha256 }).Count -gt 0) {
+        $hashes = @(); if($old){$hashes=@(@($known[$f.path]) + @($f.sha256) | Select-Object -Unique)}
         $changed += [ordered]@{path=$f.path;sha256=$f.sha256;size=$f.size;previousHashes=$hashes;delete=$false}
     }
 }
 foreach ($f in $baseline.files) {
-    if (!$after.ContainsKey($f.path)) { $changed += [ordered]@{path=$f.path;sha256='';size=0;previousHashes=@($f.sha256);delete=$true} }
+    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll')) { continue }
+    if (!$after.ContainsKey($f.path)) { $changed += [ordered]@{path=$f.path;sha256='';size=0;previousHashes=@($known[$f.path]);delete=$true} }
 }
 if ($changed.Count -eq 0) { Write-Output 'No changed application files.'; return }
 $metadata = [ordered]@{format=1;fromVersion=$baseline.version;version=$version;architecture=$Architecture;files=$changed}

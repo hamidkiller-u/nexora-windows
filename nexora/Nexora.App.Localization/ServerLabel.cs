@@ -66,6 +66,11 @@ public static class ServerLabel
 		{
 			return ServerRowKind.Location;
 		}
+        // Channel handles are labels, not instructions or account-status notices.
+        text = Regex.Replace(text, @"https?://\S+|@[^\s|]+", " ", RegexOptions.IgnoreCase);
+        if (Regex.IsMatch(text, "غیرفعال|غیر فعال|غیر‌فعال|مسدود|disabled|suspended|deactivated", RegexOptions.IgnoreCase)) return ServerRowKind.Notice;
+        if (Nexora.Core.Parsing.SubscriptionInfoParser.IsSummaryLabel(label ?? "")) return ServerRowKind.Account;
+        if (Countries.Resolve(null, text) != null) return ServerRowKind.Location;
 		string[] noticeWords = NoticeWords;
 		foreach (string value in noticeWords)
 		{

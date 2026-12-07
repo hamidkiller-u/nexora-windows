@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -195,12 +195,13 @@ public sealed class ConnectionManager : IAsyncDisposable
 	{
 		ArgumentNullException.ThrowIfNull(server, "server");
 		ObjectDisposedException.ThrowIf(_disposed, this);
+		cancellationToken.ThrowIfCancellationRequested();
 		if (!_machine.TryBeginConnect())
 		{
 			_logger.Log(LogLevel.Debug, $"Connect ignored: a connection operation is already in progress (state {_machine.State}).");
 			return false;
 		}
-		await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+		await _operationGate.WaitAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
 			_reconnectAttempt = 0;
@@ -255,15 +256,16 @@ public sealed class ConnectionManager : IAsyncDisposable
 	public async Task<bool> DisconnectAsync(CancellationToken cancellationToken)
 	{
 		ObjectDisposedException.ThrowIf(_disposed, this);
+		cancellationToken.ThrowIfCancellationRequested();
 		await CancelCurrentOperationAsync().ConfigureAwait(continueOnCapturedContext: false);
 		if (!_machine.TryBeginDisconnect())
 		{
 			return false;
 		}
-		await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+		await _operationGate.WaitAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
-			await CleanUpAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 			_machine.TryTransition(ConnectionState.Disconnected);
 			UpdateSnapshot(_snapshot with
 			{
@@ -530,6 +532,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private async Task CancelCurrentOperationAsync()
 	{
+		try { _reconnectCts?.Cancel(); } catch (ObjectDisposedException) { }
 		CancellationTokenSource operationCts = _operationCts;
 		if (operationCts == null)
 		{
@@ -553,11 +556,20 @@ public sealed class ConnectionManager : IAsyncDisposable
 		_logger.Log(LogLevel.Warning, "The tunnel core exited unexpectedly: " + reason);
 		if (!_settings.AutoReconnect)
 		{
-			Task.Run(async () =>
-			{
-				await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-				Fault(VpnError.From(VpnErrorCode.ConnectionLost, reason));
-			});
+            string? failedId = _snapshot.Server?.Id;
+            Task.Run(async () =>
+            {
+                if (_disposed) return;
+                try { await _operationGate.WaitAsync().ConfigureAwait(false); }
+                catch (ObjectDisposedException) { return; }
+                try
+                {
+                    if (_disposed || State != ConnectionState.Connected || _snapshot.Server?.Id != failedId || _engine.IsRunning) return;
+                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    Fault(VpnError.From(VpnErrorCode.ConnectionLost, reason));
+                }
+                finally { _operationGate.Release(); }
+            });
 		}
 		else
 		{
@@ -565,94 +577,53 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 	}
 
-	private async Task ReconnectAsync()
-	{
-		VpnServer server = _snapshot.Server;
-		if ((object)server == null || !_machine.TryTransition(ConnectionState.Reconnecting))
-		{
-			return;
-		}
-		UpdateSnapshot(_snapshot with
-		{
-			State = ConnectionState.Reconnecting,
-			Latency = null
-		});
-		RetryPolicy retryPolicy = RetryPolicy.Default with
-		{
-			MaxAttempts = _settings.MaxReconnectAttempts
-		};
-		_reconnectAttempt++;
-		if (!retryPolicy.TryGetDelay(_reconnectAttempt, out var delay))
-		{
-			_logger.Log(LogLevel.Error, $"Giving up after {_reconnectAttempt - 1} reconnect attempts.");
-			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			Fault(VpnError.From(VpnErrorCode.ConnectionLost, "Automatic reconnection was exhausted."));
-			return;
-		}
-		_logger.Log(LogLevel.Information, $"Reconnect attempt {_reconnectAttempt} in {delay.TotalSeconds:F1}s.");
-		try
-		{
-			await Task.Delay(delay).ConfigureAwait(continueOnCapturedContext: false);
-			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			await _operationGate.WaitAsync().ConfigureAwait(continueOnCapturedContext: false);
-			try
-			{
-				if (_machine.TryTransition(ConnectionState.Connecting))
-				{
-					await RunReconnectAttemptAsync(server).ConfigureAwait(continueOnCapturedContext: false);
-				}
-			}
-			finally
-			{
-				_operationGate.Release();
-			}
-		}
-		catch (Exception ex)
-		{
-			_logger.Log(LogLevel.Error, "Reconnection failed.", ex);
-			Fault(VpnError.From(VpnErrorCode.ConnectionLost, ex.Message));
-		}
-	}
-
-	private async Task RunReconnectAttemptAsync(VpnServer server)
-	{
-		VpnOptions options = _settings.ToVpnOptions();
-		try
-		{
-			await _engine.StartAsync(server, options, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-            bool mustVerify = options.Mode != TunnelMode.SystemProxy;
-			TimeSpan? latency = mustVerify ? await _verifier.VerifyAsync(0, CancellationToken.None).ConfigureAwait(false) : null;
-			if (mustVerify && !latency.HasValue)
-			{
-				throw new VpnException(VpnErrorCode.HandshakeFailed, "Verification failed after reconnect.");
-			}
-			if (options.Mode == TunnelMode.SystemProxy)
-			{
-				await _proxy.ApplyAsync(options.HttpPort, options.ProxyBypass, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			_machine.TryTransition(ConnectionState.Connected);
-			_reconnectAttempt = 0;
-			UpdateSnapshot(_snapshot with
-			{
-				State = ConnectionState.Connected,
-				ConnectedAtUtc = DateTimeOffset.UtcNow,
-				Latency = latency,
-				Error = null,
-                TrafficVerified = latency.HasValue, IsCheckingTraffic = !mustVerify
-			});
-			_logger.Log(LogLevel.Information, "Reconnected successfully.");
-            if (!mustVerify) StartTrafficMonitor(_snapshot.Server!, options.HttpPort);
-		}
-		catch (Exception exception)
-		{
-			_logger.Log(LogLevel.Warning, "Reconnect attempt failed; scheduling another.", exception);
-			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			if (_machine.TryTransition(ConnectionState.Reconnecting))
-			{
-				Task.Run((Func<Task?>)ReconnectAsync);
-			}
-		}
-	}
+    private CancellationTokenSource? _reconnectCts;
+    private async Task ReconnectAsync()
+    {
+        var retry = new CancellationTokenSource();
+        if (Interlocked.CompareExchange(ref _reconnectCts, retry, null) != null) { retry.Dispose(); return; }
+        var token = retry.Token;
+        try
+        {
+            var server = _snapshot.Server;
+            if (_disposed || server == null || !_machine.TryTransition(ConnectionState.Reconnecting)) return;
+            var policy = RetryPolicy.Default with { MaxAttempts = _settings.MaxReconnectAttempts };
+            while (!token.IsCancellationRequested && policy.TryGetDelay(++_reconnectAttempt, out var delay))
+            {
+                UpdateSnapshot(_snapshot with { State = ConnectionState.Reconnecting, Latency = null,
+                    TrafficVerified = false, IsCheckingTraffic = false });
+                await Task.Delay(delay, token).ConfigureAwait(false);
+                await _operationGate.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (_disposed || State != ConnectionState.Reconnecting || _snapshot.Server?.Id != server.Id) return;
+                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    // Reuse normal startup: timeout, DNS, firewall, traffic meters and verification.
+                    await RunConnectAsync(server, token).ConfigureAwait(false);
+                    if (State == ConnectionState.Connected) { _reconnectAttempt = 0; return; }
+                    token.ThrowIfCancellationRequested();
+                    if (!_machine.TryTransition(ConnectionState.Reconnecting)) return;
+                }
+                finally { _operationGate.Release(); }
+            }
+            if (!token.IsCancellationRequested && State == ConnectionState.Reconnecting)
+            {
+                await _operationGate.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    Fault(VpnError.From(VpnErrorCode.ConnectionLost, "Automatic reconnection was exhausted."));
+                }
+                finally { _operationGate.Release(); }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (_disposed) { }
+        catch (Exception exception) { _logger.Log(LogLevel.Warning, "Automatic reconnection failed.", exception); }
+        finally { Interlocked.CompareExchange(ref _reconnectCts, null, retry); retry.Dispose(); }
+    }
 
 	private void OnStateChanged(object? sender, ConnectionStateChangedEventArgs e)
 	{

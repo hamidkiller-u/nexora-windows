@@ -1925,6 +1925,9 @@ public sealed class Strings : INotifyPropertyChanged
         English["SubCard.Expired"] = "Expired"; Persian["SubCard.Expired"] = "منقضی‌شده";
         English["SubCard.LessThanDay"] = "Less than a day left"; Persian["SubCard.LessThanDay"] = "کمتر از یک روز باقی‌مانده";
         English["SubCard.DaysHours"] = "{0} days {1} h left"; Persian["SubCard.DaysHours"] = "{0} روز و {1} ساعت باقی‌مانده";
+        English["SubCard.DaysHoursMinutes"] = "{0} days {1} h {2} min left"; Persian["SubCard.DaysHoursMinutes"] = "{0} روز و {1} ساعت و {2} دقیقه باقی‌مانده";
+        English["Label.HandleHint"] = "(may be an ID or something else)"; Persian["Label.HandleHint"] = "(ممکن هست ایدی یا چیزی باشد)";
+        English["Subs.ConfigCount"] = "{0} server configurations"; Persian["Subs.ConfigCount"] = "{0} کانفیگ سرور";
         English["SubCard.Hours"] = "{0} h left"; Persian["SubCard.Hours"] = "{0} ساعت باقی‌مانده";
         English["SubCard.HoursMinutes"] = "{0} h {1} min left"; Persian["SubCard.HoursMinutes"] = "{0} ساعت و {1} دقیقه باقی‌مانده";
         English["SubCard.Minutes"] = "{0} min left"; Persian["SubCard.Minutes"] = "{0} دقیقه باقی‌مانده";

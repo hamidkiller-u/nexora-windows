@@ -852,7 +852,12 @@ public static class Countries
 		("hamrahaval", "همراه اول"), ("hamrah e aval", "همراه اول"),
 		("mci", "همراه اول"),
 		("rightel", "رایتل"),
-		("shatel", "شاتل"),
+		("shatel", "شاتل"), ("shuttle", "شاتل"),
+        ("arvan cloud", "ابر آروان"), ("arvancloud", "ابر آروان"), ("arvan", "آروان"),
+        ("cloudflare", "کلادفلر"), ("hetzner", "هتزنر"), ("ovh", "او وی اچ"),
+        ("digital ocean", "دیجیتال اوشن"), ("digitalocean", "دیجیتال اوشن"),
+        ("vultr", "ولتر"), ("contabo", "کانتابو"), ("microsoft azure", "مایکروسافت آژور"),
+        ("amazon", "آمازون"), ("google", "گوگل"), ("linode", "لینود"),
 		("mobinnet", "مبین نت"), ("asiatech", "آسیاتک"), ("pars online", "پارس آنلاین"),
 		("parsonline", "پارس آنلاین"), ("respina", "رسپینا"), ("hiweb", "های وب"),
 		("zitel", "زیتل"), ("wifi", "وای فای"), ("wi fi", "وای فای"),
@@ -931,7 +936,7 @@ public static class Countries
 		{
 			return text2;
 		}
-		serverName = LabelTranslator.Normalise(ServerLabel.Display(serverName));
+		serverName = LabelTranslator.Normalise(ServerLabel.Display(Regex.Replace(serverName, @"https?://\S+|@[^\s|]+", " ", RegexOptions.IgnoreCase)));
 		string? leadingCode = Regex.Match(serverName, @"^([A-Z]{2})(?=$|[\s_\-/()0-9])", RegexOptions.CultureInvariant) is { Success: true } codeMatch
 			? codeMatch.Groups[1].Value.ToLowerInvariant() : null;
 		if (leadingCode != null && Names.ContainsKey(leadingCode) && !Regex.IsMatch(serverName, @"^NO\s+ads?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return leadingCode;

@@ -24,12 +24,12 @@ Nexora brings configurations, subscriptions and connections together in a Window
 
 ## Download
 
-**Version 0.9.11 · Windows 10 / 11**
+**Version 0.9.12 · Windows 10 / 11**
 
 | Your Windows PC | Installer |
 | :--- | :--- |
-| **64-bit Windows** — most modern PCs | [**Download Windows x64 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.11/Nexora-Setup-0.9.11-x64.exe) |
-| **32-bit Windows** | [**Download Windows x86 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.11/Nexora-Setup-0.9.11-x86.exe) |
+| **64-bit Windows** — most modern PCs | [**Download Windows x64 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.12/Nexora-Setup-0.9.12-x64.exe) |
+| **32-bit Windows** | [**Download Windows x86 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.12/Nexora-Setup-0.9.12-x86.exe) |
 
 The .NET desktop runtime is bundled with the installer. You do not need to install it separately.
 

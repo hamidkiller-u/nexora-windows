@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json.Nodes;
 using Nexora.App.Localization;
 using Nexora.App.Services;
@@ -108,6 +108,7 @@ static class Program
         Check(Nexora.Infrastructure.Update.UpdateService.RunningVersion == typeof(DashboardViewModel).Assembly.GetName().Version,
             "The updater version matches the installed application version");
         await ExitAddressChecks.Run(Check);
+        await ConnectionRecoveryChecks.Run(Check);
         await UpdateDownloadFallbackChecks.Run(Check);
         var logger = new Logger();
         using var store = new JsonSettingsStore(logger);
@@ -226,6 +227,12 @@ static class Program
         connection.UpdateSettings(settings);
         connection.UseTunnelPrograms(new[] { "mock-core.exe" });
         var server = new VpnServer { Id = "test", Name = "test", Host = "example.invalid", Port = 443, Protocol = VpnProtocol.Trojan, Credential = "test-password" };
+        using (var canceled = new CancellationTokenSource())
+        {
+            canceled.Cancel();
+            try { await connection.ConnectAsync(server, canceled.Token); } catch (OperationCanceledException) { }
+            Check(connection.State == ConnectionState.Disconnected && !engine.IsRunning, "A pre-canceled connect leaves the state machine disconnected");
+        }
         await connection.ConnectAsync(server, default);
         Check(connection.State == ConnectionState.Connected && engine.Mode == TunnelMode.SystemProxy, "Proxy selection reaches the engine as proxy mode");
         for (int i = 0; i < 40 && verifier.Port == 0; i++) await Task.Delay(10).ConfigureAwait(false);
@@ -321,6 +328,18 @@ static class Program
             Check(row.Name == labelCase.Item1 && originalServer.Name == labelCase.Item1, "Translation off restores the exact original label: " + labelCase.Item1);
         }
         ServerRowViewModel.Translate = true;
+        foreach (var sample in new[] {
+            ("Germany Arvan Shatel @Germany_support", "آروان"),
+            ("France Hetzner @my_channel", "هتزنر"),
+            ("Arvan @support", "آروان") })
+        {
+            var row = new ServerRowViewModel(new VpnServer { Id="handle", Name=sample.Item1, Host="example.invalid", Port=443, Protocol=VpnProtocol.VLess });
+            string handle = sample.Item1.Substring(sample.Item1.IndexOf('@'));
+            Check(row.IsLocation && row.Name.Contains(handle) && row.Name.Contains(sample.Item2) && row.Name.Contains("(ممکن هست ایدی یا چیزی باشد)"),
+                "Provider labels translate and channel handles remain usable configs: " + row.Name);
+        }
+        var mixed = Nexora.Core.Parsing.SubscriptionParser.Parse("vless://11111111-1111-4111-8111-111111111111@first.invalid:443#First\nSecond: vless://11111111-1111-4111-8111-111111111111@second.invalid:443#Second");
+        Check(mixed.Servers.Count == 2, "Embedded configs are imported even when another subscription line already parsed");
 
         var appAssembly = typeof(SubscriptionsViewModel).Assembly;
         Check(appAssembly.GetType("Nexora.App.ViewModels.AccountViewModel") == null && appAssembly.GetType("Nexora.App.Views.EditionWindow") == null, "Client binary contains no vendor account or edition chooser classes");

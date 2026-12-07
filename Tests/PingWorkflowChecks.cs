@@ -56,13 +56,16 @@ internal static partial class ProductVisualChecks
         var root = (FrameworkElement)window.Content;
         var list = (ListBox)window.FindName("ServerList");
         void Assert(bool condition, string message) { if (!condition) throw new Exception(message); Console.WriteLine("PASS " + message); }
-        void SelectTop(int count)
+        void SelectRows(int count)
         {
-            ((TextBox)window.FindName("PingCountInput")).Text = count.ToString();
-            ((Button)window.FindName("SelectTopPingButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            list.SelectedItems.Clear();
+            foreach (var row in dashboard.ServerView.Cast<ServerRowViewModel>().Take(count).ToArray()) list.SelectedItems.Add(row);
+            dashboard.SetPingSelection(list.SelectedItems.Cast<ServerRowViewModel>());
         }
+        Assert(window.FindName("PingCountInput") == null && window.FindName("SelectTopPingButton") == null && window.FindName("ClearPingSelectionButton") == null,
+            "The toolbar has no numeric, top-selection or all-servers controls");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-ready.png"));
-        SelectTop(10);
+        SelectRows(10);
         Assert(list.SelectedItems.Count == 10 && dashboard.PingButtonText.Contains("10"), "Top ten selection shows the exact ping scope");
         var firstRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
         Assert(health.Starts.SequenceEqual(new[] { rows[0].Server.Id }) && rows.Count(r => r.IsPinging) == 1,
@@ -82,7 +85,7 @@ internal static partial class ProductVisualChecks
         Assert(rows[0].LatencyMilliseconds == 420 && rows[1].LatencyMilliseconds == 42 && !rows[2].HasBeenTested,
             "Cancel preserves completed results and leaves untested rows untested");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-canceled.png"));
-        SelectTop(15);
+        SelectRows(15);
         var expected = dashboard.ServerView.Cast<ServerRowViewModel>().Take(15).Select(r => r.Server.Id).ToArray();
         int before = health.Starts.Count;
         var secondRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
@@ -96,7 +99,7 @@ internal static partial class ProductVisualChecks
         Assert(health.Starts.Skip(before).SequenceEqual(expected) && !rows[15].HasBeenTested,
             "Selecting fifteen tests exactly those fifteen, in the visible order captured at start");
         Assert(list.SelectedItems.Count == 15, "Multi-selection survives incremental ranking moves");
-        ((Button)window.FindName("ClearPingSelectionButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        list.UnselectAll(); dashboard.SetPingSelection(Array.Empty<ServerRowViewModel>());
         Assert(dashboard.PingButtonText == Strings.Get("Servers.Ping"), "Clear selection restores testing the whole visible list");
         settings.ServerLayout = ServerListLayout.Compact;
         Draw(root, 980, 800, Path.Combine(directory, "ping-compact.png"));

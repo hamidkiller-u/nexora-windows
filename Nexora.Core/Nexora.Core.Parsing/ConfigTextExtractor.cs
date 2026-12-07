@@ -14,7 +14,7 @@ public static class ConfigTextExtractor
 {
 	private const string SchemeSeparator = ":" + "/" + "/";
 
-	private static readonly string[] Schemes = { "vless", "vmess", "trojan", "ssr", "ss", "hysteria2", "hysteria", "hy2", "tuic", "wireguard", "wg", "openvpn", "ovpn", "dnstt", "openconnect", "ssh", "cisco", "anyconnect", "ikev2", "sstp" };
+	private static readonly string[] Schemes = { "vless", "vmess", "trojan", "ssr", "ss", "hysteria2", "hysteria", "hy2", "tuic", "wireguard", "wg", "openvpn", "ovpn", "dnstt", "openconnect", "ssh", "cisco", "anyconnect", "ikev2", "ipsec", "v2ray", "sstp" };
 
 	private static readonly Regex LinkPattern = new Regex("(?:" + string.Join("|", Schemes) + ")" + Regex.Escape(SchemeSeparator) + "[^\\s\"'<>]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
