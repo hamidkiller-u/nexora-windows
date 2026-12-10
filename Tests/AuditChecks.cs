@@ -46,6 +46,9 @@ internal static class AuditChecks
         var logger=new Logger();var backing=new Store();
         using var coordinator=new SettingsCoordinator(backing);coordinator.LoadAsync(default).GetAwaiter().GetResult();
         var before=coordinator.Current;int changes=0;coordinator.Changed+=(_,_)=>changes++;
+        int savesBeforeNoOp = backing.Saves;
+        check(ReferenceEquals(coordinator.UpdateAsync(c => c, default).GetAwaiter().GetResult(), before) && backing.Saves == savesBeforeNoOp && changes == 0,
+            "An unchanged settings update skips disk I/O and change notifications during startup");
         backing.Fail=true;
         bool rejected=false;try{coordinator.UpdateAsync(c=>c with{HttpPort=18081}).GetAwaiter().GetResult();}catch(SettingsPersistenceException){rejected=true;}
         check(rejected && ReferenceEquals(coordinator.Current,before) && changes==0,"A failed write preserves committed settings and sends no success event");
@@ -105,9 +108,9 @@ internal static class AuditChecks
 
     sealed class Store:ISettingsStore
     {
-        public bool Fail;private AppSettings _value=AppSettings.Default;
+        public bool Fail; public int Saves; private AppSettings _value=AppSettings.Default;
         public Task<AppSettings> LoadAsync(CancellationToken t)=>Task.FromResult(_value);
-        public Task SaveAsync(AppSettings value,CancellationToken t){if(Fail)throw new SettingsPersistenceException("Synthetic write failure",new IOException());_value=value;return Task.CompletedTask;}
+        public Task SaveAsync(AppSettings value,CancellationToken t){if(Fail)throw new SettingsPersistenceException("Synthetic write failure",new IOException());Saves++;_value=value;return Task.CompletedTask;}
     }
     sealed class Logger:IAppLogger{public void Log(LogLevel l,string m,Exception? e=null){}}
     sealed class Engine:IVpnEngine{public bool IsRunning=>false;public event EventHandler<string>?Crashed{add{}remove{}}public Task StartAsync(VpnServer s,VpnOptions o,CancellationToken c)=>Task.CompletedTask;public Task StopAsync(CancellationToken c)=>Task.CompletedTask;public ValueTask DisposeAsync()=>ValueTask.CompletedTask;}

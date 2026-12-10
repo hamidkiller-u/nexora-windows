@@ -200,6 +200,7 @@ public partial class App : Application
 			window.QuitNow();
 		};
 		_tray.StateProvider = viewModel.TrayState;
+		_tray.ModeRequested += (_, mode) => viewModel.Settings.SetModeCommand.Execute(mode);
 		_tray.ToggleRequested += async (object? _, EventArgs _) =>
 		{
 			await viewModel.ToggleFromTrayAsync();

@@ -1,11 +1,11 @@
-param([Parameter(Mandatory=$true)][string]$OutputPath)
+﻿param([Parameter(Mandatory=$true)][string]$OutputPath)
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('nexora-source-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporary | Out-Null
 try {
     $prefix = $repoRoot.TrimEnd('\') + '\'
-    $allowed = @('.cs','.csproj','.slnx','.xaml','.manifest','.gz','.rules','.ps1','.json','.md','.targets','.props','.yml','.yaml','.ico','.png','.txt','.kt')
+    $allowed = @('.cs','.csproj','.slnx','.xaml','.manifest','.gz','.rules','.ps1','.json','.md','.targets','.props','.yml','.yaml','.ico','.png','.txt','.kt','.py')
     foreach ($file in Get-ChildItem -LiteralPath $repoRoot -Recurse -File -Force) {
         $relative = $file.FullName.Substring($prefix.Length).Replace('\','/')
         if ($relative -match '(^|/)(bin|obj|dist|lib|\.git|\.vs|work|outputs|build|_verify)(/|$)|^Tests/_[^/]*(/|$)') { continue }

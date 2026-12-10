@@ -18,16 +18,58 @@ public static class SubscriptionInfoParser
         var text=Normalise(label);
         return Regex.IsMatch(text,@"(?:🧍|👤|🧑|⏳|🔋)|(?:^|[\s|:])\d+(?:[.,]\d+)?\s*(?:[KMGT]B|days?|روز|hours?|ساعت|minutes?|دقیقه|d|h|min)(?:$|[\s|])",Options);
     }
-    public static SubscriptionInfo Parse(IEnumerable<string> labels, string? userInfoHeader = null, DateTimeOffset? observed = null)
+    public static string? DecodeProfileTitle(string? value)
     {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (value.Length > 1024 || value.Any(char.IsControl)) return null;
+        string title = value.Trim().Trim('"', '\'');
+        if (title.StartsWith("base64:", StringComparison.OrdinalIgnoreCase))
+            title = title.Substring("base64:".Length).Trim();
+        if (Base64Text.TryDecodeUtf8(title, out var decoded) && !string.IsNullOrWhiteSpace(decoded) &&
+            decoded.All(c => !char.IsControl(c) && c != '\uFFFD') && decoded.Any(char.IsLetterOrDigit)) title = decoded;
+        return CleanAccountName(title);
+    }
+
+    private static string? ReadAccountLabel(string text)
+    {
+        var match = Regex.Match(text,
+            @"(?:^|[;\s])(?:#\s*)?(?:profile[-_ ]?title|subscription[-_ ]?(?:name|title)|account[-_ ]?name|username|user)\s*[:=]\s*([^;|\r\n]+)", Options);
+        return match.Success ? DecodeProfileTitle(match.Groups[1].Value.Trim()) : null;
+    }
+
+    private static string? CleanAccountName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (value.Any(char.IsControl)) return null;
+        string cleaned;
+        try { cleaned = value.Normalize(NormalizationForm.FormKC).Replace("\uFEFF", ""); }
+        catch (ArgumentException) { return null; }
+        cleaned = cleaned.Trim().Trim('"', '\'');
+        if (cleaned.Length == 0 || cleaned.Length > 128) return null;
+        if (new[] { "subscription", "subscribe", "profile", "default", "اشتراک" }
+            .Contains(cleaned, StringComparer.OrdinalIgnoreCase)) return null;
+        return cleaned;
+    }
+
+    public static SubscriptionInfo Parse(IEnumerable<string> labels, string? userInfoHeader = null,
+        DateTimeOffset? observed = null, string? profileTitle = null, string? fileName = null)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
         var now=observed ?? DateTimeOffset.UtcNow;
-        string? account=null; long? remaining=null; DateTimeOffset? expires=null;
+        string? account=DecodeProfileTitle(profileTitle) ?? DecodeProfileTitle(fileName); long? remaining=null; DateTimeOffset? expires=null;
         bool approximateExpiry=false;
-        foreach(var label in labels.Where(IsSummaryLabel))
+        foreach(var label in labels)
         {
+            if (account == null) account = ReadAccountLabel(label);
+            if (!IsSummaryLabel(label)) continue;
             var text=Normalise(label);
             var user=Regex.Match(text,@"(?:🧍|👤|🧑)(?:\uD83C[\uDFFB-\uDFFF]|[\u200D\uFE0F])*\s*[:：]\s*([^|]+)",Options);
-            if(user.Success) account=user.Groups[1].Value.Trim();
+            if(account == null && user.Success) account=CleanAccountName(user.Groups[1].Value);
+            if (account == null)
+            {
+                var panelUser = Regex.Match(text, @"(?:👤|🧍|🧑)[^|]*\|\s*([^|]+)$", Options);
+                if (panelUser.Success) account = CleanAccountName(panelUser.Groups[1].Value);
+            }
             var days=Regex.Match(text,@"(?<!\d)(\d{1,6})\s*(?:days?|روز|d)(?!\p{L})",Options);
             if(days.Success && int.TryParse(days.Groups[1].Value,out int dayCount) && dayCount<=36500)
             {
@@ -52,6 +94,7 @@ public static class SubscriptionInfoParser
                 if(double.IsFinite(bytes) && bytes>=0 && bytes<=long.MaxValue)remaining=(long)bytes;
             }
         }
+        if (account == null) account = ReadAccountLabel(userInfoHeader ?? string.Empty);
         var fields=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
         foreach(Match match in Regex.Matches(userInfoHeader??"",@"(?:^|;)\s*(upload|download|total|expire)\s*=\s*(\d+)\s*(?=;|$)",Options))
             if(long.TryParse(match.Groups[2].Value,out var n))fields[match.Groups[1].Value]=n;

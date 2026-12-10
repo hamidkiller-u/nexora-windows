@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -291,6 +291,9 @@ public sealed class Strings : INotifyPropertyChanged
 		["Group.Choose"] = "Add",
 		["Group.DefaultName"] = "My configurations",
 		["Group.BatchAdded"] = "Added {0} configurations to “{1}”.",
+		["Group.BatchPartial"] = "Imported {0} configurations into {2}; skipped {1} invalid entries.",
+		["Import.WireGuardInvalid"] = "WireGuard import failed. Check the 32-byte keys, address, endpoint and options. Use one Interface and one Peer; multiple peers and routing scripts are not supported.",
+		["Edit.ProtocolMismatch"] = "This link uses a different protocol. Import it as a new configuration.",
         ["Paste.FoundConfigs"] = "Configuration list found — add as one group",
 		["Custom.SaveHint"] = "Keep this palette under a name and come back to it whenever you like.",
 		["Custom.Apply"] = "Use",
@@ -434,6 +437,7 @@ public sealed class Strings : INotifyPropertyChanged
 		["Tray.Connect"] = "Connect",
 		["Tray.Disconnect"] = "Disconnect",
 		["Tray.Servers"] = "Choose a server",
+		["Tray.Personal"] = "Personal configurations",
 		["Tray.NoServers"] = "No servers yet",
 		["Tray.Connected"] = "Connected — {0}",
 		["Tray.Disconnected"] = "Not connected",
@@ -554,6 +558,12 @@ public sealed class Strings : INotifyPropertyChanged
 		["Mode.Body"] = "Changing how the tunnel works needs a new connection. Disconnect and connect again now?",
 		["Servers.Favourites"] = "Favourites",
 		["Servers.AllServers"] = "All servers",
+		["Servers.DisplayOrder"] = "Display order",
+		["Servers.PingAscending"] = "Ping: lowest first",
+		["Servers.PingDescending"] = "Ping: highest first",
+		["Servers.NameAscending"] = "Name: A to Z",
+		["Servers.NameDescending"] = "Name: Z to A",
+		["Servers.OriginalOrder"] = "Server order",
 		["Servers.Favourite"] = "Add to favourites",
 		["Servers.Unfavourite"] = "Remove from favourites",
 		["Servers.SaveOrder"] = "Remember this order",
@@ -1100,6 +1110,9 @@ public sealed class Strings : INotifyPropertyChanged
 		["Group.Choose"] = "افزودن",
 		["Group.DefaultName"] = "کانفیگ\u200cهای من",
 		["Group.BatchAdded"] = "{0} کانفیگ به گروه «{1}» اضافه شد.",
+		["Group.BatchPartial"] = "{0} کانفیگ به «{2}» اضافه شد؛ {1} ورودی نامعتبر وارد نشد.",
+		["Import.WireGuardInvalid"] = "ورود وایرگارد انجام نشد. کلیدهای ۳۲ بایتی، آدرس، سرور مقصد و گزینه‌ها را بررسی کنید. فایل باید یک Interface و یک Peer داشته باشد؛ چند Peer و اسکریپت‌های مسیریابی پشتیبانی نمی‌شوند.",
+		["Edit.ProtocolMismatch"] = "پروتکل این لینک با کانفیگ فعلی فرق دارد؛ آن را به‌عنوان کانفیگ جدید وارد کنید.",
         ["Paste.FoundConfigs"] = "چند کانفیگ پیدا شد — افزودن در یک گروه",
 		["Custom.SaveHint"] = "این رنگ\u200cبندی را با یک اسم نگه دارید و هر وقت خواستید برگردید سراغش.",
 		["Custom.Apply"] = "استفاده",
@@ -1243,6 +1256,7 @@ public sealed class Strings : INotifyPropertyChanged
 		["Tray.Connect"] = "اتصال",
 		["Tray.Disconnect"] = "قطع اتصال",
 		["Tray.Servers"] = "انتخاب سرور",
+		["Tray.Personal"] = "کانفیگ‌های شخصی",
 		["Tray.NoServers"] = "هنوز سروری نیست",
 		["Tray.Connected"] = "وصل — {0}",
 		["Tray.Disconnected"] = "متصل نیستید",
@@ -1363,6 +1377,12 @@ public sealed class Strings : INotifyPropertyChanged
 		["Mode.Body"] = "عوض کردن نحوه\u200cی کار تونل به اتصال جدید نیاز دارد. همین حالا قطع و دوباره وصل شود؟",
 		["Servers.Favourites"] = "علاقه\u200cمندی\u200cها",
 		["Servers.AllServers"] = "همه\u200cی سرورها",
+		["Servers.DisplayOrder"] = "ترتیب نمایش",
+		["Servers.PingAscending"] = "پینگ: کمتر به بیشتر",
+		["Servers.PingDescending"] = "پینگ: بیشتر به کمتر",
+		["Servers.NameAscending"] = "نام: صعودی",
+		["Servers.NameDescending"] = "نام: نزولی",
+		["Servers.OriginalOrder"] = "ترتیب سرورها",
 		["Servers.Favourite"] = "افزودن به علاقه\u200cمندی\u200cها",
 		["Servers.Unfavourite"] = "برداشتن از علاقه\u200cمندی\u200cها",
 		["Servers.SaveOrder"] = "این ترتیب را به خاطر بسپار",
@@ -1943,11 +1963,13 @@ public sealed class Strings : INotifyPropertyChanged
         English["Ping.TopHint"] = "Number of servers to select from the top"; Persian["Ping.TopHint"] = "تعداد سرور برای انتخاب از بالای فهرست";
         English["Ping.All"] = "All servers"; Persian["Ping.All"] = "همه سرورها";
         English["Servers.SelectionLegend"] = "Ctrl+click selects individual servers; Shift selects a range. Ping tests your selection, or all when no test selection is set.";
-        Persian["Servers.SelectionLegend"] = "با Ctrl و کلیک تک‌تک سرورها و با Shift یک بازه را انتخاب کنید. تست پینگ فقط انتخاب‌شده‌ها را آزمایش می‌کند؛ با انتخاب همه، کل فهرست تست می‌شود.";
+        Persian["Servers.SelectionLegend"] = "با Ctrl و کلیک تک‌تک سرورها و با Shift یک بازه را انتخاب کنید. تست پینگ انتخاب‌شده‌ها را آزمایش می‌کند؛ اگر چیزی انتخاب نکنید، همهٔ سرورهای همین فهرست تست می‌شوند.";
 
         English["Subs.RefreshThis"] = "Update {0}"; Persian["Subs.RefreshThis"] = "به‌روزرسانی {0}";
 
         English["AppUpdate.FullSetupFallback"] = "Downloading the full verified installer for this installation…";
+        English["Status.TunReady"] = "Tunnel ready";
+        Persian["Status.TunReady"] = "تونل آماده است";
         Persian["AppUpdate.FullSetupFallback"] = "در حال دریافت نصب‌کننده کامل و تأییدشده برای این نسخه…";
 
 	}

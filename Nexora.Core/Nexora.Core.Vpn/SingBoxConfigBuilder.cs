@@ -663,6 +663,7 @@ public static partial class SingBoxConfigBuilder
 		};
 		int mtu = ParseInt(Transport(server, "mtu", string.Empty));
 		endpoint["mtu"] = ((mtu >= 576 && mtu <= 9000) ? mtu : 1408);
+        if (int.TryParse(Transport(server, "listen_port", string.Empty), out int listenPort)) endpoint["listen_port"] = listenPort;
 		string reserved = Transport(server, "reserved", string.Empty);
 		if (!string.IsNullOrWhiteSpace(reserved))
 		{

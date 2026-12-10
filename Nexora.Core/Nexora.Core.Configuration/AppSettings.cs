@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -86,6 +86,8 @@ public sealed record AppSettings
 	public bool SortDescending { get; init; }
 
 	public bool SortServersByName { get; init; }
+
+    public bool UseOriginalServerOrder { get; init; }
 
 	public IReadOnlyList<string> ServerOrder { get; init; } = Array.Empty<string>();
 
@@ -275,24 +277,25 @@ public sealed record AppSettings
 		return $"{prefix} {num + 1}";
 	}
 
-	private static int NextFreePortAfter(int highest)
-	{
-		int num = highest + 1;
-		if (num <= 1024 || num >= 65535)
-		{
-			return 10810;
-		}
-		return num;
-	}
+    private static int NextAvailablePort(int after, params int[] used)
+    {
+        int candidate = after;
+        do {
+            candidate = candidate >= 65535 || candidate < 1024 ? 1025 : candidate + 1;
+        } while (Array.IndexOf(used, candidate) >= 0);
+        return candidate;
+    }
 
 	public VpnOptions ToVpnOptions()
 	{
+		int stats = NextAvailablePort(Math.Max(SocksPort, HttpPort), SocksPort, HttpPort);
+        int bridge = NextAvailablePort(stats, SocksPort, HttpPort, stats);
 		return new VpnOptions
 		{
 			SocksPort = SocksPort,
 			HttpPort = HttpPort,
-			StatsPort = NextFreePortAfter(Math.Max(SocksPort, HttpPort)),
-			BridgeStatsPort = NextFreePortAfter(NextFreePortAfter(Math.Max(SocksPort, HttpPort))),
+			StatsPort = stats,
+			BridgeStatsPort = bridge,
 			Mode = Mode, TunnelDns = TunnelDns, DirectDns = DirectDns,
 			FakeDns = FakeDns, DirectDomainStrategy = DirectDomainStrategy,
 			ContentFilter = ContentFilter, ShareOnLocalNetwork = ShareOnLocalNetwork,

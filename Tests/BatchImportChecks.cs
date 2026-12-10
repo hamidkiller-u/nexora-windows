@@ -10,6 +10,7 @@ using Nexora.Core.Configuration;
 using Nexora.Core.Connection;
 using Nexora.Core.Models;
 using Nexora.Core.Parsing;
+using Nexora.Infrastructure;
 using Nexora.Infrastructure.Network;
 using Nexora.Infrastructure.Startup;
 using Nexora.Infrastructure.Update;
@@ -106,6 +107,54 @@ internal static class BatchImportChecks
         check(allRows.All(r=>r.SourceId!="offline-url") && dashboard.SourceFilters.All(f=>f.SourceId!="offline-url"),
             "A delayed subscription response cannot resurrect a removed subscription");
         handler.Pending=null;
+        int networkBefore = handler.Requests;
+        await (Task)typeof(DashboardViewModel).GetMethod("AddTextAsync",BindingFlags.Instance|BindingFlags.NonPublic)!
+            .Invoke(dashboard,new object?[]{ImportProtocolAuditChecks.WireGuardProfile,"WireGuard single"})!;
+        var wgSource=uiCoordinator.Current.Subscriptions.Single(s=>s.Name=="WireGuard single");
+        check(wgSource.Kind==SubscriptionKind.Manual && dashboard.Servers.Count==1 && dashboard.Servers.Single().Server.Protocol==VpnProtocol.WireGuard &&
+            dashboard.Servers.Single().Server.Source==ServerSource.Manual && !dashboard.HasSubscriptionCards && handler.Requests==networkBefore,
+            "Actual WireGuard paste is manual, immediately visible and has no subscription usage card or network requests");
+        var diskProfile=Path.Combine(AppPaths.DataDirectory,"wireguard-import.conf");
+        await File.WriteAllTextAsync(diskProfile,ImportProtocolAuditChecks.WireGuardProfile);
+        await dashboard.ImportDroppedFileAsync(diskProfile);
+        var dropped=uiCoordinator.Current.Subscriptions.Single(s=>s.Name=="wireguard-import");
+        check(dropped.Kind==SubscriptionKind.Manual && dashboard.Servers.Single().Server.Protocol==VpnProtocol.WireGuard && !dashboard.HasSubscriptionCards && handler.Requests==networkBefore,
+            "Dropping a WireGuard conf file uses the same manual import path and never designs a subscription");
+        int countBefore=uiCoordinator.Current.Subscriptions.Count;
+        foreach(string bad in new[]{"[Interface]\nPrivateKey = invalid\n[Peer]\nPublicKey = invalid\nEndpoint = invalid", "not a configuration", "https://"})
+            await (Task)typeof(DashboardViewModel).GetMethod("AddTextAsync",BindingFlags.Instance|BindingFlags.NonPublic)!
+                .Invoke(dashboard,new object?[]{bad,null})!;
+        check(uiCoordinator.Current.Subscriptions.Count==countBefore && handler.Requests==networkBefore,
+            "Invalid WireGuard, plain text and incomplete HTTP do not save a source or fetch an existing subscription");
+        foreach(var link in AuditChecks.Samples().Split('\n'))
+        {
+            check(ShareLinkParser.TryParse(link,out var parsed,out _),"Protocol matrix fixture is valid");
+            var result=await uiSources.AddConfigurationsAsync(new[]{link},null,"Protocol "+parsed!.Protocol,notify:false);
+            var stored=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==result.SourceId);
+            var savedProvider=new SubscriptionServerProvider(http,log){Sources=new[]{stored}};
+            var loaded=await savedProvider.GetCachedServersAsync(default);
+            check(stored.Kind==SubscriptionKind.Manual && loaded.Single().Protocol==parsed.Protocol && loaded.Single().Source==ServerSource.Manual && handler.Requests==networkBefore,
+                "Persisted standalone protocol stays manual and offline: "+parsed.Protocol);
+        }
+        var beforeEdit=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id);
+        await uiSources.EditAsync(wgSource.Id,"invalid input","Should not save");
+        check(uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id)==beforeEdit,"An invalid source edit preserves the previous configuration and name");
+        await uiSources.AddAsync("https://case.example.invalid/sub?token=AbC","Case one");
+        await uiSources.AddAsync("https://case.example.invalid/sub?token=abc","Case two");
+        check(uiCoordinator.Current.Subscriptions.Any(s=>s.Name=="Case one") && uiCoordinator.Current.Subscriptions.Any(s=>s.Name=="Case two"),
+            "Subscription tokens and paths remain case-sensitive during duplicate detection");
+        var usage=new SubscriptionInfo{AccountName="Saved account",RemainingBytes=1024};
+        var stamp=DateTimeOffset.UtcNow;
+        await uiCoordinator.UpdateAsync(current=>current with{Subscriptions=current.Subscriptions.Select(s=>s.Id==wgSource.Id?s with{Info=usage,LastUpdatedUtc=stamp,ServerCount=1}:s).ToArray()});
+        var unchanged=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id);
+        await uiSources.EditAsync(wgSource.Id,unchanged.Value,"Only renamed");
+        var renamed=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id);
+        check(renamed.Info==usage && renamed.LastUpdatedUtc==stamp && renamed.ServerCount==1,
+            "Renaming a source preserves its existing usage, count and refresh timestamp");
+        await uiSources.EditAsync(wgSource.Id,links[999],"Changed protocol");
+        var changed=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id);
+        check(changed.Kind==SubscriptionKind.Manual && changed.Info==null && changed.LastUpdatedUtc==null && changed.ServerCount==1,
+            "Changing source contents clears stale subscription usage without losing the correct manual count");
         await manager.DisposeAsync();
     }
 

@@ -98,7 +98,7 @@ public static class ShareLinkBuilder
 		parts.Add("privatekey=" + Uri.EscapeDataString(privateKey));
 		parts.Add("address=" + Uri.EscapeDataString(Option(server, "address", "10.0.0.2/32")));
 		parts.Add("allowedips=" + Uri.EscapeDataString(Option(server, "allowed_ips", "0.0.0.0/0,::/0")));
-		string[] passthrough = new string[6] { "mtu", "reserved", "preshared_key", "persistent_keepalive_interval", "dns", "local_key" };
+		string[] passthrough = new string[] { "mtu", "reserved", "preshared_key", "persistent_keepalive_interval", "dns", "local_key", "listen_port" };
 		foreach (string key in passthrough)
 		{
 			string value = Option(server, key, string.Empty);

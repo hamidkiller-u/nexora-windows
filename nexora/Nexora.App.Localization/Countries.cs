@@ -936,7 +936,8 @@ public static class Countries
 		{
 			return text2;
 		}
-		serverName = LabelTranslator.Normalise(ServerLabel.Display(Regex.Replace(serverName, @"https?://\S+|@[^\s|]+", " ", RegexOptions.IgnoreCase)));
+        // Country inference uses only human-readable label text, never addresses or links.
+        serverName = LabelTranslator.Normalise(ServerLabel.Display(LabelTranslator.WithoutProtected(serverName)));
 		string? leadingCode = Regex.Match(serverName, @"^([A-Z]{2})(?=$|[\s_\-/()0-9])", RegexOptions.CultureInvariant) is { Success: true } codeMatch
 			? codeMatch.Groups[1].Value.ToLowerInvariant() : null;
 		if (leadingCode != null && Names.ContainsKey(leadingCode) && !Regex.IsMatch(serverName, @"^NO\s+ads?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return leadingCode;

@@ -34,6 +34,14 @@ export default {
       if (path === '/app.js') return text(request, app, 'text/javascript');
       if (path === '/windows.css') return text(request, windowsCss, 'text/css');
       if (path === '/windows-update.json') return text(request, updateManifest, 'application/json', 'no-cache, no-store, must-revalidate');
+      const sourceMatch = /^\/downloads\/Nexora-Source-(\d+\.\d+\.\d+)\.zip$/.exec(path);
+      if (sourceMatch) {
+        const upstream = await fetch('https://codeload.github.com/hamidkiller-u/nexora-windows/zip/refs/tags/v' + sourceMatch[1], {method: request.method, redirect: 'follow'});
+        const result = protect(upstream);
+        result.headers.set('Content-Type', 'application/zip');
+        result.headers.set('Content-Disposition', 'attachment; filename="Nexora-Source-' + sourceMatch[1] + '.zip"');
+        return result;
+      }
       const match = /^\/downloads\/(Nexora-Setup-(\d+\.\d+\.\d+)-(?:x64|x86)\.exe|Nexora-Windows-Update-\d+\.\d+\.\d+-to-(\d+\.\d+\.\d+)-(?:x64|x86|any)\.zip)$/.exec(path);
       if (match) {
         const headers = new Headers();

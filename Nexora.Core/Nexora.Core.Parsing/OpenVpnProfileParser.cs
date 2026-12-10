@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -83,23 +83,58 @@ public static class OpenVpnProfileParser
 		return true;
 	}
 
-	public static bool IsSafeForInAppConnection(string profile, out string error)
-	{
-		string[] forbidden = { "up", "down", "route-up", "route-pre-down", "ipchange", "tls-verify", "plugin", "config", "management" };
-		foreach (string rawLine in profile.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-		{
-			string line = rawLine.Trim();
-			if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';') || line.StartsWith('<')) continue;
-			string directive = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-			if (forbidden.Contains(directive, StringComparer.OrdinalIgnoreCase) || directive.StartsWith("management", StringComparison.OrdinalIgnoreCase))
-			{
-				error = $"OpenVPN directive '{directive}' can execute local commands or alter the control channel; this profile is blocked for in-app use.";
-				return false;
-			}
-		}
-		error = string.Empty;
-		return true;
-	}
+    // Imported profiles are untrusted and the core may run elevated. Only reviewed
+    // client options are permitted; new OpenVPN options must not silently become executable.
+    private static readonly HashSet<string> SafeDirectives = new(StringComparer.Ordinal) {
+        "client", "tls-client", "dev", "dev-type", "dev-node", "proto", "remote", "port", "rport", "lport",
+        "remote-random", "remote-random-hostname", "resolv-retry", "connect-retry", "connect-retry-max",
+        "connect-timeout", "server-poll-timeout", "nobind", "persist-key", "persist-tun", "float",
+        "pull", "pull-filter", "route", "route-ipv6", "route-gateway", "route-metric", "route-delay",
+        "route-nopull", "redirect-gateway", "redirect-private", "dhcp-option", "block-outside-dns",
+        "ifconfig", "ifconfig-ipv6", "ifconfig-noexec", "topology", "tun-mtu", "tun-mtu-extra", "link-mtu",
+        "mssfix", "fragment", "mtu-disc", "sndbuf", "rcvbuf", "tcp-nodelay", "socket-flags",
+        "keepalive", "ping", "ping-restart", "ping-exit", "ping-timer-rem", "inactive", "explicit-exit-notify",
+        "cipher", "data-ciphers", "data-ciphers-fallback", "auth", "auth-nocache", "auth-retry", "auth-user-pass",
+        "ca", "cert", "key", "pkcs12", "extra-certs", "tls-auth", "tls-crypt", "tls-crypt-v2", "key-direction",
+        "remote-cert-tls", "remote-cert-ku", "remote-cert-eku", "verify-x509-name", "peer-fingerprint",
+        "tls-version-min", "tls-version-max", "tls-cipher", "tls-ciphersuites", "tls-cert-profile", "crl-verify",
+        "reneg-sec", "reneg-bytes", "reneg-pkts", "hand-window", "tran-window", "tls-timeout", "keysize",
+        "compress", "comp-lzo", "allow-compression", "verb", "mute", "mute-replay-warnings",
+        "fast-io", "passtos", "auth-token", "http-proxy", "http-proxy-option", "http-proxy-retry",
+        "socks-proxy", "socks-proxy-retry", "push-peer-info", "disable-dco", "allow-pull-fqdn"
+    };
+    private static readonly HashSet<string> InlineData = new(StringComparer.Ordinal) {
+        "ca", "cert", "key", "pkcs12", "extra-certs", "tls-auth", "tls-crypt", "tls-crypt-v2"
+    };
+
+    public static bool IsSafeForInAppConnection(string profile, out string error)
+    {
+        error = "OpenVPN profile contains an unsafe, unsupported or malformed option.";
+        if (string.IsNullOrWhiteSpace(profile) || profile.Length > 1_048_576 || profile.Contains('\0')) return false;
+        string? inline = null;
+        bool connection = false;
+        foreach (string rawLine in profile.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string line = rawLine.Trim();
+            if (inline != null) { if (line == "</" + inline + ">") inline = null; continue; }
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';')) continue;
+            if (line == "<connection>") { if (connection) return false; connection = true; continue; }
+            if (line == "</connection>") { if (!connection) return false; connection = false; continue; }
+            if (line.StartsWith('<'))
+            {
+                string tag = line.Trim('<', '>');
+                if (line != "<" + tag + ">" || !InlineData.Contains(tag)) return false;
+                inline = tag; continue;
+            }
+            string directive = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0];
+            // Quoted, escaped and --prefixed option names have multiple OpenVPN
+            // spellings. Requiring canonical names avoids parser disagreement.
+            if (!SafeDirectives.Contains(directive)) return false;
+        }
+        if (inline != null || connection) return false;
+        error = string.Empty;
+        return true;
+    }
 
 	public static bool TryPrepareRuntimeProfile(string profile, string credential, string authFilePath, string managementPasswordPath, string managementPassword, int managementPort, out string runtimeProfile, out string authContents, out string error)
 	{
@@ -111,7 +146,7 @@ public static class OpenVpnProfileParser
 			error = "OpenVPN management port is invalid.";
 			return false;
 		}
-		if (string.IsNullOrWhiteSpace(managementPasswordPath) || string.IsNullOrWhiteSpace(managementPassword) || managementPassword.Contains('"') || managementPassword.Contains('\r') || managementPassword.Contains('\n'))
+		if (!SafeRuntimePath(authFilePath) || !SafeRuntimePath(managementPasswordPath) || string.IsNullOrWhiteSpace(managementPassword) || managementPassword.Contains('"') || managementPassword.Contains('\r') || managementPassword.Contains('\n'))
 		{
 			error = "OpenVPN management access could not be protected for this session.";
 			return false;
@@ -136,7 +171,7 @@ public static class OpenVpnProfileParser
 						return false;
 					}
 					authContents = credential.Substring(0, separator) + Environment.NewLine + credential.Substring(separator + 1) + Environment.NewLine;
-					prepared.Append("auth-user-pass \"").Append(authFilePath.Replace("\"", string.Empty, StringComparison.Ordinal)).AppendLine("\"");
+					prepared.Append("auth-user-pass \"").Append(EscapePath(authFilePath)).AppendLine("\"");
 					continue;
 				}
 				string credentialPath = parts[1].Trim('"');
@@ -146,7 +181,7 @@ public static class OpenVpnProfileParser
 					return false;
 				}
 			}
-			if (IsFileDirective(parts, out string filePath) && !Path.IsPathRooted(filePath) && !File.Exists(filePath))
+			if (IsFileDirective(parts, out string filePath) && (!Path.IsPathFullyQualified(filePath) || !File.Exists(filePath)))
 			{
 				error = "OpenVPN profile references a relative certificate or key file; import a profile with inline certificates or absolute file paths.";
 				return false;
@@ -158,11 +193,15 @@ public static class OpenVpnProfileParser
 			error = "OpenVPN credentials could not be stored for this session.";
 			return false;
 		}
-		prepared.Append("management 127.0.0.1 ").Append(managementPort.ToString(CultureInfo.InvariantCulture)).Append(" \"").Append(managementPasswordPath.Replace("\"", string.Empty, StringComparison.Ordinal)).AppendLine("\"");
+		prepared.Append("management 127.0.0.1 ").Append(managementPort.ToString(CultureInfo.InvariantCulture)).Append(" \"").Append(EscapePath(managementPasswordPath)).AppendLine("\"");
 		runtimeProfile = prepared.ToString();
 		error = string.Empty;
 		return true;
 	}
+
+    private static bool SafeRuntimePath(string path) => !string.IsNullOrWhiteSpace(path) &&
+        Path.IsPathFullyQualified(path) && path.IndexOfAny(new[] { '\r', '\n', '\0', '"' }) < 0;
+    private static string EscapePath(string path) => path.Replace("\\", "\\\\", StringComparison.Ordinal);
 
 	private static bool IsFileDirective(string[] parts, out string path)
 	{

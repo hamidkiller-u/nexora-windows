@@ -616,6 +616,8 @@ public static partial class ShareLinkParser
 		{
 			transport["preshared_key"] = preshared;
 		}
+        AddIfPresent(transport, "persistent_keepalive_interval", FirstValue(transport, "persistentkeepalive", "keepalive", "persistent_keepalive_interval"));
+        if (!WireGuardValidation.Validate(host, transport, out error)) return false;
 		server = new VpnServer
 		{
 			Id = BuildId(VpnProtocol.WireGuard, host, port, label),

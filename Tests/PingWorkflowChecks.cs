@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -24,20 +24,21 @@ using FlowDirection = System.Windows.FlowDirection;
 
 internal static partial class ProductVisualChecks
 {
-    public static void CheckPingWorkflow(string directory, bool live)
+    public static void CheckPingWorkflow(string directory, bool live, AppLanguage language = AppLanguage.Persian)
     {
         Directory.CreateDirectory(directory);
         Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(directory));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/nexora;component/theme/dark.xaml", UriKind.Relative) });
-        Strings.Use(AppLanguage.Persian);
+        Strings.Use(language);
         var logger = new Logger();
         var manager = new ConnectionManager(new Engine(), new Proxy(), new Verifier(), logger);
-        using var coordinator = new SettingsCoordinator(new Store(AppSettings.Default with { Language = AppLanguage.Persian,
+        using var coordinator = new SettingsCoordinator(new Store(AppSettings.Default with { Language = language,
             ThemeKey = "ocean", SafetyPreferenceVersion = 1, CloseBehaviour = CloseBehaviour.Quit, ServerListLayout = ServerListLayout.TwoColumns }));
         coordinator.LoadAsync(default).GetAwaiter().GetResult();
-        using var http = new HttpClient();
+        var subscriptionHttp = new PingSubscriptionHandler();
+        using var http = new HttpClient(subscriptionHttp);
         var settings = new SettingsViewModel(coordinator, manager, logger, new WindowsStartupRegistration(logger), new UpdateService(http, logger));
         settings.LoadAsync().GetAwaiter().GetResult();
         var health = new QueueHealth { Automatic = live };
@@ -50,7 +51,7 @@ internal static partial class ProductVisualChecks
         all.AddRange(rows.Reverse());
         foreach (var row in rows) dashboard.Servers.Add(row);
         AppTheme.Apply("ocean", null);
-        var window = new MainWindow { DataContext = dashboard, FlowDirection = FlowDirection.RightToLeft, Width = 1280, Height = 800,
+        var window = new MainWindow { DataContext = dashboard, FlowDirection = language == AppLanguage.Persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Width = 1280, Height = 800,
             Title = live ? "Nexora 0.9.10 — UI test" : "Nexora" };
         if (live) { app.Run(window); return; }
         var root = (FrameworkElement)window.Content;
@@ -68,11 +69,12 @@ internal static partial class ProductVisualChecks
         SelectRows(10);
         Assert(list.SelectedItems.Count == 10 && dashboard.PingButtonText.Contains("10"), "Top ten selection shows the exact ping scope");
         var firstRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
-        Assert(health.Starts.SequenceEqual(new[] { rows[0].Server.Id }) && rows.Count(r => r.IsPinging) == 1,
-            "Ping starts with the first visible row, rather than subscription storage order");
+        Assert(health.Starts.SequenceEqual(new[] { rows[0].Server.Id }) && rows.Count(r => r.IsPinging) == 10 &&
+            rows.Take(10).All(r=>r.LatencyText==Strings.Get("Servers.Pinging")),
+            "All selected rows immediately show testing while probes start in the captured visible order");
         health.Complete(420);
         PumpUntil(() => health.Starts.Count == 2);
-        Assert(rows[0].LatencyMilliseconds == 420 && rows[1].IsPinging && !firstRun.IsCompleted,
+        Assert(rows[0].LatencyMilliseconds == 420 && !rows[0].IsPinging && rows.Skip(1).Take(9).All(r=>r.IsPinging) && !firstRun.IsCompleted,
             "First result appears while the second server is still testing");
         health.Complete(42);
         PumpUntil(() => health.Starts.Count == 3);
@@ -96,16 +98,142 @@ internal static partial class ProductVisualChecks
             health.Complete(100 + i);
             PumpUntil(() => i == 14 ? secondRun.IsCompleted : health.Starts.Count > target);
         }
-        Assert(health.Starts.Skip(before).SequenceEqual(expected) && !rows[15].HasBeenTested,
+        Assert(health.Starts.Skip(before).SequenceEqual(expected) && rows.Where(r => !expected.Contains(r.Server.Id)).All(r => !r.HasBeenTested),
             "Selecting fifteen tests exactly those fifteen, in the visible order captured at start");
         Assert(list.SelectedItems.Count == 15, "Multi-selection survives incremental ranking moves");
+        Assert(dashboard.SelectedSortIndex == 0 && window.FindName("ServerSortOrder") is System.Windows.Controls.ComboBox,
+            "The bordered toolbar exposes display order with lowest ping selected by default");
+        var retested = dashboard.ServerView.Cast<ServerRowViewModel>().First();
+        retested.IsFavourite = true;
+        dashboard.SelectedServer = retested;
+        var one = dashboard.PingOneCommand.ExecuteAsync(retested);
+        Assert(retested.IsPinging, "A single retest immediately displays testing");
+        health.Complete(999);
+        PumpUntil(() => one.IsCompleted); one.GetAwaiter().GetResult();
+        var measured = dashboard.ServerView.Cast<ServerRowViewModel>().Where(r => r.LatencyMilliseconds.HasValue).ToArray();
+        Assert(measured.Last() == retested && measured.Select(r => r.LatencyMilliseconds!.Value).SequenceEqual(measured.Select(r => r.LatencyMilliseconds!.Value).Order()),
+            "A slower single retest moves below every faster ping even when favorited and selected");
+        Assert(dashboard.SelectedServer == retested && list.SelectedItems.Count == 15,
+            "A single retest preserves selected rows and the chosen configuration");
+        void Sort(string mode)
+        {
+            var task = dashboard.SortByCommand.ExecuteAsync(mode);
+            PumpUntil(() => task.IsCompleted); task.GetAwaiter().GetResult();
+        }
+        Sort("ping-desc");
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().First() == retested && !dashboard.ServerView.Cast<ServerRowViewModel>().Last().HasBeenTested,
+            "Descending ping is numeric and leaves untested servers at the bottom");
+        Sort("name-asc");
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Select(r => r.Name).SequenceEqual(rows.Select(r => r.Name).Order(StringComparer.CurrentCulture)),
+            "Explicit name sorting ignores favorites and previous ping rank");
+        one = dashboard.PingOneCommand.ExecuteAsync(retested);
+        health.Complete(5); PumpUntil(() => one.IsCompleted); one.GetAwaiter().GetResult();
+        Assert(dashboard.SelectedSortIndex == 2 && dashboard.ServerView.Cast<ServerRowViewModel>().Select(r => r.Name).SequenceEqual(rows.Select(r => r.Name).Order(StringComparer.CurrentCulture)),
+            "Retesting preserves the user's explicit name order");
+        Sort("original");
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().SequenceEqual(all), "Server order restores the original import order");
+        Sort("ping-asc");
+        Assert(coordinator.Current.SortServersByName == false && !coordinator.Current.SortDescending && !coordinator.Current.UseCustomOrder && !coordinator.Current.UseOriginalServerOrder,
+            "The explicit ascending ping choice persists in settings");
         list.UnselectAll(); dashboard.SetPingSelection(Array.Empty<ServerRowViewModel>());
         Assert(dashboard.PingButtonText == Strings.Get("Servers.Ping"), "Clear selection restores testing the whole visible list");
+        SelectRows(3);
+        var resilient = dashboard.ServerView.Cast<ServerRowViewModel>().Take(3).ToArray();
+        before = health.Starts.Count;
+        var thirdRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        health.Fail(new IOException("Synthetic probe failure"));
+        PumpUntil(() => health.Starts.Count == before + 2);
+        health.Fail(new OperationCanceledException("Synthetic per-server timeout"));
+        PumpUntil(() => health.Starts.Count == before + 3);
+        health.Complete(55);
+        PumpUntil(() => thirdRun.IsCompleted);
+        thirdRun.GetAwaiter().GetResult();
+        Assert(!resilient[0].IsReachable && !resilient[1].IsReachable && resilient[0].HasBeenTested && resilient[1].HasBeenTested &&
+            resilient[2].LatencyMilliseconds == 55 && !dashboard.IsRefreshing,
+            "A failed probe and a per-server timeout mark only those servers offline and the queue finishes");
+        health.IgnoreCancellation = true;
+        SelectRows(1);
+        var canceledRow = dashboard.ServerView.Cast<ServerRowViewModel>().First();
+        var stalled = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        dashboard.CancelPingCommand.Execute(null);
+        PumpUntil(() => stalled.IsCompleted);
+        Assert(!dashboard.IsRefreshing && !canceledRow.IsPinging, "Cancel releases the UI even when a probe ignores its cancellation token");
+        health.Complete(999);
+        PumpUntil(() => stalled.IsCompleted);
+        Assert(canceledRow.LatencyMilliseconds != 999, "A late result from a canceled probe cannot overwrite a completed result");
+        health.IgnoreCancellation = false;
+        var source = new SubscriptionSource { Id="ping-sub", Name="Local group", Kind=SubscriptionKind.Url,
+            Value="https://example.invalid/sub", FromSubscription=dashboard.IsSubscription };
+        var adopt = coordinator.UpdateAsync(current => current with { Subscriptions=new[] { source } });
+        PumpUntil(() => adopt.IsCompleted); adopt.GetAwaiter().GetResult();
+        typeof(DashboardViewModel).GetField("_settings", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(dashboard, coordinator.Current);
+        var initialLoad = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
+        PumpUntil(() => initialLoad.IsCompleted); initialLoad.GetAwaiter().GetResult();
+        dashboard.SelectSourceCommand.Execute(source.Id);
+        list.UnselectAll(); dashboard.SetPingSelection(Array.Empty<ServerRowViewModel>());
+        var subscriptionRows = dashboard.ServerView.Cast<ServerRowViewModel>().ToArray();
+        Assert(subscriptionRows.Length == 3 && dashboard.SubscriptionCards.Single().Title == "hamid2",
+            "A refreshed subscription shows the provider name on its usage card");
+        before = health.Starts.Count;
+        var protectedPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        var queuedUpdate = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
+        Assert(!queuedUpdate.IsCompleted && subscriptionHttp.Requests == 1 && dashboard.IsRefreshing &&
+            dashboard.ServerView.Cast<ServerRowViewModel>().SequenceEqual(subscriptionRows),
+            "Subscription refresh waits without replacing rows or interrupting an active ping");
+        for (int i = 0; i < 3; i++)
+        {
+            int target = before + i + 1;
+            PumpUntil(() => health.Starts.Count == target);
+            health.Complete(70 + i);
+            PumpUntil(() => i == 2 ? protectedPing.IsCompleted && queuedUpdate.IsCompleted : health.Starts.Count > target);
+        }
+        protectedPing.GetAwaiter().GetResult(); queuedUpdate.GetAwaiter().GetResult();
+        Assert(subscriptionHttp.Requests == 2 && dashboard.ServerView.Cast<ServerRowViewModel>().All(r => r.HasBeenTested) &&
+            !dashboard.IsBusy && !dashboard.IsRefreshing && !dashboard.IsUpdatingSubscriptions,
+            "The entire ping queue completes before refresh and results survive row replacement");
+        var canceledPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        var afterCancel = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
+        dashboard.CancelPingCommand.Execute(null);
+        PumpUntil(() => canceledPing.IsCompleted && afterCancel.IsCompleted);
+        canceledPing.GetAwaiter().GetResult(); afterCancel.GetAwaiter().GetResult();
+        Assert(subscriptionHttp.Requests == 3 && !dashboard.IsBusy,
+            "Canceling ping releases the queued subscription refresh without canceling that refresh");
+        subscriptionHttp.Fail = true;
+        var lastSuccessfulRefresh = coordinator.Current.Subscriptions.Single().LastUpdatedUtc;
+        var failedPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        var failedUpdate = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
+        dashboard.CancelPingCommand.Execute(null);
+        PumpUntil(() => failedPing.IsCompleted && failedUpdate.IsCompleted);
+        failedPing.GetAwaiter().GetResult(); failedUpdate.GetAwaiter().GetResult();
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Count() == 3 && !dashboard.IsBusy &&
+            dashboard.SubscriptionCards.Single().Title == "hamid2" && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
+            coordinator.Current.Subscriptions.Single().LastUpdatedUtc == lastSuccessfulRefresh,
+            "Failed queued refresh retains saved servers, usage name and the independent local group name");
+        Draw(root, 1280, 800, Path.Combine(directory, "subscription-after-ping.png"));
+        dashboard.ExitAddress = "91.107.249.7";
+        dashboard.ExitCountry = Countries.DisplayName(IpCountryLookup.Resolve(dashboard.ExitAddress));
         settings.ServerLayout = ServerListLayout.Compact;
         Draw(root, 980, 800, Path.Combine(directory, "ping-compact.png"));
         Strings.Use(AppLanguage.English); window.FlowDirection = FlowDirection.LeftToRight;
+        dashboard.ExitCountry = Countries.DisplayName("de");
         Draw(root, 980, 800, Path.Combine(directory, "ping-english.png"));
         window.QuitNow(); app.Shutdown();
+    }
+
+    private sealed class PingSubscriptionHandler : HttpMessageHandler
+    {
+        public int Requests;
+        public bool Fail;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Requests++;
+            if (Fail) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join("\n",
+                Enumerable.Range(1, 3).Select(i => $"vless://11111111-1111-4111-8111-111111111111@server{i}.invalid:443#Germany{i}"))) };
+            response.Headers.TryAddWithoutValidation("profile-title", "base64:aGFtaWQy");
+            response.Headers.TryAddWithoutValidation("subscription-userinfo", "upload=0;download=1073741824;total=53687091200");
+            return Task.FromResult(response);
+        }
     }
 
     private sealed class QueueHealth : IHealthChecker
@@ -113,13 +241,15 @@ internal static partial class ProductVisualChecks
         public readonly List<string> Starts = new();
         private TaskCompletionSource<int>? _pending;
         public bool Automatic;
+        public bool IgnoreCancellation;
         public void Complete(int ms) => _pending!.SetResult(ms);
+        public void Fail(Exception error) => _pending!.SetException(error);
         public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken token)
         {
             Starts.Add(server.Id);
             int latency;
             if (Automatic) { await Task.Delay(1500, token); latency = 100 + Starts.Count * 7; }
-            else { _pending = new(TaskCreationOptions.RunContinuationsAsynchronously); latency = await _pending.Task.WaitAsync(token); }
+            else { _pending = new(TaskCreationOptions.RunContinuationsAsynchronously); latency = await (IgnoreCancellation ? _pending.Task : _pending.Task.WaitAsync(token)); }
             return new() { ServerId = server.Id, TrafficVerified = true, Status = ServerHealthStatus.Healthy,
                 Latency = TimeSpan.FromMilliseconds(latency), LastCheckedUtc = DateTimeOffset.UtcNow };
         }
@@ -132,6 +262,20 @@ internal static class ExitAddressChecks
 {
     internal static async Task Run(Action<bool, string> check)
     {
+        Console.WriteLine("GeoIP sample results: " + string.Join(", ", new[] { "91.107.249.7", "91.107.127.255", "91.107.128.0" }.Select(ip => ip + "=" + (IpCountryLookup.Resolve(ip) ?? "unknown"))));
+        check(IpCountryLookup.Resolve("91.107.249.7") == "de" && IpCountryLookup.Resolve("91.107.127.255") == "ru" &&
+            IpCountryLookup.Resolve("91.107.128.0") == "de", "Offline GeoIP distinguishes countries within the same /16, including 91.107.249.7");
+        check(IpCountryLookup.Resolve("2.144.0.1") == "ir" && IpCountryLookup.Resolve("5.160.255.254") == "ir" &&
+            IpCountryLookup.Resolve("::ffff:91.107.249.7") == "de", "Iranian IPs and IPv4-mapped addresses resolve offline");
+        check(IpCountryLookup.Resolve("127.0.0.1") == null && IpCountryLookup.Resolve("192.168.1.1") == null &&
+            IpCountryLookup.Resolve("invalid") == null, "Local and malformed IPs never show a public country");
+        Strings.Use(AppLanguage.Persian);
+        check(Countries.DisplayName("DE") == "آلمان" && Countries.DisplayName("IR") == "ایران", "IP country badges show Persian country names in Persian");
+        Strings.Use(AppLanguage.English);
+        check(Countries.DisplayName("DE") == "Germany" && Countries.DisplayName("IR") == "Iran", "IP country badges show English country names in English");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 10000; i++) IpCountryLookup.Resolve("91.107.249.7");
+        check(watch.Elapsed < TimeSpan.FromSeconds(2), "Ten thousand country lookups finish locally within two seconds");
         var handler = new LookupHandler();
         using var client = new HttpClient(handler);
         var lookup = new ExitAddressCheck(new QuietLogger());

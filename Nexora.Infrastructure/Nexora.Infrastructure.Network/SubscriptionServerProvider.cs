@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -55,7 +55,7 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
                 var servers = source.Kind == SubscriptionKind.Url
                     ? await FetchUrlAsync(source, cancellationToken).ConfigureAwait(false) : ParseText(source.Value);
                 if (servers.Count == 0) throw new VpnException(VpnErrorCode.ServerListEmpty, "The source returned no usable configurations.");
-                all.AddRange(servers.Select(server => server with { Id = Qualify(server.Id, source.Id) }));
+                all.AddRange(servers.Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
                 refreshed.Add(source);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -99,10 +99,21 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 		}
         var parsed = ParseText(body);
         string? header=response.Headers.TryGetValues("Subscription-Userinfo",out var values)?string.Join(";",values):null;
+        string? profileTitle = HeaderValue(response, "Profile-Title") ?? HeaderValue(response, "X-Profile-Title") ??
+            HeaderValue(response, "X-Subscription-Name") ?? HeaderValue(response, "X-Subscription-Title");
         string metadataText=Base64Text.TryDecodeUtf8(body,out var decoded)?decoded:body;
-        LastInfo[source.Id]=SubscriptionInfoParser.Parse(parsed.Select(s=>s.Name).Concat(metadataText.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Where(line=>!line.Contains("://"))),header);
+        System.Net.Http.Headers.ContentDispositionHeaderValue.TryParse(HeaderValue(response, "Content-Disposition"), out var disposition);
+        string? fileName = disposition?.FileNameStar ?? disposition?.FileName;
+        LastInfo[source.Id]=SubscriptionInfoParser.Parse(parsed.Select(s=>s.Name).Concat(metadataText.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Where(line=>!line.Contains("://"))),header,profileTitle:profileTitle,fileName:fileName);
 		return parsed;
 	}
+
+    private static string? HeaderValue(HttpResponseMessage response, string name)
+    {
+        if (response.Headers.TryGetValues(name, out var values)) return string.Join(" ", values);
+        if (response.Content.Headers.TryGetValues(name, out values)) return string.Join(" ", values);
+        return null;
+    }
 
 	private IReadOnlyList<VpnServer> ParseText(string text)
 	{
@@ -183,7 +194,7 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 		List<SubscriptionSource> enabled = Sources.Where((SubscriptionSource s) => s.IsEnabled).ToList();
         var kept = BelongingTo(cached, enabled.Where(s => s.Kind == SubscriptionKind.Url).ToArray()).ToList();
         foreach (var source in enabled.Where(s => s.Kind == SubscriptionKind.Manual))
-            kept.AddRange(ParseText(source.Value).Select(server => server with { Id = Qualify(server.Id, source.Id) }));
+            kept.AddRange(ParseText(source.Value).Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
 		_logger.Log(LogLevel.Information, $"Showing {kept.Count} saved configurations while the subscriptions refresh.");
 		return Adopt(kept.DistinctBy(s => s.Id, StringComparer.Ordinal).ToArray());
 	}

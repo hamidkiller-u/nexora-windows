@@ -33,7 +33,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Nexora.App.GeoIp.ipv4-country.bin.gz" />
-    <EmbeddedResource Include="Nexora.App.GeoIp.ipv4-country.bin.gz" LogicalName="Nexora.App.GeoIp.ipv4-country.bin.gz" />
+    <EmbeddedResource Include="Nexora.App.GeoIp.ipv4-country.bin.gz" LogicalName="Nexora.App.GeoIp.ipv4-country.bin.gz" WithCulture="false" />
     <ApplicationDefinition Remove="Nexora.App\App.xaml" />
     <ApplicationDefinition Include="Nexora.App\App.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="app.xaml" />
     <Page Remove="Nexora.App.Views\AddSourceWindow.xaml" />

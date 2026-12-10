@@ -72,6 +72,32 @@ internal static class SelectionUiChecks
             "Subscription chips count usable configs and exclude account counters and service notices");
         dashboard.SelectSourceCommand.Execute(manual.Id);
         check(!dashboard.HasSubscriptionCards,"Manual configuration groups hide the subscription card");
+        var tray = dashboard.TrayState();
+        check(tray.Groups.Any(g => g.Name == source.Name && g.Servers.Any(s => s.Id == subRow.Server.Id)) &&
+            tray.Groups.Any(g => g.Name == manual.Name) && tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == a.Id),
+            "Tray includes every subscription and personal configs regardless of the visible source filter");
+        check(!tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == notice.Server.Id || s.Id == summary.Server.Id),
+            "Tray excludes subscription metadata and service notices from connectable servers");
+        for (int i = 1; i <= 65; i++) rows.Add(new ServerRowViewModel(a with { Id = "tray-page-" + i, Name = "Server " + i }) { SourceId = manual.Id });
+        var previousContext = SynchronizationContext.Current;
+        using (var presence = new TrayPresence(logger) { StateProvider = dashboard.TrayState })
+        {
+            string? requestedServer = null, requestedMode = null;
+            presence.ServerRequested += (_, id) => requestedServer = id;
+            presence.ModeRequested += (_, mode) => requestedMode = mode;
+            typeof(TrayPresence).GetMethod("Populate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(presence, null);
+            var menu = (System.Windows.Forms.ToolStripMenuItem)typeof(TrayPresence).GetField("_serversItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(presence)!;
+            var group = menu.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == manual.Name);
+            var pages = group.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
+            pages[2].DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Last().PerformClick();
+            check(pages.Length == 3 && requestedServer == "tray-page-65", "Tray pages preserve access to configurations beyond the first thirty");
+            var modes = (System.Windows.Forms.ToolStripMenuItem)typeof(TrayPresence).GetField("_modeItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(presence)!;
+            var choices = modes.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
+            choices[1].PerformClick();
+            check(choices.Length == 2 && choices[0].Checked && !choices[1].Checked && requestedMode == "tun",
+                "Tray exposes checked proxy/whole-system choices and sends the selected mode");
+        }
+        SynchronizationContext.SetSynchronizationContext(previousContext);
         dashboard.SelectSourceCommand.Execute(null);
         settings.TranslateServerNames=true;
         int beforeLanguage = restarts;
@@ -87,6 +113,17 @@ internal static class SelectionUiChecks
         dashboard.SelectedServer = new ServerRowViewModel(b);
         check(engine.Started == 1 && manager.Snapshot.Server?.Id == a.Id && engine.IsRunning, "Selecting a different server preserves the active tunnel");
         check(dashboard.SelectedServer.Server.Id == b.Id && dashboard.ConnectButtonText == Nexora.App.Localization.Strings.Get("Transfer.ConnectSelected"), "Selected server and connected server stay separate with an explicit connection action");
+        dashboard.ToggleFromTrayAsync().GetAwaiter().GetResult();
+        check(manager.State == ConnectionState.Disconnected && engine.Started == 1,
+            "Tray Disconnect stops the active server even when a different server is selected");
+        dashboard.State = ConnectionState.Disconnected;
+        dashboard.ConnectFromTrayAsync(subRow.Server.Id).GetAwaiter().GetResult();
+        check(manager.Snapshot.Server?.Id == subRow.Server.Id && dashboard.SelectedSourceId == source.Id,
+            "Tray connects a server from a different subscription and selects that subscription");
+        int beforeTrayConnect = engine.Started;
+        dashboard.State = ConnectionState.Connected;
+        dashboard.ConnectFromTrayAsync(subRow.Server.Id).GetAwaiter().GetResult();
+        check(engine.Started == beforeTrayConnect, "Choosing the already connected tray server does not reconnect");
         manager.DisconnectAsync(default).GetAwaiter().GetResult();
         manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }

@@ -1,130 +1,186 @@
 {
-  "version": "0.9.12",
+  "version": "0.9.18",
   "mandatory": true,
-  "notes": "اصلاح افزودن فوری کانفیگ بدون دریافت مجدد ساب‌ها، شمارنده سرورها، ترجمه آروان و سرویس‌دهنده‌ها با حفظ شناسه کانال، نمایش روز و ساعت و دقیقه، بهبود شناسایی کانفیگ و اتصال مجدد. به‌روزرسانی فقط فایل‌های تغییرکرده را دریافت می‌کند.",
+  "notes": "اصلاح ترتیب پینگ، ورود کانفیگ و WireGuard، اتصال مجدد، نمایش آی‌پی، ترجمه و نصب امن. تنظیمات حفظ می‌شوند. نسخهٔ ۰.۹.۳ ابتدا از پل سازگار ۰.۹.۱۲ و سپس از آپدیت نهایی استفاده می‌کند.",
   "deltas": [
     {
       "fromVersion": "0.9.10",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.10-to-0.9.12-x64.zip",
-      "sha256": "b882db99d0ed2523334fa0f0ab106b24b3634e7343c45971b508d9fc451db9b8",
-      "size": 1554989
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.10-to-0.9.18-x64.zip",
+      "sha256": "cff330db79d1361b5a7aa63053a16b0d114152304b7f8a0e0da90096ffe4a5a3",
+      "size": 3825921
     },
     {
       "fromVersion": "0.9.10",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.10-to-0.9.12-x86.zip",
-      "sha256": "95cfc13e22136158fba0c16fbe37aa59d2163dd296b375cbcdecab269450908c",
-      "size": 1555001
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.10-to-0.9.18-x86.zip",
+      "sha256": "ea0b01f659e1d170fdce774ef75c8ec4645eb15a1b85467217e5c90d97778cc0",
+      "size": 3812149
     },
     {
       "fromVersion": "0.9.11",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.11-to-0.9.12-x64.zip",
-      "sha256": "ca4e6d6000fca4f4d1b9d31319dc93f552aecceb29a8cec7d63f6b6d84753018",
-      "size": 1555099
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.11-to-0.9.18-x64.zip",
+      "sha256": "553adbadf479a6d63b9a15c922847194ecdea5de71dc5f877f26343ff8751ca6",
+      "size": 3826144
     },
     {
       "fromVersion": "0.9.11",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.11-to-0.9.12-x86.zip",
-      "sha256": "44307b1143c3110d6e9f5c244c83eece2de289a79fa0f09fa198a9206a5daf7a",
-      "size": 1555104
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.11-to-0.9.18-x86.zip",
+      "sha256": "2d4a2fab365fb4d5463d98f6f227a90e35bd970549b21d1795dceca519958ff8",
+      "size": 3812372
+    },
+    {
+      "fromVersion": "0.9.12",
+      "architecture": "x64",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.12-to-0.9.18-x64.zip",
+      "sha256": "f93b6a77c5dcd814c5e89975bb0a226e0256f6de101bc30813e740d9528164cb",
+      "size": 3826361
+    },
+    {
+      "fromVersion": "0.9.12",
+      "architecture": "x86",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.12-to-0.9.18-x86.zip",
+      "sha256": "9fd58820523b43b823622f78ded8c0a81ee3e536ee2bb68da7ea1e184fc1a627",
+      "size": 3812577
+    },
+    {
+      "fromVersion": "0.9.13",
+      "architecture": "x64",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.13-to-0.9.18-x64.zip",
+      "sha256": "dba1b3284701c2a274ad9fa8dce43f51448b260c4bac1fa5f800b6db738a98c9",
+      "size": 3819391
+    },
+    {
+      "fromVersion": "0.9.13",
+      "architecture": "x86",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.13-to-0.9.18-x86.zip",
+      "sha256": "2818e03e080f2314efeac0f172e6211368580de642a26994a443fbc08d7a123a",
+      "size": 3805605
+    },
+    {
+      "fromVersion": "0.9.15",
+      "architecture": "x64",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.15-to-0.9.18-x64.zip",
+      "sha256": "bfb42dd5521cfba0e6b3560e1a975f4ef3c61916879ca5e4f954fbfeb71e019d",
+      "size": 3819570
+    },
+    {
+      "fromVersion": "0.9.15",
+      "architecture": "x86",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.15-to-0.9.18-x86.zip",
+      "sha256": "bfb00432134a9f1b29667f1fde0d51276d8ab25620971f9500568b8c416e958f",
+      "size": 3805788
+    },
+    {
+      "fromVersion": "0.9.17",
+      "architecture": "x64",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.17-to-0.9.18-x64.zip",
+      "sha256": "fda8738bef02ad0cdf10053106ce82bb1adda5d09714a3e4dc6e109d485b7714",
+      "size": 3819754
+    },
+    {
+      "fromVersion": "0.9.17",
+      "architecture": "x86",
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.17-to-0.9.18-x86.zip",
+      "sha256": "51117fddcdda038bb14d1511052008104bd625ec2624b6452894020063b63059",
+      "size": 3805973
     },
     {
       "fromVersion": "0.9.4",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.12-x64.zip",
-      "sha256": "793d13536476b31c95e79bc3367e88ab58cff4dc76ed74cc25b32279ad0d372a",
-      "size": 1554349
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.18-x64.zip",
+      "sha256": "8fb7767abce65674e5f5ec63268b61f93e0ab464984a8d83d822bb37369257ee",
+      "size": 3824612
     },
     {
       "fromVersion": "0.9.4",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.12-x86.zip",
-      "sha256": "fdd28263b108698f71752160a719508b9724d222b0f0e6c2f1de6ab95b245b14",
-      "size": 1554359
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.4-to-0.9.18-x86.zip",
+      "sha256": "a284376b2811af0e38de605f5362f99ac8f3024c53cd4df744d3f73aab54c1ec",
+      "size": 3810842
     },
     {
       "fromVersion": "0.9.5",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.12-x64.zip",
-      "sha256": "3acbca5785b14b0dfe2e3b5c737b0acc4b3ee6ef938b7d587a2c6ee2e63c19b3",
-      "size": 1554458
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.18-x64.zip",
+      "sha256": "ac11510fd87f2c55d65a6d739ba1c9ff8aef33cea93c0a1f8c7e0b9d53f181d9",
+      "size": 3824835
     },
     {
       "fromVersion": "0.9.5",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.12-x86.zip",
-      "sha256": "f6cac9ef3cc176e24a824096f6e1105302266933156c8974f00eec9bdc60c138",
-      "size": 1554467
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.5-to-0.9.18-x86.zip",
+      "sha256": "55ab2ca5adad337fbb7047144dea570c3a8c6633721bc51fb10d5129aa35d1c2",
+      "size": 3811063
     },
     {
       "fromVersion": "0.9.6",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.12-x64.zip",
-      "sha256": "bad3002338782c848905628d62ad02649efc7bd694ff0409d2b8ea1afaacd41d",
-      "size": 1554562
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.18-x64.zip",
+      "sha256": "dfebbb17a9907d8b99a1d85ddac2fe94dc7c688a8d6ee364d100b48dbef8d125",
+      "size": 3825058
     },
     {
       "fromVersion": "0.9.6",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.12-x86.zip",
-      "sha256": "a3fe454f34f803bf847550bcf62f14cf21df041ee80fca199950c55d357c8f97",
-      "size": 1554572
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.6-to-0.9.18-x86.zip",
+      "sha256": "fce4795b73213b65c4b129dae228d7c0c3b82a2b9d24d08562ad15f64b0ff61e",
+      "size": 3811283
     },
     {
       "fromVersion": "0.9.7",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.7-to-0.9.12-x64.zip",
-      "sha256": "16a7350eceb5bf9e4d5ee45e8096b4b808171136efcbca30734a5218b1628009",
-      "size": 1554674
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.7-to-0.9.18-x64.zip",
+      "sha256": "9d3be71c679246ad08e87444837e5078f352e04cd3d0a0f9cc1812f25c5abf38",
+      "size": 3825274
     },
     {
       "fromVersion": "0.9.7",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.7-to-0.9.12-x86.zip",
-      "sha256": "5b1e4702a9fd7b25891b3fabdb97a4e3b6ae45804e2237ef8f06d9a1fd09ee69",
-      "size": 1554678
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.7-to-0.9.18-x86.zip",
+      "sha256": "ca0a65d57f31e40975d3db072207e2704f1fa1eac87107a83dea44d93f4d673c",
+      "size": 3811496
     },
     {
       "fromVersion": "0.9.8",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.8-to-0.9.12-x64.zip",
-      "sha256": "75946f08cb8b2aca0dbc051ea422e4a51594cf63c700ef3cd1b08d87ecc2c87d",
-      "size": 1554783
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.8-to-0.9.18-x64.zip",
+      "sha256": "e51a2cf89892af7cd590b6264ba373a4f68b9443f8141f0faa4058dc6827e08e",
+      "size": 3825487
     },
     {
       "fromVersion": "0.9.8",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.8-to-0.9.12-x86.zip",
-      "sha256": "4f8012656c01d25a0695bb7e911b2a32ee130ac7e6ad3e434167a9ad36c852e7",
-      "size": 1554791
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.8-to-0.9.18-x86.zip",
+      "sha256": "831e78f55728bc73f6dc99a14ee3ddea3a49a6bb50be6a1d578fd6d98ccbd236",
+      "size": 3811711
     },
     {
       "fromVersion": "0.9.9",
       "architecture": "x64",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.9-to-0.9.12-x64.zip",
-      "sha256": "7e9c5fdedf9f0688c90195808291ba674352c1e592a6013831471892af225464",
-      "size": 1554891
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.9-to-0.9.18-x64.zip",
+      "sha256": "df897226d103dd21f571c138026e4343460f34d5052a72f0f9503c564cde3fdd",
+      "size": 3825705
     },
     {
       "fromVersion": "0.9.9",
       "architecture": "x86",
-      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.9-to-0.9.12-x86.zip",
-      "sha256": "8386b8ca9dab89e38d346abb67acf38418f0104647cd07074bd9e7759c4a6edd",
-      "size": 1554893
+      "url": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.9-to-0.9.18-x86.zip",
+      "sha256": "69b2c52c08e4bd4431764529191261ff78c93b2a89df5ce98e3d816be85bc1d5",
+      "size": 3811927
     }
   ],
-  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.12-x64.exe",
-  "sha256X64": "0946793d7b8eaafcd7b9add4950e1697f51f7a892a455d17ae552e19ac3e33ec",
-  "sizeX64": 107948032,
-  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.12-x86.exe",
-  "sha256X86": "c009bca2b1282003430436d0de5723f1bbf741abd89ed4a622411d36d062e51b",
-  "sizeX86": 101853184,
-  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.12-x64.exe",
-  "sha256": "0946793d7b8eaafcd7b9add4950e1697f51f7a892a455d17ae552e19ac3e33ec",
-  "size": 107948032,
+  "urlX64": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.18-x64.exe",
+  "sha256X64": "2a5ad8a616233a0797a0728bfa806bb8439634bec024a7c0f153a789a271677c",
+  "sizeX64": 113103360,
+  "urlX86": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.18-x86.exe",
+  "sha256X86": "245dd24593fb957ef617da3dc42da000823bb5980a019eac892bc4359ccc2366",
+  "sizeX86": 106511360,
+  "url": "https://hamidgogoli.ir/downloads/Nexora-Setup-0.9.18-x64.exe",
+  "sha256": "2a5ad8a616233a0797a0728bfa806bb8439634bec024a7c0f153a789a271677c",
+  "size": 113103360,
   "appUrl": "https://hamidgogoli.ir/downloads/Nexora-Windows-Update-0.9.3-to-0.9.12-any.zip",
   "appSha256": "6f500f60d7643df9d5f21dd636c42f95b7f9dd41a5315e7603a449a4ee5ef540",
   "appSize": 1546018

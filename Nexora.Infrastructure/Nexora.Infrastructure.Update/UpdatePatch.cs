@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -33,6 +33,7 @@ public static class UpdatePatch
 
     public static string SafePath(string root, string relative)
     {
+        if (string.IsNullOrWhiteSpace(relative)) throw new InvalidDataException("Missing update path.");
         var parts = relative.Replace('\\', '/').Split('/');
         if (parts.Length == 0 || parts.Any(p => string.IsNullOrWhiteSpace(p) || p is "." or ".." ||
             p.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0 || p.EndsWith('.') || p.EndsWith(' ')) ||
@@ -61,7 +62,7 @@ public static class UpdatePatch
         if (metadata.Length > 2 * 1024 * 1024) throw new InvalidDataException("Oversized update metadata.");
         using var input = metadata.Open();
         var patch = JsonSerializer.Deserialize<PatchMetadata>(input, JsonOptions) ?? throw new InvalidDataException("Invalid update metadata.");
-        if (patch.Format != 1 || patch.Files.Length == 0 || patch.Files.Length > 4096 ||
+        if (patch.Format != 1 || patch.Files == null || patch.Files.Length == 0 || patch.Files.Length > 4096 ||
             !Version.TryParse(patch.FromVersion, out var from) || !Version.TryParse(patch.Version, out var to) ||
             !SameVersion(from, running) || to <= from || (expectedVersion != null && !SameVersion(to, Version.Parse(expectedVersion))) ||
             (patch.Architecture != "any" && patch.Architecture != ((is64Bit ?? Environment.Is64BitProcess) ? "x64" : "x86")))
@@ -75,6 +76,9 @@ public static class UpdatePatch
         var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { MetadataName };
         foreach (var file in patch.Files)
         {
+            if (file == null || string.IsNullOrWhiteSpace(file.Path) || file.PreviousHashes == null ||
+                file.PreviousHashes.Any(h => h == null || h.Length != 64 || !h.All(Uri.IsHexDigit)))
+                throw new InvalidDataException("Invalid patch file metadata.");
             string relative = file.Path.Replace('\\', '/');
             string target = SafePath(installedFolder, relative);
             if (relative.Equals(MetadataName, StringComparison.OrdinalIgnoreCase) || !listed.Add(relative))
@@ -92,7 +96,7 @@ public static class UpdatePatch
                 if (entries.ContainsKey(relative)) throw new InvalidDataException("A deletion contains unexpected payload.");
                 continue;
             }
-            if (file.Size < 0 || file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit) ||
+            if (file.Size < 0 || file.Sha256 is not { Length: 64 } || !file.Sha256.All(Uri.IsHexDigit) ||
                 !entries.TryGetValue(relative, out var data) || data.Length != file.Size)
                 throw new InvalidDataException("Incomplete patch payload.");
             using var stream = data.Open();

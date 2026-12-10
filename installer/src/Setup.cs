@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -132,7 +132,7 @@ namespace NexoraSetup
         public const string AppName = "Nexora";
         public const string ExeName = "nexora.exe";
         public const string PayloadResource = "payload.zip";
-        public const string AppVersion = "0.9.12";
+        public const string AppVersion = "0.9.18";
         public const string Publisher = "Nexora";
 
         public static string AppDir(Options o) { return Path.Combine(o.Dir, "app"); }
@@ -142,17 +142,9 @@ namespace NexoraSetup
         public static int Install(Options o, Action<int, string> report)
         {
             Log.Write("install target: " + o.Dir);
-            Report(report, 1, "Closing running instances");
-            KillRunning(o);
-            if (Directory.Exists(AppDir(o)))
-            {
-                Report(report, 2, "Removing previous version");
-                DeleteTree(AppDir(o));
-            }
             try
             {
                 Directory.CreateDirectory(o.Dir);
-                Directory.CreateDirectory(AppDir(o));
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -160,9 +152,22 @@ namespace NexoraSetup
             }
             EnsureWritable(o.Dir);
 
-            Report(report, 4, "Extracting application files");
-            int files = Extract(o, report);
-            Log.Write("extracted entries: " + files);
+            // Extraction/disk failures must not destroy the installed working version.
+            string staged = Path.Combine(o.Dir, "app-staging-" + Guid.NewGuid().ToString("N"));
+            string backup = Path.Combine(o.Dir, "app-previous-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Report(report, 4, "Preparing application files");
+                Directory.CreateDirectory(staged);
+                int files = ExtractInto(staged, report);
+                ValidatePayload(staged);
+                Log.Write("extracted entries: " + files);
+                Report(report, 93, "Closing running instances and applying update");
+                KillRunning(o);
+                ReplaceApp(AppDir(o), staged, backup);
+            }
+            finally { DeleteTree(staged); }
+            DeleteTree(backup);
 
             Report(report, 94, "Creating shortcuts");
             Shortcuts.Create(o);
@@ -200,7 +205,33 @@ namespace NexoraSetup
 
         public static int Extract(Options o, Action<int, string> report)
         {
-            string target = AppDir(o);
+            return ExtractInto(AppDir(o), report);
+        }
+
+        public static void ReplaceApp(string current, string staged, string backup)
+        {
+            bool moved = false;
+            if (Directory.Exists(current)) { Directory.Move(current, backup); moved = true; }
+            try { Directory.Move(staged, current); }
+            catch
+            {
+                if (moved) Directory.Move(backup, current);
+                throw;
+            }
+        }
+
+        public static void ValidatePayload(string target)
+        {
+            foreach (string name in new[] { "nexora.exe", "nexora.dll", "Nexora.Core.dll", "Nexora.Infrastructure.dll", "hostfxr.dll", "coreclr.dll", "config/branding.json", "singbox/sing-box.exe", "xray/xray.exe", "dnstt/dnstt-client.exe" })
+                if (!File.Exists(Path.Combine(target, name.Replace('/', Path.DirectorySeparatorChar))))
+                    throw new InvalidDataException("Incomplete application payload: " + name);
+            foreach (string name in new[] { "nexora.dll", "Nexora.Core.dll", "Nexora.Infrastructure.dll" })
+                if (FileVersionInfo.GetVersionInfo(Path.Combine(target, name)).ProductVersion != AppVersion)
+                    throw new InvalidDataException("Application payload version mismatch: " + name);
+        }
+
+        public static int ExtractInto(string target, Action<int, string> report)
+        {
             Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadResource);
             if (res == null) throw new InvalidOperationException("installer payload is missing");
             int done = 0;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -11,6 +11,7 @@ using Nexora.App.Localization;
 using Nexora.App.Services;
 using Nexora.Core.Abstractions;
 using Nexora.Core.Configuration;
+using Nexora.Core.Parsing;
 using Nexora.Core.Vpn;
 
 namespace Nexora.App.ViewModels;
@@ -86,10 +87,21 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
     /// <summary>Import one transfer in a single settings update and refresh, preserving named groups.</summary>
     public async Task<int> ImportSyncAsync(IReadOnlyList<MobileSyncEntry> entries, MobileSyncFeatures? features = null, bool notify = true)
     {
+        var validated = entries.Select(entry => {
+            string value = entry.Value.Trim();
+            if (entry.IsSubscription)
+            {
+                if (!QrImportService.IsSubscriptionUrl(value)) throw new FormatException("Invalid subscription URL.");
+                return entry with { Value = value };
+            }
+            var configs = ConfigTextExtractor.Extract(value);
+            if (configs.Links.Count == 0 || configs.Rejected.Count > 0) throw new FormatException("Invalid configuration group.");
+            return entry with { Value = string.Join(Environment.NewLine, configs.Links) };
+        }).ToArray();
         int added = 0;
         var updated = await _settingsCoordinator.UpdateAsync(current => {
             var sources = current.Subscriptions.ToList();
-            foreach (var entry in entries)
+            foreach (var entry in validated)
             {
                 string value = entry.Value.Trim();
                 if (entry.IsSubscription)
@@ -107,7 +119,7 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
                 foreach (string link in value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                     if (seen.Add(link.Trim())) { lines.Add(link.Trim()); added++; }
                 if (lines.Count == 0) continue;
-                target = target with { Value = string.Join(Environment.NewLine, lines) };
+                target = target with { Value = string.Join(Environment.NewLine, lines), ServerCount = lines.Count };
                 if (index < 0) sources.Add(target); else sources[index] = target;
             }
             var filter = current.ContentFilter;
@@ -140,17 +152,24 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		{
 			return Strings.Get("Subs.Empty");
 		}
-		if (_settingsCoordinator.Current.Subscriptions.Any((SubscriptionSource s) => string.Equals(s.Value.Trim(), text, StringComparison.OrdinalIgnoreCase)))
+		if (_settingsCoordinator.Current.Subscriptions.Any((SubscriptionSource s) => string.Equals(s.Value.Trim(), text, StringComparison.Ordinal)))
 		{
 			return Strings.Get("Subs.Duplicate");
 		}
 		SubscriptionKind kind = SubscriptionSource.Classify(text);
-		string chosenName = (string.IsNullOrWhiteSpace(name) ? _settingsCoordinator.Current.NextSubscriptionName(Strings.Get("Subs.DefaultName")) : name.Trim());
+        if (kind == SubscriptionKind.Manual)
+        {
+            var configs = ConfigTextExtractor.Extract(text);
+            if (configs.Links.Count == 0 || configs.Rejected.Count > 0) return Strings.Get("Subs.ImportUnknown");
+            text = string.Join(Environment.NewLine, configs.Links);
+        }
+		string chosenName = (string.IsNullOrWhiteSpace(name) ? _settingsCoordinator.Current.NextSubscriptionName(Strings.Get(kind == SubscriptionKind.Url ? "Subs.DefaultName" : "Group.DefaultName")) : name.Trim());
 		SubscriptionSource source = new SubscriptionSource
 		{
 			Name = chosenName,
 			Value = text,
-			Kind = kind
+			Kind = kind,
+            ServerCount = kind == SubscriptionKind.Manual ? ConfigTextExtractor.Extract(text).Links.Count : 0
 		};
 		await _settingsCoordinator.UpdateAsync((AppSettings current) =>
 		{
@@ -182,6 +201,13 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		{
 			return Strings.Get("Subs.Empty");
 		}
+        var kind = SubscriptionSource.Classify(text);
+        if (kind == SubscriptionKind.Manual)
+        {
+            var configs = ConfigTextExtractor.Extract(text);
+            if (configs.Links.Count == 0 || configs.Rejected.Count > 0) return Strings.Get("Subs.ImportUnknown");
+            text = string.Join(Environment.NewLine, configs.Links);
+        }
 		string chosenName = ((!string.IsNullOrWhiteSpace(name)) ? name.Trim() : (_settingsCoordinator.Current.Subscriptions.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Id, sourceId, StringComparison.Ordinal))?.Name ?? Strings.Get("Subs.DefaultName")));
 		SubscriptionSource subscriptionSource = (await _settingsCoordinator.UpdateAsync((AppSettings current) =>
 		{
@@ -191,7 +217,10 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 			{
 				Value = text,
 				Name = chosenName,
-				Kind = SubscriptionSource.Classify(text)
+				Kind = kind,
+                Info = x.Value == text && x.Kind == kind ? x.Info : null,
+                LastUpdatedUtc = x.Value == text && x.Kind == kind ? x.LastUpdatedUtc : null,
+                ServerCount = x.Value == text && x.Kind == kind ? x.ServerCount : kind == SubscriptionKind.Manual ? ConfigTextExtractor.Extract(text).Links.Count : 0
 			}));
 			appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list) };
 			return appSettings;
@@ -217,6 +246,8 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
     {
         var incoming = links.Select(s => s.Trim()).Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         if (incoming.Length == 0) throw new ArgumentException("The batch contains no configurations.", nameof(links));
+        if (incoming.Any(link => link.Contains('\n') || link.Contains('\r') || !ShareLinkParser.TryParse(link, out _, out _)))
+            throw new FormatException("The batch contains an invalid configuration.");
         ManualGroupImportResult? result = null;
         var updated = await _settingsCoordinator.UpdateAsync(current => {
             var sources = current.Subscriptions.ToList();

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -174,9 +174,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private int _exitGeneration;
     private DateTimeOffset _exitFetchedAt = DateTimeOffset.MinValue;
 
-	private static readonly TimeSpan RetryExitAfter = TimeSpan.FromSeconds(3L);
+	private static readonly TimeSpan RetryExitAfter = TimeSpan.FromSeconds(15L);
 
-	private static readonly TimeSpan RecheckExitAfter = TimeSpan.FromSeconds(10L);
+	private static readonly TimeSpan RecheckExitAfter = TimeSpan.FromSeconds(60L);
 
 	[ObservableProperty]
 	private bool _routeIranDirect;
@@ -625,11 +625,29 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
+    private bool _useOriginalServerOrder;
+    public int SelectedSortIndex
+    {
+        get => UseCustomOrder || _useOriginalServerOrder ? 4 : SortByName ? (SortDescending ? 3 : 2) : (SortDescending ? 1 : 0);
+        set
+        {
+            if (value == SelectedSortIndex || value < 0 || value > 4) return;
+            SortByCommand.Execute(new[] { "ping-asc", "ping-desc", "name-asc", "name-desc", "original" }[value]);
+        }
+    }
+
+    private void RaiseSortState()
+    {
+        OnPropertyChanged(nameof(SelectedSortIndex));
+        OnPropertyChanged(nameof(NameSortGlyph));
+        OnPropertyChanged(nameof(PingSortGlyph));
+    }
+
 	public string NameSortGlyph
 	{
 		get
 		{
-			if (!SortByName)
+			if (!SortByName || UseCustomOrder || _useOriginalServerOrder)
 			{
 				return string.Empty;
 			}
@@ -645,7 +663,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		get
 		{
-			if (!SortByName)
+			if (!SortByName && !UseCustomOrder && !_useOriginalServerOrder)
 			{
 				if (!SortDescending)
 				{
@@ -2011,6 +2029,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UseCustomOrder);
 				_useCustomOrder = value;
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UseCustomOrder);
+                RaiseSortState();
 			}
 		}
 	}
@@ -2334,11 +2353,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		_health = health;
 		_settingsCoordinator = settingsCoordinator;
 		_logger = logger;
+        _exitLookup = new ExitAddressCheck(logger).QueryAsync;
 		Settings = settings;
 		Settings.Dashboard = this;
 		Subscriptions = subscriptions;
 		ServerView = CollectionViewSource.GetDefaultView(Servers);
-		ServerView.GroupDescriptions.Add(new PropertyGroupDescription("GroupName"));
+        // Keep one globally ordered list; favorite groups can override numeric ping order.
 		NavIndex = 0;
 		foreach (NavEntryViewModel navEntry in NavEntries)
 		{
@@ -2718,6 +2738,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	}
 
     private CancellationTokenSource? _exitCts;
+    private Func<int, CancellationToken, Task<ExitAddress>> _exitLookup;
+    private bool _exitNetworkRefreshPending;
+    private string? _lastConnectedServerId;
     private async Task CheckExitAddressAsync(bool restart = false)
     {
         if (_disposed || (IsCheckingExit && !restart)) return;
@@ -2728,19 +2751,22 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         IsCheckingExit = true;
         try
         {
-            int port = IsConnected && !Settings.IsTunMode ? _settings.HttpPort : 0;
-            var result = await new ExitAddressCheck(_logger).QueryAsync(port, cts.Token);
+            int port = IsConnected && _connection.Snapshot.Mode == TunnelMode.SystemProxy ? _settings.HttpPort : 0;
+            var connection = _connection.Snapshot;
+            var result = await _exitLookup(port, cts.Token).WaitAsync(cts.Token);
             if (generation != _exitGeneration || _disposed) return;
+            if (!result.IsKnown) return;
             bool changed = !string.Equals(ExitAddress, result.Address, StringComparison.Ordinal);
             ExitAddress = result.Address;
-            ExitCountry = result.CountryCode.Length > 0 ? result.CountryCode : IpCountryLookup.Resolve(result.Address) ?? "";
+            ExitCountry = Countries.DisplayName(result.CountryCode.Length > 0 ? result.CountryCode : IpCountryLookup.Resolve(result.Address));
             if (changed && result.IsKnown) ExitAddressReplaced?.Invoke(this, EventArgs.Empty);
+            if (connection.State == ConnectionState.Connected && connection.Server != null)
+                _connection.ConfirmInternetAccess(connection.Server.Id, connection.Mode);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception)
         {
             _logger.Log(LogLevel.Debug, "The exit address could not be checked.", exception);
-            if (generation == _exitGeneration) { ExitAddress = ""; ExitCountry = ""; }
         }
         finally
         {
@@ -2784,43 +2810,65 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     {
         Application.Current?.Dispatcher.BeginInvoke(new Action(() => {
             if (_disposed || State is not (ConnectionState.Connected or ConnectionState.Disconnected or ConnectionState.Faulted)) return;
-            ExitAddress = ""; ExitCountry = "";
-            _ = CheckExitAddressAsync(true);
+            _ = RefreshExitAfterNetworkChangeAsync();
         }));
     }
 
-	public (bool Connected, string ServerName, IReadOnlyList<(string Id, string Name)> Servers) TrayState()
+    private async Task RefreshExitAfterNetworkChangeAsync()
+    {
+        if (_disposed || _exitNetworkRefreshPending) return;
+        _exitNetworkRefreshPending = true;
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1500));
+            if (!_disposed && State is ConnectionState.Connected or ConnectionState.Disconnected or ConnectionState.Faulted)
+                await CheckExitAddressAsync();
+        }
+        finally { _exitNetworkRefreshPending = false; }
+    }
+
+	public TrayMenuState TrayState()
 	{
-		bool isConnected = IsConnected;
-		string currentServerText = CurrentServerText;
-		List<(string, string)> list = new List<(string, string)>();
-		list.AddRange(from r in Servers.Where((ServerRowViewModel r) => r.IsLocation).Take(30)
-			select (Id: r.Server.Id, Name: r.Name));
-		return (Connected: isConnected, ServerName: currentServerText, Servers: new _003C_003Ez__ReadOnlyList<(string, string)>(list));
+		string? activeId = IsConnected ? _connection.Snapshot.Server?.Id : null;
+		TrayServer Entry(ServerRowViewModel r) => new(r.Server.Id, r.Name, r.Server.Id == activeId);
+		var sources = EditionSources.Where(s => s.IsEnabled).ToArray();
+		var groups = sources.Select(s => new TrayGroup(s.Name,
+			_allRows.Where(r => r.IsLocation && r.SourceId == s.Id).Select(Entry).ToArray())).ToList();
+		var sourceIds = EditionSources.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+		var personal = _allRows.Where(r => r.IsLocation && (r.SourceId == null || !sourceIds.Contains(r.SourceId))).Select(Entry).ToArray();
+		if (personal.Length > 0) groups.Add(new TrayGroup(Strings.Get("Tray.Personal"), personal));
+		return new(IsConnected, CurrentServerText, IsBusyConnecting || State == ConnectionState.Disconnecting, Settings.IsTunMode, groups);
 	}
 
 	public async Task ConnectFromTrayAsync(string serverId)
 	{
-		ServerRowViewModel row = Servers.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, serverId, StringComparison.Ordinal));
+		if (IsBusyConnecting || State == ConnectionState.Disconnecting) return;
+		ServerRowViewModel row = _allRows.FirstOrDefault(r => r.IsLocation && string.Equals(r.Server.Id, serverId, StringComparison.Ordinal));
 		if (row == null)
 		{
 			return;
 		}
 		if (IsConnected)
 		{
+			if (_connection.Snapshot.Server?.Id == serverId) return;
 			if (!ConfirmSwitching())
 			{
 				return;
 			}
 			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
 		}
+		SelectSource(row.SourceId);
 		SelectedServer = row;
 		await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
 	}
 
-	public Task ToggleFromTrayAsync()
+	public async Task ToggleFromTrayAsync()
 	{
-		return ToggleConnectionAsync();
+		if (IsConnected)
+		{
+			if (ConfirmStopping()) await _connection.DisconnectAsync(CancellationToken.None);
+		}
+		else await ToggleConnectionAsync();
 	}
 
 	private async Task FailoverAsync()
@@ -3188,6 +3236,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		RouteIranDirect = _settings.RouteIranDirect;
 		FailoverEnabled = _settings.FailoverEnabled;
 		KillSwitch = _settings.KillSwitch;
+		_useOriginalServerOrder = _settings.UseOriginalServerOrder;
 		SortByName = _settings.SortServersByName;
 		SortDescending = _settings.SortDescending;
 		NavRailPinned = _settings.NavRailPinned;
@@ -3198,6 +3247,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			allRow.IsFavourite = hashSet.Contains(allRow.Server.Id);
 		}
 		UseCustomOrder = _settings.UseCustomOrder;
+        RaiseSortState();
 		ApplyButtonAppearance(_settings);
 		UpdateShareAddress();
 		ConfigureAutoUpdate();
@@ -3364,7 +3414,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				ErrorMessage = Strings.Get(IsSubscription ? "Error.EmptySubscription" : "Error.EmptyOwnSources");
 				return;
 			}
-			await Subscriptions.RecordCountsAsync(provider.LastCounts.Where(p => loadedIds.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value), provider.LastInfo.Where(p => loadedIds.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value)).ConfigureAwait(continueOnCapturedContext: true);
+			await Subscriptions.RecordCountsAsync(provider.LastCounts.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value), provider.LastInfo.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value)).ConfigureAwait(continueOnCapturedContext: true);
             if (provider.LastFailures.Count > 0)
                 ErrorMessage = Strings.Format("Subs.RefreshPartial", provider.LastFailures.Count);
 
@@ -3514,7 +3564,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				_logger.Log(LogLevel.Warning, $"Connect refused: the connection is in state {State}, which does not accept one.");
 				return;
 			}
-			VpnServer vpnServer = SelectedServer?.Server;
+			var target = ResolveConnectionRow();
+            if (target != null && SelectedServer != target)
+            {
+                if (target.SourceId != SelectedSourceId) SelectSource(target.SourceId);
+                SelectedServer = target;
+            }
+            VpnServer vpnServer = target?.Server;
 			if ((object)vpnServer == null)
 			{
 				_logger.Log(LogLevel.Warning, "Connect refused: no server is selected.");
@@ -3532,6 +3588,14 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
+	private ServerRowViewModel? ResolveConnectionRow()
+    {
+        if (SelectedServer is { IsLocation: true } selected) return selected;
+        string? lastId = _lastConnectedServerId ?? _settingsCoordinator.Current.LastServerId ?? _settings.LastServerId;
+        return _allRows.FirstOrDefault(r => r.IsLocation && r.Server.Id == lastId)
+            ?? Servers.FirstOrDefault(r => r.IsLocation);
+    }
+
 	[RelayCommand]
 	private async Task ConnectBestAsync()
 	{
@@ -3543,7 +3607,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 		try
 		{
-			if (IsRefreshing || IsBusyConnecting) return;
+            if (IsRefreshing || IsUpdatingSubscriptions || IsBusyConnecting) return;
 			string scopeId = SelectedSourceId;
 			// Ask which servers to test whenever the answer is not obvious: more than one
 			// subscription, or hand-added servers sitting next to a subscription.
@@ -3622,26 +3686,23 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	[RelayCommand]
 	private async Task SortByAsync(string? column)
 	{
-		bool flag = string.Equals(column, "name", StringComparison.OrdinalIgnoreCase);
-		UseCustomOrder = false;
-		if (flag == SortByName)
-		{
-			SortDescending = !SortDescending;
-		}
-		else
-		{
-			SortByName = flag;
-			SortDescending = false;
-		}
-		OnPropertyChanged("NameSortGlyph");
-		OnPropertyChanged("PingSortGlyph");
-		ApplyFilter();
-		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
-		{
-			SortServersByName = SortByName,
-			SortDescending = SortDescending,
-			UseCustomOrder = false
-		}).ConfigureAwait(continueOnCapturedContext: true);
+        bool original = column == "original";
+        bool name = column?.StartsWith("name", StringComparison.OrdinalIgnoreCase) == true;
+        bool toggle = column is "name" or "ping";
+        bool wasSame = !UseCustomOrder && !_useOriginalServerOrder && name == SortByName;
+        SortDescending = toggle ? wasSame && !SortDescending : column?.EndsWith("-desc", StringComparison.Ordinal) == true;
+        SortByName = name;
+        UseCustomOrder = false;
+        _useOriginalServerOrder = original;
+        RaiseSortState();
+        ApplyFilter();
+        _settings = await _settingsCoordinator.UpdateAsync(current => current with
+        {
+            SortServersByName = SortByName,
+            SortDescending = SortDescending,
+            UseCustomOrder = false,
+            UseOriginalServerOrder = original
+        }).ConfigureAwait(true);
 	}
 
 	[RelayCommand]
@@ -3711,16 +3772,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			return;
 		}
-		if (WireGuardConf.TryBuildLink(text2, out string wireGuardLink))
-		{
-			AddMessage = await Subscriptions.AddConfigurationAsync(wireGuardLink, null, name).ConfigureAwait(continueOnCapturedContext: true);
-			SubscriptionSource wireGuardGroup = EditionSources.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Name, (name ?? string.Empty).Trim(), StringComparison.Ordinal));
-			if ((object)wireGuardGroup != null)
-			{
-				SelectSource(wireGuardGroup.Id);
-			}
-			return;
-		}
+
 		if (!QrImportService.IsSubscriptionUrl(text2))
 		{
 			ExtractedConfigs extracted = ConfigTextExtractor.Extract(text2);
@@ -3729,15 +3781,22 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			{
 				var imported = await Subscriptions.AddConfigurationsAsync(extracted.Links, null, name, notify: false);
                 await ReloadImportedGroupAsync(imported.SourceId);
-				AddMessage = Strings.Format("Group.BatchAdded", imported.AddedCount, imported.Name);
+				AddMessage = extracted.Rejected.Count == 0
+                    ? Strings.Format("Group.BatchAdded", imported.AddedCount, imported.Name)
+                    : Strings.Format("Group.BatchPartial", imported.AddedCount, extracted.Rejected.Count, imported.Name);
 				return;
 			}
 		}
-		if (text2.Contains('\n') || text2.Contains('\r') || !ShareLinkParser.TryParse(text2, out VpnServer _, out string _))
-		{
-			AddMessage = await Subscriptions.AddAsync(text2, name).ConfigureAwait(continueOnCapturedContext: true);
-			return;
-		}
+        if (QrImportService.IsSubscriptionUrl(text2))
+        {
+            AddMessage = await Subscriptions.AddAsync(text2, name);
+            return;
+        }
+        if (!ShareLinkParser.TryParse(text2, out _, out _))
+        {
+            AddMessage = Strings.Get(WireGuardConf.LooksLikeProfile(text2) ? "Import.WireGuardInvalid" : "Subs.ImportUnknown");
+            return;
+        }
 		GroupChooserWindow chooser = new GroupChooserWindow(text2, EditionSources)
 		{
 			Owner = OwnerWindow()
@@ -3810,7 +3869,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			};
 		}).ConfigureAwait(continueOnCapturedContext: true);
 		AddMessage = Strings.Get(dialog.ResetRequested ? "Edit.ResetDone" : "Edit.Saved");
-		await RefreshServersAsync().ConfigureAwait(continueOnCapturedContext: true);
+        _healthByServerId.Remove(row.Server.Id);
+        await ReloadImportedGroupAsync(row.SourceId ?? "");
+        SelectedServer = Servers.FirstOrDefault(r => r.Server.Id == row.Server.Id);
 	}
 
 	public void OfferClipboard()
@@ -3826,7 +3887,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			if (text.Length != 0)
 			{
 				bool flag = !text.Contains('\n') && !text.Contains('\r') && ShareLinkParser.TryParse(text, out VpnServer _, out string _);
-				bool flag2 = !flag && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+				bool flag2 = !flag && QrImportService.IsSubscriptionUrl(text);
                 bool transfer = PortableSyncTransfer.IsTransfer(text);
 				bool flag3 = transfer || (!flag && !flag2 && ConfigTextExtractor.Extract(text).Links.Count > 0);
 				if (!flag && !flag2 && !flag3)
@@ -4362,26 +4423,22 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             SyncServerRows(list);
             return;
 		}
-		IOrderedEnumerable<ServerRowViewModel> orderedEnumerable = (from r in source
-			orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
-			select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture);
-		if (SortByName)
-		{
-			orderedEnumerable = (SortDescending ? (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0
-				select r).ThenByDescending((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0
-				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
-		}
-		else
-		{
-			orderedEnumerable = (SortDescending ? (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1
-				select r).ThenByDescending((ServerRowViewModel r) => r.LatencyMilliseconds ?? 0).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture) : (from r in source
-				orderby r.IsFavourite descending, (!r.IsReachable) ? 1 : 0, r.LatencyMilliseconds.HasValue ? 0 : 1, r.LatencyMilliseconds ?? int.MaxValue
-				select r).ThenBy((ServerRowViewModel r) => r.Name, StringComparer.CurrentCulture));
-		}
-		source = orderedEnumerable;
+        if (!_useOriginalServerOrder)
+        {
+            if (SortByName)
+                source = SortDescending
+                    ? source.OrderByDescending(r => r.Name, StringComparer.CurrentCulture)
+                    : source.OrderBy(r => r.Name, StringComparer.CurrentCulture);
+            else
+            {
+                // Only measured, successful pings participate in numeric ranking.
+                // Favorites and the selected/connected row must not override latency.
+                var measuredFirst = source.OrderBy(r => r.IsLocation && r.IsReachable && r.LatencyMilliseconds.HasValue ? 0 : 1);
+                source = SortDescending
+                    ? measuredFirst.ThenByDescending(r => r.IsReachable ? r.LatencyMilliseconds ?? -1 : -1)
+                    : measuredFirst.ThenBy(r => r.IsReachable ? r.LatencyMilliseconds ?? int.MaxValue : int.MaxValue);
+            }
+        }
         SyncServerRows(source.ToArray());
 	}
 
@@ -4597,8 +4654,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				ConnectionState.Faulted => Strings.Get("Status.Failed"), 
 				_ => Strings.Get("Status.Disconnected"), 
 			};
-            if (snapshot.State == ConnectionState.Connected && snapshot.Mode == TunnelMode.SystemProxy && !snapshot.TrafficVerified)
-                statusText = Strings.Get("Status.ProxyReady");
 			StatusText = statusText;
 			switch (snapshot.State)
 			{
@@ -4619,8 +4674,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				statusText = Strings.Get("Detail.ChooseServer");
 				break;
 			}
-            if (snapshot.State == ConnectionState.Connected && snapshot.Mode == TunnelMode.SystemProxy && !snapshot.TrafficVerified)
-                statusText = Strings.Get(snapshot.IsCheckingTraffic ? "Status.CheckingTraffic" : "Status.TrafficUnconfirmed");
 			StatusDetail = statusText;
 			LatencyText = LatencyForPanel(snapshot);
 			CurrentServerText = DisplayName(snapshot.Server) ?? "—";
@@ -4648,6 +4701,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			if (snapshot.State == ConnectionState.Connected)
 			{
+				_lastConnectedServerId = snapshot.Server?.Id ?? _lastConnectedServerId;
 				VpnServer server = snapshot.Server;
 				if ((object)server != null)
 				{

@@ -137,6 +137,15 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 	}
 
+    public bool ConfirmInternetAccess(string serverId, TunnelMode mode)
+    {
+        var snapshot = _snapshot;
+        if (snapshot.State != ConnectionState.Connected || snapshot.Server?.Id != serverId || snapshot.Mode != mode) return false;
+        if (!snapshot.TrafficVerified)
+            UpdateSnapshot(snapshot with { TrafficVerified = true, IsCheckingTraffic = false, TrafficCheckedAtUtc = DateTimeOffset.UtcNow });
+        return true;
+    }
+
 	public void UpdateSettings(AppSettings settings)
 	{
 		_settings = settings ?? throw new ArgumentNullException("settings");
@@ -324,24 +333,10 @@ public sealed class ConnectionManager : IAsyncDisposable
 			}
 			if (options.Mode == TunnelMode.Tun && _dns != null && server.Protocol != VpnProtocol.OpenVPN)
 			{
-				if (await ResolverAnswersAsync(token).ConfigureAwait(continueOnCapturedContext: false))
-				{
-					await _dns.ApplyAsync(TunnelResolver, token).ConfigureAwait(continueOnCapturedContext: false);
-				}
-				else
-				{
-                    throw new VpnException(VpnErrorCode.DnsResolutionFailed, "The tunnel adapter is ready but its DNS resolver did not answer. Try a different configuration or check the tunnel DNS setting.");
-				}
+				await _dns.ApplyAsync(TunnelResolver, token).ConfigureAwait(continueOnCapturedContext: false);
 			}
 			int httpPort = ((options.Mode != TunnelMode.Tun) ? options.HttpPort : 0);
-            bool mustVerify = options.Mode != TunnelMode.SystemProxy;
-			TimeSpan? latency = mustVerify ? await _verifier.VerifyAsync(httpPort, token).ConfigureAwait(false) : null;
-			if (mustVerify && !latency.HasValue)
-			{
-				if (_engine is IVpnEngineDiagnostics diagnostics && diagnostics.LastFailure is { } failure)
-					throw new VpnException(failure.Code, failure.Diagnostic ?? failure.Code.ToString());
-				throw new VpnException(VpnErrorCode.HandshakeFailed, "The core started but no traffic reached the internet through it.");
-			}
+            TimeSpan? latency = null;
 			if (options.Mode == TunnelMode.SystemProxy)
 				await _proxy.ApplyAsync(options.HttpPort, options.ProxyBypass, token).ConfigureAwait(false);
 			if (!_machine.TryTransition(ConnectionState.Connected))
@@ -356,7 +351,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 				Server = server,
 				ConnectedAtUtc = DateTimeOffset.UtcNow,
 				Latency = latency,
-				TrafficVerified = latency.HasValue, IsCheckingTraffic = !mustVerify,
+				TrafficVerified = false, IsCheckingTraffic = true,
 				Error = null
 			});
 			if (_traffic != null && server.Protocol != VpnProtocol.OpenVPN)
@@ -373,7 +368,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 				}
 			}
             _logger.Log(LogLevel.Information, latency.HasValue ? $"Connected to {server}, verified round trip {latency.Value.TotalMilliseconds:F0} ms." : "Local proxy is ready; checking traffic in the background.");
-            if (!mustVerify) StartTrafficMonitor(server, options.HttpPort);
+            StartTrafficMonitor(server, options.Mode == TunnelMode.SystemProxy ? options.HttpPort : 0);
 		}
 		catch (OperationCanceledException)
 		{
@@ -641,7 +636,7 @@ public sealed class ConnectionManager : IAsyncDisposable
                 {
                     TimeSpan? latency = await _verifier.VerifyAsync(httpPort, stop.Token).ConfigureAwait(false);
                     if (stop.IsCancellationRequested || !ReferenceEquals(_monitorCts, stop) || _snapshot.Server?.Id != server.Id || State != ConnectionState.Connected) return;
-                    UpdateSnapshot(_snapshot with { Latency = latency, TrafficVerified = latency.HasValue,
+                    UpdateSnapshot(_snapshot with { Latency = latency ?? _snapshot.Latency, TrafficVerified = _snapshot.TrafficVerified || latency.HasValue,
                         TrafficCheckedAtUtc = DateTimeOffset.UtcNow, IsCheckingTraffic = false });
                     if (latency.HasValue) return;
                     // A weak or offline network is not a reason to tear down a ready local proxy.

@@ -178,7 +178,7 @@ internal static class ReleaseRegressionChecks
         public Task SaveAsync(AppSettings value, CancellationToken ct) { settings = value; return Task.CompletedTask; }
     }
 
-    static async Task CoreConfigurations(Action<bool,string> check)
+    internal static async Task CoreConfigurations(Action<bool,string> check)
     {
         var servers = new[] {
             ($"vless://{Id}@192.0.2.1:443?type=xhttp&security=tls&sni=example.invalid&mode=stream-up&extra=%7B%22xPaddingBytes%22%3A%22100-1000%22%2C%22xPaddingObfsMode%22%3Atrue%7D", true, false, "XHTTP"),
@@ -187,7 +187,12 @@ internal static class ReleaseRegressionChecks
             ($"vless://{Id}@192.0.2.1:443?type=httpupgrade&security=tls&sni=example.invalid&path=%2F", true, false, "HTTPUpgrade"),
             ($"vless://{Id}@10.0.0.1:443?type=kcp&security=none&seed=synthetic&headerType=none", true, false, "KCP"),
             ("ssh://synthetic:synthetic@192.0.2.1:22", false, false, "SSH"),
-            ("wireguard://" + Uri.EscapeDataString(Convert.ToBase64String(Enumerable.Range(1,32).Select(i=>(byte)i).ToArray())) + "@192.0.2.1:51820?publickey=" + Uri.EscapeDataString(Convert.ToBase64String(Enumerable.Range(33,32).Select(i=>(byte)i).ToArray())) + "&address=10.0.0.2%2F32", false, false, "WireGuard")
+            ("wireguard://" + Uri.EscapeDataString(Convert.ToBase64String(Enumerable.Range(1,32).Select(i=>(byte)i).ToArray())) + "@192.0.2.1:51820?publickey=" + Uri.EscapeDataString(Convert.ToBase64String(Enumerable.Range(33,32).Select(i=>(byte)i).ToArray())) + "&address=10.0.0.2%2F32", false, false, "WireGuard"),
+            (ConfigTextExtractor.Extract(ImportProtocolAuditChecks.WireGuardProfile+"\n").Links.Single(), false, false, "WireGuardImportedProfile"),
+            (ConfigTextExtractor.Extract(ImportProtocolAuditChecks.WireGuardProfile.Replace("MTU = 1280","MTU = 1280\nListenPort = 0")).Links.Single(), false, false, "WireGuardListenPort"),
+            (AuditChecks.Samples().Split('\n').Single(s=>s.StartsWith("ss://")), false, false, "Shadowsocks"),
+            (AuditChecks.Samples().Split('\n').Single(s=>s.StartsWith("hysteria2://")), false, false, "Hysteria2"),
+            (AuditChecks.Samples().Split('\n').Single(s=>s.StartsWith("tuic://")), false, false, "TUIC")
         };
         foreach (var (link, xray, fragment, label) in servers)
         {

@@ -39,7 +39,8 @@ public sealed record SubscriptionSource
 				return SubscriptionKind.Manual;
 			}
 		}
-		if (text2.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text2.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+		if (!System.Linq.Enumerable.Any(text2.Trim(), char.IsWhiteSpace) && Uri.TryCreate(text2.Trim(), UriKind.Absolute, out var uri) &&
+            uri.Scheme is "http" or "https" && !string.IsNullOrWhiteSpace(uri.Host))
 		{
 			return SubscriptionKind.Url;
 		}

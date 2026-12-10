@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -151,9 +151,9 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 			return;
 		}
 		string text = ShareLinkBuilder.Build(vpnServer);
-		if (text.Length == 0)
+		if (text.Length == 0 || !ShareLinkParser.TryParse(text, out _, out _))
 		{
-			Show(Strings.Get("Edit.NoLink"));
+			Show(Strings.Get("Edit.Invalid"));
 			return;
 		}
 		ResultLink = text;
@@ -167,6 +167,11 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 			Show(Strings.Get("Edit.Invalid"));
 			return;
 		}
+        if (server.Protocol != _original.Protocol)
+        {
+            Show(Strings.Get("Edit.ProtocolMismatch"));
+            return;
+        }
 		Fill(server);
 		Show(Strings.Get("Edit.Saved"));
 	}

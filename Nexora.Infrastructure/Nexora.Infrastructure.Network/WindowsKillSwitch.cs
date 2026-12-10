@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -24,6 +24,8 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 	private static readonly string[] Profiles = new string[3] { "domainprofile", "privateprofile", "publicprofile" };
 
 	private const string RulePrefix = "nexora-killswitch";
+
+    internal Func<string, bool, string> ExecuteCommand { get; init; } = WindowsNetworkCommand.Run;
 
 	private bool _disposed;
 
@@ -51,7 +53,7 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 			await File.WriteAllTextAsync(AppPaths.FirewallBackupFile, JsonSerializer.Serialize(entries, Format), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			foreach (string item in allowedPrograms.Where(File.Exists))
 			{
-				RunNetsh($"advfirewall firewall add rule name=\"{"nexora-killswitch"}-{Path.GetFileNameWithoutExtension(item)}\" dir=out action=allow program=\"{item}\" enable=yes profile=any");
+				RunNetsh($"advfirewall firewall add rule name=\"{"nexora-killswitch"}-tunnel\" dir=out action=allow program=\"{item}\" enable=yes profile=any");
 			}
 			foreach (FirewallBackupEntry item2 in entries)
 			{
@@ -85,12 +87,15 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 			}
 			catch (Exception exception)
 			{
-				_logger.Log(LogLevel.Error, "The saved firewall policy could not be read; allowing outbound traffic.", exception);
+				throw new IOException("The saved firewall policy could not be read; its backup was retained.", exception);
 			}
-			string[] profiles = Profiles;
-			foreach (string profile in profiles)
-			{
-				FirewallBackupEntry? firewallBackupEntry = entries?.FirstOrDefault((FirewallBackupEntry e) => string.Equals(e.Profile, profile, StringComparison.OrdinalIgnoreCase));
+			if (entries == null || entries.Count != 3 || Profiles.Any(profile => entries.Count(e => e != null && e.Profile == profile &&
+                (e.Inbound is "allowinbound" or "blockinbound" or "blockinboundalways") && (e.Outbound is "allowoutbound" or "blockoutbound")) != 1))
+                throw new IOException("Invalid firewall backup; refusing to replace the original policy with defaults.");
+            string[] profiles = Profiles;
+            foreach (string profile in profiles)
+            {
+                FirewallBackupEntry? firewallBackupEntry = entries?.FirstOrDefault((FirewallBackupEntry e) => string.Equals(e.Profile, profile, StringComparison.OrdinalIgnoreCase));
 				string value = firewallBackupEntry?.Inbound ?? "blockinbound";
 				string value2 = firewallBackupEntry?.Outbound ?? "allowoutbound";
 				RunNetsh($"advfirewall set {profile} firewallpolicy {value},{value2}");
@@ -114,53 +119,31 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 
 	private (string Inbound, string Outbound) ReadPolicy(string profile)
 	{
-		string? obj = RunNetsh("advfirewall show " + profile + " firewallpolicy", quiet: true) ?? string.Empty;
-		string item = (obj.Contains("allowinbound", StringComparison.OrdinalIgnoreCase) ? "allowinbound" : "blockinbound");
+		string? obj = RunNetsh("advfirewall show " + profile + " firewallpolicy") ?? string.Empty;
+		if (!obj.Contains("allowoutbound", StringComparison.OrdinalIgnoreCase) && !obj.Contains("blockoutbound", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The existing firewall policy could not be identified safely.");
+        string item = obj.Contains("blockinboundalways", StringComparison.OrdinalIgnoreCase) ? "blockinboundalways" : (obj.Contains("allowinbound", StringComparison.OrdinalIgnoreCase) ? "allowinbound" : "blockinbound");
 		string item2 = (obj.Contains("blockoutbound", StringComparison.OrdinalIgnoreCase) ? "blockoutbound" : "allowoutbound");
 		return (Inbound: item, Outbound: item2);
 	}
 
 	private void RemoveOwnRules()
 	{
-		string[] array = new string[3] { "sing-box", "xray", "nexora" };
+		string[] array = new string[4] { "sing-box", "xray", "nexora", "tunnel" };
 		foreach (string value in array)
 		{
 			RunNetsh($"advfirewall firewall delete rule name=\"{"nexora-killswitch"}-{value}\"", quiet: true);
 		}
 	}
 
-	private string? RunNetsh(string arguments, bool quiet = false)
-	{
-		try
-		{
-			using Process process = Process.Start(new ProcessStartInfo("netsh", arguments)
-			{
-				UseShellExecute = false,
-				CreateNoWindow = true,
-				RedirectStandardOutput = true,
-				RedirectStandardError = true
-			});
-			if (process == null)
-			{
-				return null;
-			}
-			string result = process.StandardOutput.ReadToEnd();
-			process.WaitForExit(10000);
-			if (process.ExitCode != 0 && !quiet)
-			{
-				_logger.Log(LogLevel.Warning, $"A firewall command returned {process.ExitCode}: {arguments}");
-			}
-			return result;
-		}
-		catch (Exception exception)
-		{
-			if (!quiet)
-			{
-				_logger.Log(LogLevel.Warning, "A firewall command failed: " + arguments, exception);
-			}
-			return null;
-		}
-	}
+    private string RunNetsh(string arguments, bool quiet = false)
+    {
+        try { return ExecuteCommand(arguments, quiet); }
+        catch (Exception exception) {
+            _logger.Log(LogLevel.Warning, "A firewall command failed.", exception);
+            throw;
+        }
+    }
 
 	public void Dispose()
 	{

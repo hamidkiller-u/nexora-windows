@@ -12,5 +12,5 @@ The Nexora application is separate from these components. Preserve their licence
 | YamlDotNet | https://github.com/aaubry/YamlDotNet | MIT |
 | Microsoft .NET / Extensions | https://github.com/dotnet | MIT and runtime third-party notices |
 
-Exact NuGet versions are pinned in project files. Core versions, download locations and executable checksums are in `eng/cores.json`. The release packager retains .NET's runtime notices and copies component licence texts into the published `licenses` directory. Country flag art and embedded geolocation/blocklist data predate this change; the owner must establish their provenance and redistribution terms before public release. No ownership or licence of those assets is inferred here.
+Exact NuGet versions are pinned in project files. Core versions, download locations and executable checksums are in `eng/cores.json`. The release packager retains .NET's runtime notices and copies component licence texts into the published `licenses` directory. Embedded IPv4 country data is adapted from DB-IP IP-to-Country Lite, CC BY 4.0; see `licenses/geoip/NOTICE.md` for attribution and source. Country flag art and embedded blocklist data predate this change; the owner must establish their provenance and redistribution terms before public release. No ownership or licence of those assets is inferred here.
 

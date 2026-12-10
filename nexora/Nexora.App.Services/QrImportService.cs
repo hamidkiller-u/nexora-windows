@@ -43,7 +43,7 @@ public static class QrImportService
 		{
 			return QrPayloadKind.Unknown;
 		}
-		if (extracted.Links.Count == 1 && !value.Contains('\n') && !value.Contains('\r'))
+		if (extracted.Links.Count == 1)
 		{
 			return QrPayloadKind.SingleConfig;
 		}
@@ -53,11 +53,12 @@ public static class QrImportService
 	public static bool IsSubscriptionUrl(string? value)
 	{
 		string text = (value ?? string.Empty).Trim();
-		if (text.Contains('\n') || text.Contains('\r') || !text.Contains(SchemeSeparator, StringComparison.Ordinal))
+		if (System.Linq.Enumerable.Any(text, char.IsWhiteSpace) || !text.Contains(SchemeSeparator, StringComparison.Ordinal))
 		{
 			return false;
 		}
-		return text.StartsWith("https" + SchemeSeparator, StringComparison.OrdinalIgnoreCase) || text.StartsWith("http" + SchemeSeparator, StringComparison.OrdinalIgnoreCase);
+		return Uri.TryCreate(text, UriKind.Absolute, out var uri) &&
+            uri.Scheme is "https" or "http" && !string.IsNullOrWhiteSpace(uri.Host);
 	}
 
 	public static async Task<QrImportResult> ResolveAsync(string? text, Func<string, CancellationToken, Task<string>>? download = null, CancellationToken ct = default)

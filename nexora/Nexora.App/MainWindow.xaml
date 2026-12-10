@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Window x:Class="Nexora.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="clr-namespace:Nexora.App.ViewModels" xmlns:loc="clr-namespace:Nexora.App.Localization" xmlns:views="clr-namespace:Nexora.App.Views" Icon="Assets/nexora.ico" Height="800" Width="1280" MinHeight="620" MinWidth="980" ResizeMode="CanResize" WindowStartupLocation="CenterScreen" Background="{DynamicResource Surface.Background}" TextOptions.TextFormattingMode="Ideal" xmlns:app="clr-namespace:Nexora.App" Title="{Binding ProductName, Source={x:Static loc:BrandingSource.Instance}, Mode=OneTime}">
   <Grid Background="{DynamicResource Surface.Background}" Name="RootShell" AllowDrop="True" PreviewDragOver="OnFileDragOver" PreviewDrop="OnFileDrop">
     <Grid.RowDefinitions>
@@ -229,7 +229,21 @@
                       <Button Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" Content="{loc:Str Ping.Cancel}" Command="{Binding CancelPingCommand}" Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibility}}" />
                   </WrapPanel>
                 </StackPanel>
-                <ItemsControl Grid.Row="2" Margin="0,14,0,0" ItemsSource="{Binding SourceFilters}" Visibility="{Binding HasSeveralSources, Converter={StaticResource BoolToVisibility}}">
+                <Border Grid.Row="2" Margin="0,14,0,0" Padding="10" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" CornerRadius="{DynamicResource Radius.Card}" Background="{DynamicResource Surface.Panel}">
+                  <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top">
+                      <TextBlock Style="{StaticResource Text.Caption}" Text="{loc:Str Servers.DisplayOrder}" Margin="0,0,0,4" />
+                      <ComboBox Name="ServerSortOrder" Style="{StaticResource ComboBox.Input}" Width="190" SelectedIndex="{Binding SelectedSortIndex, Mode=TwoWay}">
+                        <ComboBoxItem Content="{loc:Str Servers.PingAscending}" />
+                        <ComboBoxItem Content="{loc:Str Servers.PingDescending}" />
+                        <ComboBoxItem Content="{loc:Str Servers.NameAscending}" />
+                        <ComboBoxItem Content="{loc:Str Servers.NameDescending}" />
+                        <ComboBoxItem Content="{loc:Str Servers.OriginalOrder}" />
+                      </ComboBox>
+                    </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Text.Label}" Text="{loc:Str Servers.AllServers}" Margin="2,0,0,6" />
+                <ItemsControl ItemsSource="{Binding SourceFilters}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                       <WrapPanel />
@@ -268,6 +282,9 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </StackPanel>
+                  </DockPanel>
+                </Border>
                 <Expander Grid.Row="3" Margin="0,6,0,0" Style="{StaticResource Settings.Group}" Tag="↻" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}">
                   <HeaderedContentControl.Header>
                     <StackPanel Orientation="Horizontal">
@@ -398,15 +415,7 @@
                         <UniformGrid><UniformGrid.Columns><MultiBinding Converter="{StaticResource ResponsiveColumns}"><Binding Path="DataContext.Settings.ServerLayout" RelativeSource="{RelativeSource AncestorType=Window}"/><Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=ListBox}"/></MultiBinding></UniformGrid.Columns></UniformGrid>
                       </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <ItemsControl.GroupStyle>
-                      <GroupStyle>
-                        <GroupStyle.HeaderTemplate>
-                          <DataTemplate>
-                            <TextBlock Style="{StaticResource Text.Label}" Margin="2,10,0,6" Text="{Binding Name}" />
-                          </DataTemplate>
-                        </GroupStyle.HeaderTemplate>
-                      </GroupStyle>
-                    </ItemsControl.GroupStyle>
+
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <Grid MinWidth="0">

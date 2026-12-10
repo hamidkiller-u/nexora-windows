@@ -43,9 +43,9 @@ public static class ConfigTextExtractor
 			else rejected.Add(openVpnError);
 			return new ExtractedConfigs(links, rejected);
 		}
-		if (WireGuardConf.TryBuildLink(body, out string wireGuardLink))
+		if (WireGuardConf.LooksLikeProfile(body))
 		{
-			if (ShareLinkParser.TryParse(wireGuardLink, out VpnServer? _, out string wireGuardError))
+			if (WireGuardConf.TryBuildLink(body, out string wireGuardLink, out string wireGuardError))
 			{
 				links.Add(wireGuardLink);
 			}

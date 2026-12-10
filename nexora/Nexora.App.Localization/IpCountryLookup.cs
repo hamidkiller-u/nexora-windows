@@ -1,89 +1,57 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
-using System.Text;
-using System.Threading;
 
 namespace Nexora.App.Localization;
 
+// Exact IPv4 ranges, queried offline. A /16 can span several countries.
 public static class IpCountryLookup
 {
-	private static readonly Lock Gate = new Lock();
+    private static readonly Lazy<byte[]> Ranges = new(Load);
+    private const int RecordSize = 10;
 
-	private static string[]? _countries;
+    public static string? Resolve(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host) || !IPAddress.TryParse(host.Trim().Trim('[', ']'), out var address)) return null;
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (address.AddressFamily != AddressFamily.InterNetwork) return null;
+        var bytes = address.GetAddressBytes();
+        if (bytes[0] is 0 or 10 or 127 or >= 224 ||
+            (bytes[0] == 172 && bytes[1] is >= 16 and <= 31) ||
+            (bytes[0] == 192 && bytes[1] == 168) || (bytes[0] == 169 && bytes[1] == 254)) return null;
+        uint ip = BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        var data = Ranges.Value;
+        int lo = 0, hi = data.Length / RecordSize - 1;
+        while (lo <= hi)
+        {
+            int mid = lo + (hi - lo) / 2, offset = mid * RecordSize;
+            uint start = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, 4));
+            uint end = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset + 4, 4));
+            if (ip < start) hi = mid - 1;
+            else if (ip > end) lo = mid + 1;
+            else return new string(new[] { char.ToLowerInvariant((char)data[offset + 8]), char.ToLowerInvariant((char)data[offset + 9]) });
+        }
+        return null;
+    }
 
-	private static byte[]? _blocks;
-
-	private static bool _attempted;
-
-	public static string? Resolve(string? host)
-	{
-		if (string.IsNullOrWhiteSpace(host))
-		{
-			return null;
-		}
-		if (!IPAddress.TryParse(host.Trim().Trim(new char[2] { '[', ']' }), out IPAddress address))
-		{
-			return null;
-		}
-		if (address.AddressFamily != AddressFamily.InterNetwork)
-		{
-			return null;
-		}
-		EnsureLoaded();
-		if (_blocks == null || _countries == null)
-		{
-			return null;
-		}
-		byte[] addressBytes = address.GetAddressBytes();
-		int num = (addressBytes[0] << 8) | addressBytes[1];
-		byte b = _blocks[num];
-		if (b != 0 && b <= _countries.Length)
-		{
-			return _countries[b - 1].ToLowerInvariant();
-		}
-		return null;
-	}
-
-	private static void EnsureLoaded()
-	{
-		using (Gate.EnterScope())
-		{
-			if (_attempted)
-			{
-				return;
-			}
-			_attempted = true;
-			try
-			{
-				using Stream stream = typeof(IpCountryLookup).GetTypeInfo().Assembly.GetManifestResourceStream("Nexora.App.GeoIp.ipv4-country.bin.gz");
-				if (stream == null)
-				{
-					return;
-				}
-				using GZipStream gZipStream = new GZipStream(stream, CompressionMode.Decompress);
-				using MemoryStream memoryStream = new MemoryStream();
-				gZipStream.CopyTo(memoryStream);
-				byte[] array = memoryStream.ToArray();
-				if (array.Length >= 2)
-				{
-					int num = (array[0] << 8) | array[1];
-					if (array.Length >= 2 + num + 65536)
-					{
-						_countries = Encoding.ASCII.GetString(array, 2, num).Split(',', StringSplitOptions.RemoveEmptyEntries);
-						_blocks = new byte[65536];
-						Array.Copy(array, 2 + num, _blocks, 0, 65536);
-					}
-				}
-			}
-			catch (Exception ex) when ((ex is IOException || ex is InvalidDataException) ? true : false)
-			{
-				_countries = null;
-				_blocks = null;
-			}
-		}
-	}
+    private static byte[] Load()
+    {
+        try
+        {
+            using var stream = typeof(IpCountryLookup).Assembly.GetManifestResourceStream("Nexora.App.GeoIp.ipv4-country.bin.gz");
+            if (stream == null) return Array.Empty<byte>();
+            using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+            using var memory = new MemoryStream();
+            gzip.CopyTo(memory);
+            var data = memory.ToArray();
+            if (data.Length < 8 || !data.AsSpan(0, 4).SequenceEqual("NXG2"u8) ||
+                BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4, 4)) != (data.Length - 8) / RecordSize ||
+                (data.Length - 8) % RecordSize != 0) return Array.Empty<byte>();
+            return data[8..];
+        }
+        catch (IOException) { return Array.Empty<byte>(); }
+    }
 }

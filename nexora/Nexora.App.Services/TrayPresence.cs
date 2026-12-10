@@ -2,11 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using Nexora.App.Localization;
 using Nexora.Core.Abstractions;
 
 namespace Nexora.App.Services;
+
+public sealed record TrayServer(string Id, string Name, bool Connected);
+public sealed record TrayGroup(string Name, IReadOnlyList<TrayServer> Servers);
+public sealed record TrayMenuState(bool Connected, string ServerName, bool Busy, bool Tun,
+    IReadOnlyList<TrayGroup> Groups);
 
 public sealed class TrayPresence : IDisposable
 {
@@ -22,7 +28,10 @@ public sealed class TrayPresence : IDisposable
 
 	private ToolStripLabel? _stateItem;
 
-	public Func<(bool Connected, string ServerName, IReadOnlyList<(string Id, string Name)> Servers)>? StateProvider { get; set; }
+	private readonly ToolStripMenuItem _modeItem;
+	public Func<TrayMenuState>? StateProvider { get; set; }
+
+	public event EventHandler<string>? ModeRequested;
 
 	public event EventHandler? ShowRequested;
 
@@ -55,6 +64,8 @@ public sealed class TrayPresence : IDisposable
 		contextMenuStrip.Items.Add(_toggleItem);
 		_serversItem = new ToolStripMenuItem(Strings.Get("Tray.Servers"));
 		contextMenuStrip.Items.Add(_serversItem);
+		_modeItem = new ToolStripMenuItem(Strings.Get("Settings.Mode"));
+		contextMenuStrip.Items.Add(_modeItem);
 		contextMenuStrip.Items.Add(new ToolStripSeparator());
 		contextMenuStrip.Items.Add(Strings.Get("Tray.Show"), null, (object? _, EventArgs _) =>
 		{
@@ -83,34 +94,63 @@ public sealed class TrayPresence : IDisposable
 		}
 		try
 		{
-			var (flag, text, readOnlyList) = StateProvider();
-			_stateItem.Text = (flag ? Strings.Format("Tray.Connected", text) : Strings.Get("Tray.Disconnected"));
-			_toggleItem.Text = Strings.Get(flag ? "Tray.Disconnect" : "Tray.Connect");
-			_serversItem.DropDownItems.Clear();
-			if (readOnlyList.Count == 0)
+			var state = StateProvider();
+			_icon.ContextMenuStrip!.RightToLeft = Strings.Current.Language == Nexora.Core.Configuration.AppLanguage.Persian ? RightToLeft.Yes : RightToLeft.No;
+			_stateItem.Text = state.Connected ? Strings.Format("Tray.Connected", state.ServerName) : Strings.Get("Tray.Disconnected");
+			_toggleItem.Text = Strings.Get(state.Connected ? "Tray.Disconnect" : "Tray.Connect");
+			_serversItem.Text = Strings.Get("Tray.Servers");
+			_serversItem.Enabled = !state.Busy;
+			ClearItems(_serversItem);
+			foreach (var group in state.Groups)
 			{
-				_serversItem.DropDownItems.Add(new ToolStripMenuItem(Strings.Get("Tray.NoServers"))
-				{
-					Enabled = false
-				});
-				return;
+				var menu = new ToolStripMenuItem(MenuText(group.Name)) { Checked = group.Servers.Any(s => s.Connected) };
+				FillGroup(menu, group.Servers);
+				_serversItem.DropDownItems.Add(menu);
 			}
-			foreach (var item3 in readOnlyList)
+			if (state.Groups.Count == 0) _serversItem.DropDownItems.Add(new ToolStripMenuItem(Strings.Get("Tray.NoServers")) { Enabled = false });
+			_modeItem.Text = Strings.Get("Settings.Mode");
+			_modeItem.Enabled = !state.Busy;
+			ClearItems(_modeItem);
+			foreach (var mode in new[] { "proxy", "tun" })
 			{
-				string item = item3.Item1;
-				string item2 = item3.Item2;
-				ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem(item2);
-				string captured = item;
-				toolStripMenuItem.Click += (object? _, EventArgs _) =>
-				{
-					ServerRequested?.Invoke(this, captured);
-				};
-				_serversItem.DropDownItems.Add(toolStripMenuItem);
+				var item = new ToolStripMenuItem(Strings.Get(mode == "tun" ? "Mode.Tun" : "Mode.Proxy")) { Checked = state.Tun == (mode == "tun") };
+				item.Click += (_, _) => ModeRequested?.Invoke(this, mode);
+				_modeItem.DropDownItems.Add(item);
 			}
 		}
 		catch (Exception exception)
 		{
 			_logger.Log(LogLevel.Warning, "The tray menu could not be filled.", exception);
+		}
+	}
+
+	private static void ClearItems(ToolStripMenuItem menu)
+	{
+		foreach (var item in menu.DropDownItems.Cast<ToolStripItem>().ToArray()) item.Dispose();
+		menu.DropDownItems.Clear();
+	}
+
+	private static string MenuText(string text) => text.Replace("&", "&&", StringComparison.Ordinal);
+
+	private void FillGroup(ToolStripMenuItem menu, IReadOnlyList<TrayServer> servers)
+	{
+		if (servers.Count == 0) { menu.DropDownItems.Add(new ToolStripMenuItem(Strings.Get("Tray.NoServers")) { Enabled = false }); return; }
+		if (servers.Count > 30)
+		{
+			for (int offset = 0; offset < servers.Count; offset += 30)
+			{
+				var page = servers.Skip(offset).Take(30).ToArray();
+				var item = new ToolStripMenuItem($"{offset + 1} – {offset + page.Length}") { Checked = page.Any(s => s.Connected) };
+				FillGroup(item, page);
+				menu.DropDownItems.Add(item);
+			}
+			return;
+		}
+		foreach (var server in servers)
+		{
+			var item = new ToolStripMenuItem(MenuText(server.Name)) { Checked = server.Connected };
+			item.Click += (_, _) => ServerRequested?.Invoke(this, server.Id);
+			menu.DropDownItems.Add(item);
 		}
 	}
 

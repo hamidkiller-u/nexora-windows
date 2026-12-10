@@ -23,6 +23,7 @@ internal static class DeltaUpdateChecks
         using(var zip=ZipFile.OpenRead(archive))
             foreach(var file in patch.Files)
             {
+                if (file.Delete) continue;
                 string destination = UpdatePatch.SafePath(Path.Combine(stage,"payload"),file.Path);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 zip.GetEntry(file.Path)!.ExtractToFile(destination);
@@ -34,7 +35,8 @@ internal static class DeltaUpdateChecks
         if(Execute("& '"+script.Replace("'","''")+"' -Plan '"+plan.Replace("'","''")+"'")!=0)
             throw new Exception("Release update helper failed.");
         foreach(var file in patch.Files)
-            if(!File.Exists(UpdatePatch.SafePath(installed,file.Path)) || Hash(File.ReadAllBytes(UpdatePatch.SafePath(installed,file.Path)))!=file.Sha256.ToUpperInvariant())
+            if(file.Delete ? File.Exists(UpdatePatch.SafePath(installed,file.Path)) :
+                !File.Exists(UpdatePatch.SafePath(installed,file.Path)) || Hash(File.ReadAllBytes(UpdatePatch.SafePath(installed,file.Path)))!=file.Sha256.ToUpperInvariant())
                 throw new Exception("Applied release hash mismatch.");
         if(untouched.Any(p=>!File.Exists(p.Key) || Hash(File.ReadAllBytes(p.Key))!=p.Value))
             throw new Exception("Release patch modified an unrelated file.");

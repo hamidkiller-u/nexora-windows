@@ -27,6 +27,11 @@ internal static class FastProxyChecks
         for (int i=0; i<50 && manager.Snapshot.TrafficCheckedAtUtc == null; i++) await Task.Delay(10);
         check(manager.State == ConnectionState.Connected && engine.IsRunning && manager.Snapshot.Error == null && !manager.Snapshot.TrafficVerified,
             "Weak or offline internet keeps the local proxy active without a false server failure");
+        check(!manager.ConfirmInternetAccess("another-session",TunnelMode.SystemProxy) &&
+            !manager.ConfirmInternetAccess(server.Id,TunnelMode.Tun) && !manager.Snapshot.TrafficVerified,
+            "Internet evidence for a different server or route cannot verify the active connection");
+        check(manager.ConfirmInternetAccess(server.Id,TunnelMode.SystemProxy) && manager.Snapshot.TrafficVerified,
+            "A successful internet response through the active proxy verifies a working connection when probe sites are blocked");
         await manager.DisconnectAsync(default);
         check(!engine.IsRunning && proxy.Restored > 0, "Disconnect cancels background checking and restores proxy ownership");
         var delayed = new PendingVerifier();
@@ -38,6 +43,38 @@ internal static class FastProxyChecks
         delayed.Result.TrySetResult(TimeSpan.FromMilliseconds(1));
         check(second.State == ConnectionState.Disconnected && !second.Snapshot.TrafficVerified,
             "Late background results cannot revive a disconnected session");
+        check(!second.ConfirmInternetAccess(server.Id,TunnelMode.SystemProxy), "Internet evidence cannot revive a disconnected session");
+        var blocked = new PendingVerifier();
+        await using var working = new ConnectionManager(new Engine(),new Proxy(),blocked,new Logger());
+        working.UpdateSettings(AppSettings.Default with { Mode=TunnelMode.SystemProxy });
+        await working.ConnectAsync(server,default);
+        await blocked.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        working.ConfirmInternetAccess(server.Id,TunnelMode.SystemProxy);
+        var verifiedAt = working.Snapshot.TrafficCheckedAtUtc;
+        blocked.Result.TrySetResult(null);
+        for(int i=0;i<100 && working.Snapshot.TrafficCheckedAtUtc==verifiedAt;i++) await Task.Delay(10);
+        check(working.Snapshot.TrafficVerified && working.State==ConnectionState.Connected,
+            "A late failed probe cannot overwrite successful internet evidence from the same connection");
+        await working.DisconnectAsync(default);
+
+        var tunEngine = new Engine(); var tunDns = new CountingDns(); var tunVerifier = new NullVerifier(); var tunFirewall = new CountingFirewall();
+        await using var tunManager = new ConnectionManager(tunEngine, new Proxy(), tunVerifier, new Logger(), dns: tunDns, killSwitch: tunFirewall);
+        tunManager.UseTunnelPrograms(new[] { Environment.ProcessPath ?? "nexora.exe" });
+        tunManager.UpdateSettings(AppSettings.Default with { Mode = TunnelMode.Tun, TunnelDns = "9.9.9.9", KillSwitch = true,
+            AutoReconnect = false });
+        check(await tunManager.ConnectAsync(server, default).WaitAsync(TimeSpan.FromSeconds(2)),
+            "A ready whole-system tunnel connects while the verification endpoints are offline");
+        await tunVerifier.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        check(tunEngine.IsRunning && tunManager.State == ConnectionState.Connected && tunDns.Applied == 1 && tunFirewall.Engaged == 1 &&
+            !tunManager.Snapshot.TrafficVerified,
+            "TUN preserves tunnel DNS and kill switch while reporting that internet verification is pending");
+        tunVerifier.Result.TrySetResult(null);
+        for (int i = 0; i < 100 && tunManager.Snapshot.TrafficCheckedAtUtc == null; i++) await Task.Delay(10);
+        check(tunManager.State == ConnectionState.Connected && tunEngine.IsRunning && tunManager.Snapshot.Error == null && !tunManager.Snapshot.TrafficVerified,
+            "A failed background TUN health check never mistakes a slow endpoint for a broken configuration");
+        await tunManager.DisconnectAsync(default);
+        check(!tunEngine.IsRunning && tunDns.Restored == 1 && tunFirewall.Released == 1,
+            "Disconnect after a failed TUN verification restores DNS, releases the kill switch and stops the core");
         Strings.Use(AppLanguage.Persian);
         check(Strings.Get("Servers.Ping") == "تست پینگ" && Strings.Get("Servers.Unreachable") == "بدون پاسخ",
             "Persian ping controls stay concise and unverified results are named clearly");
@@ -84,6 +121,21 @@ internal static class FastProxyChecks
         public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<TimeSpan?> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<TimeSpan?> VerifyAsync(int port,CancellationToken ct){Started.TrySetResult();return Result.Task.WaitAsync(ct);}
+    }
+    private sealed class NullVerifier : IConnectivityVerifier {
+        public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<TimeSpan?> Result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<TimeSpan?> VerifyAsync(int port, CancellationToken ct) { Started.TrySetResult(); return Result.Task.WaitAsync(ct); }
+    }
+    private sealed class CountingDns : IDnsManager {
+        public int Applied, Restored; public bool HasOrphanedBackup => false;
+        public Task ApplyAsync(string dns, CancellationToken ct) { Applied++; return Task.CompletedTask; }
+        public Task RestoreAsync(CancellationToken ct) { Restored++; return Task.CompletedTask; }
+    }
+    private sealed class CountingFirewall : IKillSwitch {
+        public int Engaged, Released; public bool HasOrphanedBackup => false;
+        public Task EngageAsync(IReadOnlyList<string> programs, CancellationToken ct) { Engaged++; return Task.CompletedTask; }
+        public Task ReleaseAsync(CancellationToken ct) { Released++; return Task.CompletedTask; }
     }
     private sealed class Engine:IVpnEngine {public bool IsRunning{get;private set;} public event EventHandler<string>? Crashed{add{} remove{}} public Task StartAsync(VpnServer s,VpnOptions o,CancellationToken ct){IsRunning=true;return Task.CompletedTask;}public Task StopAsync(CancellationToken ct){IsRunning=false;return Task.CompletedTask;}public ValueTask DisposeAsync()=>ValueTask.CompletedTask;}
     private sealed class Proxy:ISystemProxyManager {public int Applied,Restored;public bool HasOrphanedBackup=>false;public Task ApplyAsync(int port,IReadOnlyList<string>bypass,CancellationToken ct){Applied++;return Task.CompletedTask;}public Task RestoreAsync(CancellationToken ct){Restored++;return Task.CompletedTask;}}

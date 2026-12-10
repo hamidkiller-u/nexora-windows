@@ -38,12 +38,21 @@ jobs:
       - name: Audit settings persistence, labels, presets and grouped protocols
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --audit-check "$env:RUNNER_TEMP/nexora-audit"
+      - name: Verify isolated English UI and configuration editor
+        shell: pwsh
+        run: |
+          dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --ping-workflow-check-en "$env:RUNNER_TEMP/nexora-ping-en"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --reported-bugs-check "$env:RUNNER_TEMP/nexora-editor-ip"
       - name: Create setup without installing
         shell: pwsh
         run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}
       - name: Inspect embedded payload without installing
         shell: pwsh
         run: ./installer/verify.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Verify isolated extraction and upgrade rollback
+        shell: pwsh
+        run: ./installer/verify-upgrade.ps1 -Architecture ${{ matrix.architecture }} -TestDirectory "$env:RUNNER_TEMP/nexora-setup-check"
       - name: Inventory files and package changes from the last release
         shell: pwsh
         run: |

@@ -28,13 +28,15 @@ public sealed class ExitAddressCheck(IAppLogger logger)
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         async Task<ExitAddress?> Probe(string url)
         {
+            using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+            requestTimeout.CancelAfter(TimeSpan.FromSeconds(3));
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
-                using var response = await client.SendAsync(request, stop.Token).ConfigureAwait(false);
+                using var response = await client.SendAsync(request, requestTimeout.Token).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
-                var body = await response.Content.ReadAsStringAsync(stop.Token).ConfigureAwait(false);
+                var body = await response.Content.ReadAsStringAsync(requestTimeout.Token).ConfigureAwait(false);
                 string? address, country;
                 if (url.Contains("cdn-cgi/trace", StringComparison.Ordinal))
                 {

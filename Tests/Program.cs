@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json.Nodes;
 using Nexora.App.Localization;
 using Nexora.App.Services;
@@ -23,11 +23,19 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--import-protocol-check") { ImportProtocolAuditChecks.Run(Check); return; }
+        if (args.Length == 2 && args[0] == "--core-config-check") {
+            Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1]));
+            ReleaseRegressionChecks.CoreConfigurations(Check).GetAwaiter().GetResult(); return;
+        }
+        if (args.Length == 1 && args[0] == "--security-hardening") { SecurityHardeningChecks.Run(Check); Console.WriteLine($"Passed {count} security checks."); return; }
         if (args.Length == 2 && args[0] == "--update-download-check") {
             Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1]));
             UpdateDownloadFallbackChecks.Run(Check).GetAwaiter().GetResult(); return;
         }
         if (args.Length == 2 && args[0] == "--ping-workflow-check") { ProductVisualChecks.CheckPingWorkflow(args[1], false); return; }
+        if (args.Length == 2 && args[0] == "--ping-workflow-check-en") { ProductVisualChecks.CheckPingWorkflow(args[1], false, AppLanguage.English); return; }
+        if (args.Length == 2 && args[0] == "--reported-bugs-check") { ProductVisualChecks.CheckReportedBugs(args[1]); return; }
         if (args.Length == 2 && args[0] == "--ping-ui-live") { ProductVisualChecks.CheckPingWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--theme-preview-check") { ProductVisualChecks.CheckThemePreview(args[1]); return; }
         if (args.Length == 3 && args[0] == "--private-tun") { TunChecks.ProbeSaved(args[1], args[2]).GetAwaiter().GetResult(); return; }
@@ -105,9 +113,14 @@ static class Program
 
     static async Task Run()
     {
+        SecurityHardeningChecks.Run(Check);
+        ImportProtocolAuditChecks.Run(Check);
+        await SubscriptionInfoChecks.Run(Check);
+
         Check(Nexora.Infrastructure.Update.UpdateService.RunningVersion == typeof(DashboardViewModel).Assembly.GetName().Version,
             "The updater version matches the installed application version");
         await ExitAddressChecks.Run(Check);
+        await TrafficRecoveryChecks.Run(Check);
         await ConnectionRecoveryChecks.Run(Check);
         await UpdateDownloadFallbackChecks.Run(Check);
         var logger = new Logger();
@@ -215,7 +228,7 @@ static class Program
         Check(Nexora.Core.Vpn.CoreSelector.SelectFor(pqServer!) == Nexora.Core.Vpn.VpnCoreKind.Xray, "A VLESS-encryption link is routed to the Xray core");
         const string wgLink = "wireguard://YFFfDSR3CD3DWlO1RFAl2ZOO1jzlgd434YryZ2ko9ns%3D@wg.example.invalid:58855/?publickey=d1qdo2tRvHgNdWLQSs0%2F3EfczuepNGlneRdoFJTwSgU%3D&address=10.0.0.149%2F32&mtu=1280&allowedips=0.0.0.0%2F0&dns=1.1.1.2#Turkey";
         Check(Nexora.Core.Parsing.ShareLinkParser.TryParse(wgLink, out var wgLinkServer, out var wgLinkError) && wgLinkServer!.Port == 58855, "A WireGuard link with a trailing slash in the endpoint parses: " + wgLinkError);
-        string wgConf = "[Interface]\nPrivateKey = aGVsbG8xMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTA=\nAddress = 10.0.0.149/32\nDNS = 1.1.1.2\nMTU = 1280\n\n[Peer]\nPublicKey = d29ybGQxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTA=\nPresharedKey = cHJlc2hhcmVkMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = wg.example.invalid:58855\n";
+        string wgConf = "[Interface]\nPrivateKey = aGVsbG8xMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc=\nAddress = 10.0.0.149/32\nDNS = 1.1.1.2\nMTU = 1280\n\n[Peer]\nPublicKey = d29ybGQxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc=\nPresharedKey = cHJlc2hhcmVkMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = wg.example.invalid:58855\n";
         var wgConfResult = Nexora.Core.Parsing.SubscriptionParser.Parse(wgConf);
         Check(wgConfResult.Servers.Count == 1 && wgConfResult.Servers[0].Protocol == Nexora.Core.Models.VpnProtocol.WireGuard && wgConfResult.Servers[0].Host == "wg.example.invalid", "A WireGuard .conf file is imported as a server");
         var wgConfig = System.Text.Json.Nodes.JsonNode.Parse(Nexora.Core.Vpn.SingBoxConfigBuilder.Build(wgConfResult.Servers[0], new Nexora.Core.Configuration.VpnOptions()))!;

@@ -56,6 +56,7 @@ public sealed class SettingsCoordinator(ISettingsStore store) : IDisposable
 		try
 		{
 			updated = mutate(_current);
+			if (updated == _current) return _current;
 			await _store.SaveAsync(updated, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			_current = updated;
 		}

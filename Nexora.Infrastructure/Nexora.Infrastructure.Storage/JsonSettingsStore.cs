@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -30,6 +30,7 @@ public sealed class JsonSettingsStore(IAppLogger logger) : ISettingsStore, IDisp
 			}
 			return JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(AppPaths.SettingsFile, cancellationToken).ConfigureAwait(continueOnCapturedContext: false)) ?? AppSettings.Default;
 		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
 		catch (Exception exception)
 		{
 			_logger.Log(LogLevel.Warning, "Settings could not be read; defaults will be used.", exception);

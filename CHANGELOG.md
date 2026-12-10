@@ -1,4 +1,53 @@
+﻿## 0.9.18 — 2026-12-10 (local audit build)
+
+- Validate WireGuard keys, addresses and numeric options before importing; preserve keepalive, IPv6, listen port and inline comments. Reject multiple peers and unsupported routing options instead of silently merging them.
+- Use the validated manual import route for raw client profiles; reject unknown input, keep manual configs separate from HTTP subscriptions, and preserve case-sensitive subscription tokens.
+- Preserve source identity across cached loads, validate transfers and edits, clear outdated subscription usage when a source changes, and show partial batch import results.
+- Preserve complete email addresses, hostnames and protocol links during translation and country recognition; show the handle hint once and cache repeated translations with a bounded language-specific cache.
+- Prepare and validate installer files before replacing the current application; roll back if activating the prepared folder fails.
+
+## 0.9.17 — 2026-12-10 (local build)
+
+- Rank successful pings numerically, lowest first by default, without favorite or selection priority.
+- Add a bordered source toolbar and an explicit display-order selector for ping, name and server order; keep the selected mode through retests.
+- Bound IP requests even when a provider ignores cancellation.
+- Increase app, updater and installer versions together so existing installations identify the upgrade.
+
+## 0.9.16 — 2026-12-10 (local test build)
+
+- Ignore generic profile titles such as Subscription and use the provider filename or account summary for usage cards.
+- Mark the entire selected ping queue as testing immediately, then replace each pending indicator with its own result.
+- Reconnect the last working saved configuration when list selection has been cleared.
+- Keep tunnel readiness independent of probe-site availability; accept successful IP responses through the active tunnel as internet evidence.
+- Preserve a confirmed IP across transient lookup failures, coalesce network event bursts, and ignore stale results after route changes.
+
+## 0.9.15 — 2026-12-10
+
+- Queue subscription refreshes behind active ping tests; preserve completed results after refresh and release queued refreshes when ping is canceled.
+- Display provider subscription names in usage cards using profile-title headers or body metadata, including encoded titles, while preserving local group names.
+- Validate subscription titles and cover refresh failure, ping failure, timeout and cancellation with isolated tests.
+- Keep the last successful refresh time after subscription download failures, and avoid negative expiry values for far-future dates.
+
+## 0.9.14 — 2026-12-10
+
+- Restrict imported OpenVPN runtime options to reviewed client directives; reject ambiguous option spelling, unsupported executable hooks and malformed inline blocks. Escape generated Windows paths.
+- Reject null or malformed update manifest and patch fields without crashing the updater.
+- Allocate distinct statistics ports even when proxy ports reach 65535.
+- Report DNS/firewall command failures and retain recovery backups on failed restoration. Preserve block-all inbound policy and remove rules for every tunnel executable.
+- Flush the DNS resolver cache instead of deleting the ARP cache. Bound network helper execution and drain both output streams.
+- Add isolated regression checks for unsafe profiles, update corruption, port boundaries and DNS/firewall failure recovery.
+
 # Changelog
+
+## 0.9.13 — 2026-12-09
+
+- Continue the ping queue after individual probe failures or timeouts; bound each probe and ignore late results after cancellation.
+- Recover total and per-app traffic polling after HTTP timeouts and temporary outages; query local stats directly, bypassing system proxy settings.
+- Display IP countries in the app language. Replace approximate /16 country data with exact offline IPv4 ranges, including Germany for 91.107.249.7 and Iranian networks.
+- Embed GeoIP data in the main assembly instead of an unintended Bini-language satellite; bound external IP lookups and use the active connection's mode.
+- List all subscriptions and manual groups in the Windows tray, page large server lists, mark the active server and offer proxy/whole-system mode selection.
+- Fix tray Disconnect switching servers when another server was selected, and connect configurations across source filters.
+- Correct the Persian selection hint to explain that no selection tests the whole visible list.
 
 ## 0.9.12 — 2026-12-07
 

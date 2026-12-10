@@ -1,110 +1,86 @@
-<div align="center">
+<div dir="rtl">
 
-[**فارسی**](README_fa.md) · **English**
+# نکسورا برای ویندوز
 
-<img src="docs/assets/nexora-banner.png" alt="Nexora — Your connection. Your way." width="900" />
+مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۱۸** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
+
+[دانلود از سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [انتشارها](https://github.com/hamidkiller-u/nexora-windows/releases) · [English](#english)
+
+## دانلود
+
+| سیستم شما | فایل نصب |
+|---|---|
+| ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
+| ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
+
+[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.18.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
+
+## قابلیت‌ها
+
+- **ورود کانفیگ و اشتراک:** لینک تکی، فایل WireGuard و OpenVPN و فرمت‌های پشتیبانی‌شدهٔ Clash، sing-box و Xray؛ کانفیگ دستی از اشتراک اینترنتی جدا می‌ماند.
+- **پینگ و ترتیب نمایش:** تست تکی یا گروهی، نمایش نتیجهٔ هر سرور هنگام پایان، لغو صف و مرتب‌سازی بر اساس پینگ، نام یا ترتیب سرورها. پینگ کمتر پیش‌فرض بالاتر است.
+- **حفظ اتصال:** انتخاب سرور، اتصال فعلی را قطع نمی‌کند؛ اتصال مجدد از کانفیگ ذخیره‌شده استفاده می‌کند.
+- **حالت اتصال:** پروکسی سیستم یا تونل برای کل سیستم، همراه با تنظیمات دی‌ان‌اس و مسیر.
+- **انتقال:** جابه‌جایی کانفیگ‌ها، گروه‌ها یا لینک اصلی اشتراک با کد QR، لینک یا فایل بین کلاینت‌های سازگار؛ بدون نیاز به شبکهٔ مشترک.
+- **ظاهر و زبان:** تم‌های متنوع، شش چیدمان سرور و رابط فارسی و انگلیسی. ترجمهٔ نام‌ها، ایمیل و لینک را تغییر نمی‌دهد.
+- **اطلاعات اشتراک و آی‌پی:** نمایش نام واقعی اشتراک، مصرف و انقضا در صورت ارائهٔ سرویس‌دهنده؛ حفظ آخرین آی‌پی تأییدشده هنگام خطای موقت.
+- **آپدیت داخل برنامه:** بسته‌های بررسی‌شده با SHA-256، حفظ تنظیمات و کانفیگ‌ها و دریافت فایل‌های تغییرکرده برای نسخه‌های سازگار. ارتقا به این نسخه برای نسخه‌های قبلی اجباری است.
+
+![رابط نکسورا با داده‌های نمایشی](docs/assets/windows-ocean.png)
+
+## شروع استفاده
+
+۱. نصب‌کنندهٔ مناسب ویندوزت را اجرا کن. ۲. کانفیگ یا اشتراک خودت را وارد کن. ۳. سرور را انتخاب کن و «اتصال» را بزن.
+
+نکسورا کلاینت است و اشتراک یا سرور شخصی همراه ندارد. فایل WireGuard باید یک Interface و یک Peer داشته باشد؛ چند Peer و اسکریپت‌های مسیریابی پشتیبانی نمی‌شوند. OpenVPN به نصب جداگانهٔ OpenVPN Community و درایور تونل نیاز دارد و در حالت تونل کل سیستم کار می‌کند.
+
+[پروتکل‌ها](docs/PROTOCOLS.md) · [تغییرات](CHANGELOG.md) · [راهنمای ساخت](docs/BUILD.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-windows/issues/new) · [تماشای معرفی](https://hamidgogoli.ir/?lang=fa#windows)
+
+مالک پروژه هنوز مجوز استفاده از سورس را انتخاب نکرده است. اجزای شخص ثالث مجوزهای خود را دارند؛ [اطلاعیه‌ها](THIRD_PARTY_NOTICES.md).
+
+</div>
+
+---
+
+<a id="english"></a>
+<div dir="ltr">
 
 # Nexora for Windows
 
-Your configurations. Your servers. Your connection.
+Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.18** supports Windows 10 and 11 on x64 and x86.
 
-[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square)](https://hamidgogoli.ir/#windows)
-[![Release](https://img.shields.io/github/v/release/hamidkiller-u/nexora-windows?style=flat-square&color=25bcd1)](https://github.com/hamidkiller-u/nexora-windows/releases/latest)
-[![Build](https://github.com/hamidkiller-u/nexora-windows/actions/workflows/build.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-windows/actions/workflows/build.yml)
-
-[**Download**](#download) · [**Features**](#features) · [**Watch the teaser**](https://hamidgogoli.ir/#windows) · [**Website**](https://hamidgogoli.ir/?lang=en)
-
-</div>
-
-Nexora brings configurations, subscriptions and connections together in a Windows client. Choose a server, make the interface yours, and connect through System Proxy or whole-system TUN. Available in **English and Persian**, for **64-bit and 32-bit Windows**.
-
-<div align="center">
-<img src="docs/assets/windows-ocean.png" alt="Nexora Windows interface in the Ocean theme with sample configurations" width="900" />
-</div>
+[Download from the website](https://hamidgogoli.ir/?lang=en#windows-download) · [Releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [فارسی](#نکسورا-برای-ویندوز)
 
 ## Download
 
-**Version 0.9.12 · Windows 10 / 11**
+| Windows PC | Installer |
+|---|---|
+| 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
+| 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
 
-| Your Windows PC | Installer |
-| :--- | :--- |
-| **64-bit Windows** — most modern PCs | [**Download Windows x64 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.12/Nexora-Setup-0.9.12-x64.exe) |
-| **32-bit Windows** | [**Download Windows x86 (.exe)**](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.12/Nexora-Setup-0.9.12-x86.exe) |
-
-The .NET desktop runtime is bundled with the installer. You do not need to install it separately.
-
-[All releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [Download from the website](https://hamidgogoli.ir/?lang=en#windows-download)
+[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.18.zip). The .NET desktop runtime is bundled with setup.
 
 ## Features
 
-- **Configurations in one place.** Import subscription URLs, individual configuration links, and supported Clash, sing-box and Xray formats. Organise servers into groups and keep favourites close.
-- **QR, link or file transfer.** Share selected configurations, groups or original subscription links with compatible Nexora clients. No shared network or cloud account is needed. Preview incoming items before adding them.
-- **Test ping.** Quickly measure HTTPS response through each configuration in milliseconds. Results appear as they finish; Best uses the lowest verified ping. No speed-test downloads.
-- **Your connection mode.** Use System Proxy or whole-system TUN, with DNS settings and routing rules for your connection.
-- **Make it yours.** Multiple themes, six server layouts, and Persian and English interfaces with server-name translations.
-- **Multiple protocols.** VLESS, VMess, Trojan, Shadowsocks and other supported protocols through sing-box and Xray. DNSTT integration and OpenVPN profile support are included. [See protocol details](docs/PROTOCOLS.md).
-- **Verified updates.** Windows update packages are checked over HTTPS with SHA-256 verification.
-
-<div align="center">
-<img src="docs/assets/windows-gold.png" alt="Nexora Windows with the Gold interface and sample servers" width="900" />
-</div>
-
-## Watch Nexora in action
-
-[![Watch the 30-second Nexora Windows teaser](docs/assets/windows-poster.jpg)](https://hamidgogoli.ir/?lang=en#windows)
-
-**[Watch on the website →](https://hamidgogoli.ir/?lang=en#windows)**
+- **Configuration and subscription imports:** individual links, WireGuard and OpenVPN profiles, and supported Clash, sing-box and Xray formats. Manual configurations stay separate from online subscriptions.
+- **Ping and display order:** test one server or a selected group, see each result immediately, cancel the queue and sort by ping, name or server order. Lower ping comes first by default.
+- **Connection continuity:** browsing another server preserves the active tunnel; reconnect uses the saved configuration.
+- **Connection modes:** System Proxy or whole-system TUN, with DNS and routing settings.
+- **Transfers:** move selected configurations, groups or original subscription links with a QR code, link or file between compatible clients. No shared network is required.
+- **Appearance and languages:** multiple themes, six server layouts, Persian and English interfaces. Server-name translation preserves email addresses and links.
+- **Subscription and IP details:** provider titles, usage and expiry when supplied; the last confirmed IP stays visible during temporary lookup failures.
+- **In-app updates:** SHA-256 verification, retained settings and configurations, and changed-file packages for compatible versions. This release is mandatory for earlier versions.
 
 ## Get started
 
-1. Download the installer for your Windows architecture and complete setup.
-2. Import a configuration or subscription link from your provider.
-3. Select a server and press **Connect**. Choose System Proxy or TUN as needed.
+1. Run the installer for your Windows architecture.
+2. Import your configuration or subscription.
+3. Select a server and press Connect.
 
-To transfer configurations, open **Transfer / QR**, select the items, then create a QR code, copy a link or save a file. Receive them with a compatible Nexora client and confirm the import.
+Nexora is a client and includes no personal subscription or VPN service. WireGuard profiles support one Interface and one Peer; multiple peers and routing scripts are not supported. OpenVPN requires the separate OpenVPN Community client and a working TUN driver, and operates in whole-system TUN mode.
 
-## A few quick answers
+[Protocol details](docs/PROTOCOLS.md) · [Changes](CHANGELOG.md) · [Build guide](docs/BUILD.md) · [Report an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new) · [Watch the introduction](https://hamidgogoli.ir/?lang=en#windows)
 
-<details>
-<summary><b>Does Nexora include a VPN subscription?</b></summary>
+The owner has not selected a source-code licence. Third-party components retain their own licences; see [notices](THIRD_PARTY_NOTICES.md).
 
-Nexora is a client. Bring a valid configuration or subscription from your provider. Server availability depends on that provider and your network.
-
-</details>
-
-<details>
-<summary><b>Which Windows version should I download?</b></summary>
-
-Choose x64 for most modern PCs. Use x86 only if your Windows installation is 32-bit. This release supports Windows 10 and 11.
-
-</details>
-
-<details>
-<summary><b>Can I transfer configurations to my phone?</b></summary>
-
-Yes, with a Nexora client that supports the same transfer format. QR codes, links and files carry selected configurations or subscriptions; this is a transfer, not continuous cloud synchronisation.
-
-</details>
-
-<details>
-<summary><b>What does OpenVPN need?</b></summary>
-
-Install the free OpenVPN Community command-line client and a working TUN driver first. OpenVPN uses whole-system TUN mode; it does not use Nexora System Proxy mode.
-
-</details>
-
-## Feedback
-
-Found a problem? [Open an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new) with your Windows version, Nexora version, and steps to reproduce it. Remove private configuration links before posting.
-
-<details>
-<summary><b>For developers: build, tests and third-party components</b></summary>
-
-- [Build and isolated regression checks](docs/BUILD.md)
-- [Supported protocols](docs/PROTOCOLS.md)
-- [Release notes](CHANGELOG.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-
-The owner has not selected a source-code licence. Third-party components retain their own licences.
-
-</details>
+</div>

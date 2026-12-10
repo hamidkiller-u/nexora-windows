@@ -13,7 +13,7 @@ public sealed class CoreTrafficMeter(IAppLogger logger) : ITrafficMeter, IAsyncD
 {
 	private readonly IAppLogger _logger = logger ?? throw new ArgumentNullException("logger");
 
-	private readonly HttpClient _client = new HttpClient
+	private readonly HttpClient _client = new HttpClient(new HttpClientHandler { UseProxy = false })
 	{
 		Timeout = TimeSpan.FromSeconds(3L)
 	};
@@ -84,9 +84,14 @@ public sealed class CoreTrafficMeter(IAppLogger logger) : ITrafficMeter, IAsyncD
 					Updated?.Invoke(this, valueOrDefault);
 				}
 			}
-			catch (OperationCanceledException)
+			catch (OperationCanceledException) when (token.IsCancellationRequested)
 			{
 				throw;
+			}
+			catch (OperationCanceledException)
+			{
+				// HttpClient timeouts cancel a request, not the polling session.
+				// Keep the last totals and retry on the next tick.
 			}
 			catch (Exception)
 			{

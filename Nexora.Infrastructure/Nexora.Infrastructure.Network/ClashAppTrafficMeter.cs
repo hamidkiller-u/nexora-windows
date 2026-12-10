@@ -17,7 +17,7 @@ public sealed class ClashAppTrafficMeter(IAppLogger logger) : IAppTrafficMeter, 
 
 	private readonly IAppLogger _logger = logger ?? throw new ArgumentNullException("logger");
 
-	private readonly HttpClient _client = new HttpClient
+	private readonly HttpClient _client = new HttpClient(new HttpClientHandler { UseProxy = false })
 	{
 		Timeout = TimeSpan.FromSeconds(3L)
 	};
@@ -102,9 +102,13 @@ public sealed class ClashAppTrafficMeter(IAppLogger logger) : IAppTrafficMeter, 
 					}
 				}
 			}
-			catch (OperationCanceledException)
+			catch (OperationCanceledException) when (token.IsCancellationRequested)
 			{
 				throw;
+			}
+			catch (OperationCanceledException)
+			{
+				// A timed-out request must not permanently stop per-app accounting.
 			}
 			catch (Exception)
 			{

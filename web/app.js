@@ -17,7 +17,7 @@ const translations = {
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
     githubDownload: "Download Android from GitHub ↗",
-    releaseNote: "Version 2.4.2 · Android 7+ · ARM",
+    releaseNote: "Version 2.5.1 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",
     tagControl: "Control in one tap",
@@ -66,9 +66,9 @@ const translations = {
     downloadOverline: "READY FOR YOUR NEXT CONNECTION",
     downloadTitle: "Take Nexora with you.",
     downloadIntro: "Android for now. A Windows version is in the works.",
-    androidRelease: "Version 2.4.2",
+    androidRelease: "Version 2.5.1",
     androidDetails:
-      "Version 2.4.2 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.5.1 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidInstallNote:
       "One APK for ARM64 and ARMv7. Confirm installation with Android.",
@@ -82,7 +82,7 @@ const translations = {
     q1: "Does Nexora include VPN servers?",
     a1: "Nexora is a connection management client. It does not include ready-made servers or sell subscriptions. You will need a valid configuration or subscription link from your own provider.",
     q2: "Can I update my old installation directly?",
-    a2: "Builds203 and later share the signing certificate. Builds206 and207 can update to208 using an exact changes package. Verified downloads are reused. Android may still require installation or scan confirmation; unattended installation is not guaranteed.",
+    a2: "Builds203 and later share the signing certificate. Builds206,207,208 and209 must update to210 using an exact changes package. Verified downloads are reused. Android may still require installation or scan confirmation; unattended installation is not guaranteed.",
     q3: "What does the latency number actually measure?",
     a3: "Ping the list concurrently, then try successful endpoints in ascending latency order. Failed connection checks move to the next candidate. UDP-only configurations require a real connection check; TCP ping alone does not prove internet access.",
     q4: "Are other platforms on the way?",
@@ -99,17 +99,19 @@ const translations = {
   },
 };
 Object.assign(translations.en, {
-  "winBatchTitle": "Many configurations, one group",
-  "winBatchBody": "Paste a list or drop a file. Nexora creates one group and displays every imported configuration.",
+  "windowsVersion": "NEXORA FOR WINDOWS / 0.9.18",
+  "windowsSource": "Download Windows source",
+  "winBatchTitle": "Manual configurations, separate from subscriptions",
+  "winBatchBody": "Import a single link or WireGuard/OpenVPN file. Manual configurations stay separate from online subscriptions, and WireGuard profiles are validated before saving.",
   "winUpdateTitle": "Small updates, inside Nexora",
-  "winUpdateBody": "Check for updates in Settings. Compatible releases download only changed files and preserve your settings and configurations.",
+  "winUpdateBody": "Upgrade to 0.9.18 is required for earlier versions. Compatible updates download verified changed files and preserve settings and configurations.",
   "navWindows": "Windows",
   "windowsHero": "Download for Windows",
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.12 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.12",
+  "a4": "Yes. Nexora for Windows 0.9.18 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.18",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
@@ -122,9 +124,9 @@ Object.assign(translations.en, {
   "winQrTitle": "Take your configs with you",
   "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
   "winPingTitle": "Test ping",
-  "winPingBody": "Check response time through each configuration and see the result in milliseconds. No speed-test downloads.",
+  "winPingBody": "Test one server or a selection, see results immediately and cancel the queue. Choose lower-ping-first, name or server order.",
   "winThemeTitle": "Make it yours",
-  "winThemeBody": "Multiple themes, six server layouts, and Persian and English interfaces. A clear view that fits your style.",
+  "winThemeBody": "Multiple themes and six server layouts, with Persian and English interfaces. Server-name translation preserves links and email addresses.",
   "winModeTitle": "Choose your connection mode",
   "winModeBody": "Use System Proxy or whole-system TUN, with DNS settings and routing rules for your connection.",
   "winStart": "FROM INSTALLATION TO CONNECTION",
@@ -164,8 +166,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.12 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۱۲ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.18 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۱۸ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

@@ -8,7 +8,9 @@ namespace Nexora.App.Localization;
 
 internal sealed class LabelTranslator
 {
-    private static readonly Regex Protected = new(@"https?://\S+|@[^\s]+|(?<!\S)[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}(?::\d+)?(?:/\S*)?", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex Protected = new(@"[a-z][a-z0-9+.-]*://[^\s<>]+|[\p{L}\p{Nd}._%+\-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}|@[^\s|,;()<>]+|(?<![\p{L}\p{Nd}_@.\-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s<>]*)?", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private readonly Dictionary<(AppLanguage,string),string> _cache = new();
+    private readonly object _cacheGate = new();
     private readonly Dictionary<string, string> _persian = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _english = new(StringComparer.OrdinalIgnoreCase);
     private readonly Regex _toPersian;
@@ -43,22 +45,36 @@ internal sealed class LabelTranslator
         result.Append(transform(value.Substring(start))); return result.ToString();
     }
 
+    internal static string WithoutProtected(string value) => Protected.Replace(value, " ");
+
     public string Translate(string value)
     {
-        bool persian = Strings.Current.Language == AppLanguage.Persian;
+        var language = Strings.Current.Language;
+        lock (_cacheGate) if (_cache.TryGetValue((language,value),out var cached)) return cached;
+        bool persian = language == AppLanguage.Persian;
         var words = persian ? _persian : _english;
         var pattern = persian ? _toPersian : _toEnglish;
         var result = new System.Text.StringBuilder(value.Length);
         int start = 0;
+        bool hasHandle = false;
         foreach (Match match in Protected.Matches(value))
         {
             result.Append(TranslatePart(value.Substring(start, match.Index - start)));
             result.Append(match.Value);
-            if (match.Value.StartsWith("@", StringComparison.Ordinal)) result.Append(" ").Append(Strings.Get("Label.HandleHint"));
+            hasHandle |= match.Value.StartsWith("@", StringComparison.Ordinal);
             start = match.Index + match.Length;
         }
         result.Append(TranslatePart(value.Substring(start)));
-        return result.ToString();
+        string hint = Strings.Get("Label.HandleHint");
+        if (hasHandle && !value.Contains(hint,StringComparison.Ordinal)) result.Append(' ').Append(hint);
+        string translated = result.ToString();
+        if (value.Length <= 2048)
+            lock (_cacheGate)
+            {
+                if (_cache.Count >= 1024) _cache.Clear();
+                _cache[(language,value)] = translated;
+            }
+        return translated;
 
         string TranslatePart(string part) => pattern.Replace(part.Replace('ي','ی').Replace('ك','ک'), m => words[Normalise(m.Value)]);
     }
