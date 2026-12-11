@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.9.19",
+  "version": "0.9.20",
   "architecture": "x64",
   "files": [
     {
@@ -975,8 +975,8 @@
     },
     {
       "path": "Nexora.Core.dll",
-      "size": 1182208,
-      "sha256": "43465dcc4ae3dffb3b1f5b549b2590b6539b70339361650053038cb916a17315"
+      "size": 1181696,
+      "sha256": "c290ef8d4c5f944a2817a0fffd27105614aec5909dd8bbd725b0962867a33144"
     },
     {
       "path": "nexora.deps.json",
@@ -986,7 +986,7 @@
     {
       "path": "nexora.dll",
       "size": 3243520,
-      "sha256": "65c0472677c186fa254eee236ec0241cd87824c3795bd847266088b2817ce883"
+      "sha256": "e2834c535671ed6a4e45347e5ee1aec015ff76bf5291ffdaf607d408c1df101c"
     },
     {
       "path": "nexora.exe",
@@ -995,8 +995,8 @@
     },
     {
       "path": "Nexora.Infrastructure.dll",
-      "size": 204800,
-      "sha256": "dba017e753f37390a57515418f25c2dae7b731dfbc02eecbc5aadec3224e2233"
+      "size": 204288,
+      "sha256": "4b549246122db96c6934671fe1625103671c0c7862b2f70b1ed68abcf554e6e9"
     },
     {
       "path": "nexora.runtimeconfig.json",
