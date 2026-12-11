@@ -177,7 +177,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
         return "$ErrorActionPreference = 'Stop'; " + wait +
             "$setup = Start-Process -FilePath " + Quote(installer) + " -ArgumentList " + Quote(arguments) + " -Wait -PassThru; " +
             "if ($setup.ExitCode -ne 0) { throw ('Setup failed with exit code ' + $setup.ExitCode) }; " +
-            "Start-Process -FilePath " + Quote(relaunch);
+            "Start-Process -FilePath " + Quote(relaunch) + " -WorkingDirectory " + Quote(appDirectory) + " -WindowStyle Normal";
 		static string Quote(string value)
 		{
 			return "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";

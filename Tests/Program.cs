@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json.Nodes;
 using Nexora.App.Localization;
 using Nexora.App.Services;
@@ -23,6 +23,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--traffic-recovery-check") { TrafficRecoveryChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--automatic-update-check") { ProductVisualChecks.CheckAutomaticUpdates(args[1]); return; }
         if (args.Length == 5 && args[0] == "--live-update-download") { UpdateTransferChecks.Live(args[1],long.Parse(args[2]),args[3],args[4]).GetAwaiter().GetResult();return; }
         if (args.Length == 2 && args[0] == "--protocol-editor-check") { ProductVisualChecks.CheckProtocolEditors(args[1]); return; }
@@ -91,6 +92,7 @@ static class Program
         Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(dataDirectory));
         try
         {
+            ServerNamingChecks.Run(Check);
             SelectionUiChecks.Run(Check);
             BatchImportChecks.Run(Check).GetAwaiter().GetResult();
             DeltaUpdateChecks.Run(Check);

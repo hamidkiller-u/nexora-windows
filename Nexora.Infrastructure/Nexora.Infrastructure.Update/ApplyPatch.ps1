@@ -78,7 +78,7 @@ $status = if($success){'success'}elseif($started -and $restored){'rolled-back'}e
 if (($success -or $restored) -and $p.relaunch) {
     $exe = Safe-Path $p.installedFolder 'nexora.exe'
     if ([IO.Path]::GetFullPath($p.relaunch) -ne $exe) { throw 'Unexpected relaunch path.' }
-    Start-Process -FilePath $exe -WorkingDirectory $p.installedFolder
+    Start-Process -FilePath $exe -WorkingDirectory $p.installedFolder -WindowStyle Normal
 }
 if ($success) {
     Remove-Item -LiteralPath $p.archive -Force -ErrorAction SilentlyContinue

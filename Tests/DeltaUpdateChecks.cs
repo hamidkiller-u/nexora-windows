@@ -103,7 +103,7 @@ internal static class DeltaUpdateChecks
     static void VerifyFullInstallerCommand(string root, Action<bool,string> check)
     {
         string source = Path.Combine(root, "stub.cs"), installer = Path.Combine(root, "stub-setup.exe");
-        File.WriteAllText(source, "using System; using System.IO; using System.Reflection; static class Stub { static int Main(string[] args) { string file=Assembly.GetExecutingAssembly().Location; File.WriteAllLines(file+\".args\",args); return Path.GetFileName(file).Contains(\"failure\")?7:0; } }");
+        File.WriteAllText(source, "using System; using System.IO; using System.Reflection; static class Stub { static int Main(string[] args) { string file=Assembly.GetExecutingAssembly().Location; File.WriteAllLines(file+\".args\",args); File.WriteAllText(file+\".cwd\",Environment.CurrentDirectory); return Path.GetFileName(file).Contains(\"failure\")?7:0; } }");
         string compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe");
         var start = new ProcessStartInfo(compiler) { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true, RedirectStandardError=true };
         foreach (string arg in new[] { "/nologo", "/target:winexe", "/out:"+installer, source }) start.ArgumentList.Add(arg);
@@ -112,8 +112,18 @@ internal static class DeltaUpdateChecks
         string relaunch=Path.Combine(app,"stub-client.exe"); File.Copy(installer,relaunch);
         int code=Execute(UpdateService.InstallAfterExitCommand(installer,Path.Combine(root,"install.log"),0,relaunch));
         for(int i=0;i<200 && !File.Exists(relaunch+".args");i++) Thread.Sleep(10);
-        check(code==0 && File.ReadAllLines(installer+".args").SequenceEqual(new[]{"/silent","/nolaunch","/dir:"+install}) && File.Exists(relaunch+".args"),
+        check(code==0 && File.ReadAllLines(installer+".args").SequenceEqual(new[]{"/silent","/nolaunch","/dir:"+install}) && File.Exists(relaunch+".args") && File.ReadAllText(relaunch+".cwd")==app,
             "Full update uses the setup's supported switches, preserves its quoted installation path and relaunches after success");
+        string patchClient=Path.Combine(app,"nexora.exe"); File.Copy(installer,patchClient);
+        string changed=Path.Combine(app,"launch-test.dll"); File.WriteAllText(changed,"old");
+        string patchZip=Path.Combine(root,"launch-test.zip"), patchLog=Path.Combine(root,"launch-test.json");
+        string from=UpdateService.RunningVersion.ToString(3), to=new Version(UpdateService.RunningVersion.Major,UpdateService.RunningVersion.Minor,UpdateService.RunningVersion.Build+1).ToString(3);
+        var payload=new Dictionary<string,string>{{"launch-test.dll","updated"}};
+        Make(patchZip,new PatchMetadata{FromVersion=from,Version=to,Architecture="any",Files=new[]{new PatchFile{Path="launch-test.dll",PreviousHashes=new[]{Hash(File.ReadAllBytes(changed))},Sha256=Hash(Encoding.UTF8.GetBytes("updated")),Size=7}}},payload);
+        code=Execute(UpdateService.ReplaceFilesAfterExitCommand(patchZip,app,patchLog,0,patchClient));
+        for(int i=0;i<200 && !File.Exists(patchClient+".cwd");i++) Thread.Sleep(10);
+        check(code==0 && File.ReadAllText(changed)=="updated" && File.Exists(patchClient+".args") && File.ReadAllText(patchClient+".cwd")==app,
+            "A successful small update automatically launches the app from its installation folder");
         File.Delete(relaunch+".args");
         string failed=Path.Combine(root,"failure-setup.exe");File.Copy(installer,failed);
         code=Execute(UpdateService.InstallAfterExitCommand(failed,Path.Combine(root,"install.log"),0,relaunch));

@@ -77,7 +77,7 @@ public sealed class ServerRowViewModel : ObservableObject
 
 	public bool HasCountry => CountryCode != null;
 
-	public string Name
+	private string BaseName
 	{
 		get
 		{
@@ -117,6 +117,34 @@ public sealed class ServerRowViewModel : ObservableObject
 			return text2;
 		}
 	}
+
+    private int? _duplicateNumber;
+    public string Name => BaseName + (Translate && _duplicateNumber.HasValue
+        ? " " + _duplicateNumber.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
+
+    // Number against the complete list, so filtering and sorting never renumber servers.
+    public static void NumberDuplicateNames(IEnumerable<ServerRowViewModel> servers)
+    {
+        var rows = servers.ToList();
+        var numbers = new Dictionary<ServerRowViewModel, int>();
+        var reserved = rows.Select(r => r.BaseName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in rows.Where(r => r.IsLocation).GroupBy(r => r.BaseName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        {
+            int next = 1;
+            foreach (var row in group.OrderBy(r => r.Server.Id, StringComparer.Ordinal))
+            {
+                while (!reserved.Add(group.Key + " " + next.ToString(CultureInfo.InvariantCulture))) next++;
+                numbers[row] = next++;
+            }
+        }
+        foreach (var row in rows)
+        {
+            int? number = numbers.TryGetValue(row, out int value) ? value : null;
+            if (row._duplicateNumber == number) continue;
+            row._duplicateNumber = number;
+            row.OnPropertyChanged(nameof(Name));
+        }
+    }
 
 	public string Protocol
 	{

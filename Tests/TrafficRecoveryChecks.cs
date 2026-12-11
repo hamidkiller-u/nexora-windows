@@ -36,7 +36,7 @@ internal static class TrafficRecoveryChecks
         int stopped = coreServer.Requests, appsStopped = appServer.Requests;
         await Task.Delay(1200);
         check(down == 0 && up == 0 && coreServer.Requests == stopped && appServer.Requests == appsStopped,
-            "Explicit stop clears traffic counters and stops both polling sessions");
+            $"Explicit stop clears traffic counters and stops both polling sessions (down={down}, up={up}, core={stopped}->{coreServer.Requests}, apps={appsStopped}->{appServer.Requests})");
         var restarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         meter.Updated += (_, totals) => { if (totals.Downloaded == 3000) restarted.TrySetResult(); };
         await meter.StartAsync(VpnCoreKind.SingBox, coreServer.Port, default);

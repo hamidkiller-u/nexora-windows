@@ -1,10 +1,10 @@
-> آخرین آپدیت داخل برنامه: ۰.۹.۲۱. نصب‌کنندهٔ اولیه ۰.۹.۱۸ است و با بستهٔ کوچک ارتقا می‌یابد.
+> آخرین آپدیت داخل برنامه: ۰.۹.۲۲. نصب‌کنندهٔ اولیه ۰.۹.۱۸ است و با بستهٔ کوچک ارتقا می‌یابد.
 
 <div dir="rtl">
 
 # نکسورا برای ویندوز
 
-مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۱** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
+مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۲** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
 
 [دانلود از سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [انتشارها](https://github.com/hamidkiller-u/nexora-windows/releases) · [English](README_en.md)
 
@@ -15,7 +15,7 @@
 | ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
 | ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
 
-[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.21.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
+[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.22.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
 
 ## قابلیت‌ها
 

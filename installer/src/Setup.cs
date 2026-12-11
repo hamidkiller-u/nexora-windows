@@ -132,7 +132,7 @@ namespace NexoraSetup
         public const string AppName = "Nexora";
         public const string ExeName = "nexora.exe";
         public const string PayloadResource = "payload.zip";
-        public const string AppVersion = "0.9.21";
+        public const string AppVersion = "0.9.22";
         public const string Publisher = "Nexora";
 
         public static string AppDir(Options o) { return Path.Combine(o.Dir, "app"); }

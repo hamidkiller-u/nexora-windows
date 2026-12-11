@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -4414,6 +4414,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private void ApplyFilterCore()
 	{
+        ServerRowViewModel.NumberDuplicateNames(_allRows);
         RefreshSubscriptionCards();
 		ShowQuickServers();
 		IEnumerable<ServerRowViewModel> enumerable = _allRows.Where(r => r.IsLocation || r.Kind == ServerRowKind.Notice || !EditionSources.Any(s => s.Id == r.SourceId && s.Kind == SubscriptionKind.Url));

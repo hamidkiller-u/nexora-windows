@@ -1,3 +1,11 @@
+## 0.9.22 — 2026-12-11
+
+- Relaunch the application in a normal window after both small and full updates, using the installation folder as the working directory.
+- Translate the `new` server qualifier as «جدید» in Persian.
+- Give duplicate translated location names stable display numbers based on server identity; retain existing provider numbers and avoid collisions. Filtering and sorting use the full list for numbering.
+- Preserve multiplier labels such as `2.5X` and append a localized parenthetical traffic multiplier explanation.
+- Retain original configuration names and links when translation is disabled.
+
 ## 0.9.21 — 2026-12-11
 
 - Close a declined mandatory update once, without another confirmation or polling offer during exit.

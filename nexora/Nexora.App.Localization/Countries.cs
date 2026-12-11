@@ -843,6 +843,7 @@ public static class Countries
 
 	private static readonly (string English, string Persian)[] QualifierWords = new (string, string)[]
 	{
+		("new", "جدید"),
 		("no ads", "بدون تبلیغات"),
 		("noads", "بدون تبلیغات"), ("ad free", "بدون تبلیغات"),
 		("no ad", "بدون تبلیغات"),
@@ -1077,7 +1078,12 @@ public static class Countries
 
     public static string LocaliseQualifier(string qualifier)
     {
-        return QualifierTranslator.Translate(qualifier);
+        string translated = QualifierTranslator.Translate(qualifier);
+        return LabelTranslator.TransformUnprotected(translated, part => Regex.Replace(part,
+            @"(?<![\p{L}\p{Nd}.])(?<value>[0-9]+(?:[.,][0-9]+)?)\s*[xX](?![\p{L}\p{Nd}])(?!(?:\s*\((?:ضریب مصرف|traffic multiplier)))",
+            m => m.Value + (Strings.Current.Language == Nexora.Core.Configuration.AppLanguage.Persian
+                ? " (ضریب مصرف " + m.Groups["value"].Value + " برابر)"
+                : " (traffic multiplier " + m.Groups["value"].Value + ")"), RegexOptions.CultureInvariant));
     }
 
 	public static bool IsKnownQualifierWord(string word)
