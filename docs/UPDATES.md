@@ -19,6 +19,12 @@ The download checksum, archive paths, expansion limits, listed entries, individu
 
 ## Publication sequence
 
+### Upload size versus download size
+
+A compatible installed client needs only its changed-file ZIP and updated HTTPS feed. A new version number is still required to discover the update. Publishing a full 200 MB installer is not a technical prerequisite for every compatible update: the existing feed schema can retain the last verified full installer as a repair fallback while version-matched deltas point at the newer application. Such a release must clearly distinguish the latest in-app version from the clean-installer version, retain the older inventory, and provide a tested upgrade path for every supported base. Never label an old installer as the new version.
+
+The current public-release policy in `RELEASING.md` still requires two full installers for a normal GitHub release. A small-update-only publication should use the service-data branch and website feed, and avoid creating a misleading installer release. No server-side build or publication was performed by the local 0.9.19 recovery work. Its 0.9.18-to-0.9.19 package is about 3.54 MiB per architecture.
+
 1. Run regression checks for x64 and x86, build/inspect both installers, and generate file inventories.
 2. Generate and test the changes ZIP against the previous installed payload, including rejection and rollback tests.
 3. Publish verified updater data on the `windows-update-data` service branch. Upload only the two architecture-specific installers to the matching GitHub release; see `RELEASING.md`.

@@ -1,9 +1,11 @@
+> Latest in-app update: 0.9.19. The clean installer remains 0.9.18 and upgrades with a small verified package.
+
 <a id="english"></a>
 <div dir="ltr">
 
 # Nexora for Windows
 
-Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.18** supports Windows 10 and 11 on x64 and x86.
+Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.19** supports Windows 10 and 11 on x64 and x86.
 
 [Download from the website](https://hamidgogoli.ir/?lang=en#windows-download) · [Releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [فارسی](README_fa.md)
 
@@ -14,7 +16,7 @@ Manage configurations and subscriptions, test ping and connect with your preferr
 | 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
 | 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
 
-[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.18.zip). The .NET desktop runtime is bundled with setup.
+[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.19.zip). The .NET desktop runtime is bundled with setup.
 
 ## Features
 

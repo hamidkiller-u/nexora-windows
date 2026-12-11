@@ -11,6 +11,34 @@ const RELEASE_ROOT = 'https://github.com/hamidkiller-u/nexora-windows/releases/d
 // This commit is replaced with the publication commit before deployment.
 const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/df0914cf7e2af477115d1ee80e386bc1e5a9133e/docs/assets/';
 
+
+// Buffer small updates from bounded upstream ranges so old clients also recover.
+const UPDATE_PACKAGES = {"Nexora-Windows-Update-0.9.10-to-0.9.18-x64.zip":{"size":3825921,"sha256":"cff330db79d1361b5a7aa63053a16b0d114152304b7f8a0e0da90096ffe4a5a3"},"Nexora-Windows-Update-0.9.10-to-0.9.18-x86.zip":{"size":3812149,"sha256":"ea0b01f659e1d170fdce774ef75c8ec4645eb15a1b85467217e5c90d97778cc0"},"Nexora-Windows-Update-0.9.11-to-0.9.18-x64.zip":{"size":3826144,"sha256":"553adbadf479a6d63b9a15c922847194ecdea5de71dc5f877f26343ff8751ca6"},"Nexora-Windows-Update-0.9.11-to-0.9.18-x86.zip":{"size":3812372,"sha256":"2d4a2fab365fb4d5463d98f6f227a90e35bd970549b21d1795dceca519958ff8"},"Nexora-Windows-Update-0.9.12-to-0.9.18-x64.zip":{"size":3826361,"sha256":"f93b6a77c5dcd814c5e89975bb0a226e0256f6de101bc30813e740d9528164cb"},"Nexora-Windows-Update-0.9.12-to-0.9.18-x86.zip":{"size":3812577,"sha256":"9fd58820523b43b823622f78ded8c0a81ee3e536ee2bb68da7ea1e184fc1a627"},"Nexora-Windows-Update-0.9.13-to-0.9.18-x64.zip":{"size":3819391,"sha256":"dba1b3284701c2a274ad9fa8dce43f51448b260c4bac1fa5f800b6db738a98c9"},"Nexora-Windows-Update-0.9.13-to-0.9.18-x86.zip":{"size":3805605,"sha256":"2818e03e080f2314efeac0f172e6211368580de642a26994a443fbc08d7a123a"},"Nexora-Windows-Update-0.9.15-to-0.9.18-x64.zip":{"size":3819570,"sha256":"bfb42dd5521cfba0e6b3560e1a975f4ef3c61916879ca5e4f954fbfeb71e019d"},"Nexora-Windows-Update-0.9.15-to-0.9.18-x86.zip":{"size":3805788,"sha256":"bfb00432134a9f1b29667f1fde0d51276d8ab25620971f9500568b8c416e958f"},"Nexora-Windows-Update-0.9.17-to-0.9.18-x64.zip":{"size":3819754,"sha256":"fda8738bef02ad0cdf10053106ce82bb1adda5d09714a3e4dc6e109d485b7714"},"Nexora-Windows-Update-0.9.17-to-0.9.18-x86.zip":{"size":3805973,"sha256":"51117fddcdda038bb14d1511052008104bd625ec2624b6452894020063b63059"},"Nexora-Windows-Update-0.9.4-to-0.9.18-x64.zip":{"size":3824612,"sha256":"8fb7767abce65674e5f5ec63268b61f93e0ab464984a8d83d822bb37369257ee"},"Nexora-Windows-Update-0.9.4-to-0.9.18-x86.zip":{"size":3810842,"sha256":"a284376b2811af0e38de605f5362f99ac8f3024c53cd4df744d3f73aab54c1ec"},"Nexora-Windows-Update-0.9.5-to-0.9.18-x64.zip":{"size":3824835,"sha256":"ac11510fd87f2c55d65a6d739ba1c9ff8aef33cea93c0a1f8c7e0b9d53f181d9"},"Nexora-Windows-Update-0.9.5-to-0.9.18-x86.zip":{"size":3811063,"sha256":"55ab2ca5adad337fbb7047144dea570c3a8c6633721bc51fb10d5129aa35d1c2"},"Nexora-Windows-Update-0.9.6-to-0.9.18-x64.zip":{"size":3825058,"sha256":"dfebbb17a9907d8b99a1d85ddac2fe94dc7c688a8d6ee364d100b48dbef8d125"},"Nexora-Windows-Update-0.9.6-to-0.9.18-x86.zip":{"size":3811283,"sha256":"fce4795b73213b65c4b129dae228d7c0c3b82a2b9d24d08562ad15f64b0ff61e"},"Nexora-Windows-Update-0.9.7-to-0.9.18-x64.zip":{"size":3825274,"sha256":"9d3be71c679246ad08e87444837e5078f352e04cd3d0a0f9cc1812f25c5abf38"},"Nexora-Windows-Update-0.9.7-to-0.9.18-x86.zip":{"size":3811496,"sha256":"ca0a65d57f31e40975d3db072207e2704f1fa1eac87107a83dea44d93f4d673c"},"Nexora-Windows-Update-0.9.8-to-0.9.18-x64.zip":{"size":3825487,"sha256":"e51a2cf89892af7cd590b6264ba373a4f68b9443f8141f0faa4058dc6827e08e"},"Nexora-Windows-Update-0.9.8-to-0.9.18-x86.zip":{"size":3811711,"sha256":"831e78f55728bc73f6dc99a14ee3ddea3a49a6bb50be6a1d578fd6d98ccbd236"},"Nexora-Windows-Update-0.9.9-to-0.9.18-x64.zip":{"size":3825705,"sha256":"df897226d103dd21f571c138026e4343460f34d5052a72f0f9503c564cde3fdd"},"Nexora-Windows-Update-0.9.9-to-0.9.18-x86.zip":{"size":3811927,"sha256":"69b2c52c08e4bd4431764529191261ff78c93b2a89df5ce98e3d816be85bc1d5"},"Nexora-Windows-Update-0.9.3-to-0.9.12-any.zip":{"size":1546018,"sha256":"6f500f60d7643df9d5f21dd636c42f95b7f9dd41a5315e7603a449a4ee5ef540"},"Nexora-Windows-Update-0.9.10-to-0.9.19-x64.zip":{"size":3712520,"sha256":"6678d7828b29456f0486d9aab715c62cde543229141e6be73a79e7d6644d2396"},"Nexora-Windows-Update-0.9.10-to-0.9.19-x86.zip":{"size":3712515,"sha256":"e0b69b77fb65f15b2668d085a8007d85633e52c572508a3cf5a15da06b5b6959"},"Nexora-Windows-Update-0.9.11-to-0.9.19-x64.zip":{"size":3712521,"sha256":"bc9ba1fc62bec85015e42abf079593f6202c411e4b22c2113d7f3b23be56d602"},"Nexora-Windows-Update-0.9.11-to-0.9.19-x86.zip":{"size":3712517,"sha256":"5a60a63b1146e043a9145c544b0381ed5068c7257b1fa3de16ebf86d3ee104b5"},"Nexora-Windows-Update-0.9.12-to-0.9.19-x64.zip":{"size":3712519,"sha256":"eda9a1415c4f944f744d43bdfeb2fcced23b2e00309304f3dda90580952191a3"},"Nexora-Windows-Update-0.9.12-to-0.9.19-x86.zip":{"size":3712515,"sha256":"8a3de4a551c152bcfdc142eb297bae01696ca8ae8091519817c3f454d92af388"},"Nexora-Windows-Update-0.9.13-to-0.9.19-x64.zip":{"size":3712517,"sha256":"d4ece68cec38f6e7f7c886e69709ec748f8ff03eff5bd10237f9f72deb5d8ce8"},"Nexora-Windows-Update-0.9.13-to-0.9.19-x86.zip":{"size":3712516,"sha256":"6de714affbdce1c6805e96946509e595ac935c872627a6459b8385e7b0346b98"},"Nexora-Windows-Update-0.9.15-to-0.9.19-x64.zip":{"size":3712520,"sha256":"34159f5ee548b18950b5a1e7a85513b60236b49bdd3935b749e75112d735ac30"},"Nexora-Windows-Update-0.9.15-to-0.9.19-x86.zip":{"size":3712516,"sha256":"4768110757cda80c563162a3167f5fd0b032af463b65eee1508af60fc7a8a2a2"},"Nexora-Windows-Update-0.9.17-to-0.9.19-x64.zip":{"size":3712521,"sha256":"6c681f940a593dd773a2165ca4c1a81278d8b580fefea1a0f9584b3f9b1af7d8"},"Nexora-Windows-Update-0.9.17-to-0.9.19-x86.zip":{"size":3712517,"sha256":"72cd19fdcb2475168d02b98d610bdad088a6a242dce701ddb321e79280f7e9a5"},"Nexora-Windows-Update-0.9.18-to-0.9.19-x64.zip":{"size":3712519,"sha256":"7e28c3f0c4f764ca54a732e84387fc9e9c53a9cc0f9cef583d2505f1e5393239"},"Nexora-Windows-Update-0.9.18-to-0.9.19-x86.zip":{"size":3712517,"sha256":"d3fb1ce3d0d3936bf5097b31184757fb02de2c66a42b69aa0ae3825807581c9f"},"Nexora-Windows-Update-0.9.4-to-0.9.19-x64.zip":{"size":3712519,"sha256":"dd68bcad571338d5490ee2801946e9a3fe5636161de666a41613071e96c9b64a"},"Nexora-Windows-Update-0.9.4-to-0.9.19-x86.zip":{"size":3712516,"sha256":"110e50c0f4ef6e9a296ec08c0b6bb7da5b6c0e7570020c76ba83d38ed407da1f"},"Nexora-Windows-Update-0.9.5-to-0.9.19-x64.zip":{"size":3712520,"sha256":"49882e75a1e2ab3c4773789aacb1fac18bd69ddea17cff2856376489e3337153"},"Nexora-Windows-Update-0.9.5-to-0.9.19-x86.zip":{"size":3712515,"sha256":"d79b79e1ae045a5390199387f25b3cb100e48627730a52e95c01b9c6466711a8"},"Nexora-Windows-Update-0.9.6-to-0.9.19-x64.zip":{"size":3712518,"sha256":"379c006c07b409860ac3913dc5fbdcf9b5535a32c44b5063af65663ab34d31d3"},"Nexora-Windows-Update-0.9.6-to-0.9.19-x86.zip":{"size":3712515,"sha256":"3e90a89507c4a355197431c6380c04c1f023800f1b0bf7d70a0b0366a7644598"},"Nexora-Windows-Update-0.9.7-to-0.9.19-x64.zip":{"size":3712518,"sha256":"64e2bf4c746c6f9756eb7621cb42d8f8d8699175b8e27216c00c89030cc3d822"},"Nexora-Windows-Update-0.9.7-to-0.9.19-x86.zip":{"size":3712513,"sha256":"5786b598dbab21a851ef13b92b8cc120a46c3ffefcfc6bc884316ab890b67654"},"Nexora-Windows-Update-0.9.8-to-0.9.19-x64.zip":{"size":3712520,"sha256":"d2fdf64df252138b5c50b211938c93aaccaa99a5c492629fa4a65e7fe45c7e1b"},"Nexora-Windows-Update-0.9.8-to-0.9.19-x86.zip":{"size":3712513,"sha256":"17e0b3f122ce14627697c5c379a148adeec37ebd69eb09534909202bbbac3ce3"},"Nexora-Windows-Update-0.9.9-to-0.9.19-x64.zip":{"size":3712517,"sha256":"439c52da7b36e5851aaa92219437e4cc9ca4c33a0a55eab5e6d1e94e199f7fce"},"Nexora-Windows-Update-0.9.9-to-0.9.19-x86.zip":{"size":3712513,"sha256":"90114e9f905ed370103b51f01c9d2549dcffdad49d0437b6733906df6445c993"}};
+async function verifiedSmallUpdate(url, item) {
+  const output = new Uint8Array(item.size);
+  const chunkSize = 512 * 1024;
+  const count = Math.ceil(item.size / chunkSize);
+  for (let batch = 0; batch < count; batch += 4) {
+    await Promise.all(Array.from({length: Math.min(4, count - batch)}, async (_, i) => {
+      const start = (batch + i) * chunkSize;
+      const end = Math.min(item.size - 1, start + chunkSize - 1);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await fetch(url, {headers: {'Range': `bytes=${start}-${end}`}, redirect: 'follow', signal: AbortSignal.timeout(20000)});
+          if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${start}-${end}/${item.size}`) throw new Error('Update range mismatch');
+          const body = new Uint8Array(await response.arrayBuffer());
+          if (body.length !== end - start + 1) throw new Error('Incomplete update range');
+          output.set(body, start);
+          return;
+        } catch (error) { if (attempt === 1) throw error; }
+      }
+    }));
+  }
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', output)), b => b.toString(16).padStart(2, '0')).join('');
+  if (hash !== item.sha256) throw new Error('Update digest mismatch');
+  return output;
+}
+
 function protect(response) {
   const result = new Response(response.body, response);
   result.headers.set('X-Content-Type-Options', 'nosniff');
@@ -49,6 +77,21 @@ export default {
           if (request.headers.has(name)) headers.set(name, request.headers.get(name));
         }
         const upstreamUrl = UPDATE_DOWNLOADS[match[1]] || RELEASE_ROOT + 'v' + (match[2] || match[3]) + '/' + match[1];
+        const item = UPDATE_PACKAGES[match[1]];
+        if (request.method === 'GET' && item && item.size <= 8 * 1024 * 1024 &&
+            (!headers.has('Range') || headers.get('Range') === `bytes=0-${item.size - 1}`)) {
+          try {
+            const body = await verifiedSmallUpdate(upstreamUrl, item);
+            const ranged = headers.has('Range');
+            const result = protect(new Response(body, {status: ranged ? 206 : 200, headers: {
+              'Content-Type': 'application/octet-stream', 'Content-Length': String(body.length),
+              'Content-Disposition': 'attachment; filename="' + match[1] + '"',
+              'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes'
+            }}));
+            if (ranged) result.headers.set('Content-Range', `bytes 0-${item.size - 1}/${item.size}`);
+            return result;
+          } catch (_) { return protect(new Response('Update temporarily unavailable; please retry.', {status: 502, headers: {'Cache-Control': 'no-store'}})); }
+        }
         const upstream = await fetch(upstreamUrl, {method: request.method, headers, redirect: 'follow'});
         const result = protect(upstream);
         result.headers.set('Content-Type', 'application/octet-stream');

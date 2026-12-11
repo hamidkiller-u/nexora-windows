@@ -7,6 +7,10 @@
         <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,16" Text="{loc:Str Subs.Intro}" />
         <TextBlock Style="{StaticResource Text.Label}" Text="{loc:Str Protocols.Title}" Margin="0,0,0,5"/>
         <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" FlowDirection="LeftToRight" Text="VLESS · VMess · Trojan · Shadowsocks · WireGuard · SSH · Hysteria2 · TUIC · DNSTT · OpenVPN" Margin="0,0,0,14"/>
+        <WrapPanel Margin="0,0,0,12">
+          <ComboBox Name="ManualProtocolBox" Width="160" Style="{StaticResource ComboBox.Input}" SelectedIndex="0"><ComboBoxItem Content="SSH"/><ComboBoxItem Content="OpenVPN"/><ComboBoxItem Content="DNSTT"/><ComboBoxItem Content="TUIC"/><ComboBoxItem Content="Hysteria2"/></ComboBox>
+          <Button Margin="8,0,0,0" Style="{StaticResource Button.Secondary}" Content="{loc:Str Protocols.Manual}" Click="OnManualProtocolClicked"/>
+        </WrapPanel>
         <TextBox Name="SourceBox" Style="{StaticResource TextBox.Input}" Height="96" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto" FlowDirection="LeftToRight" ContextMenu="{x:Null}" ToolTip="{loc:Str Subs.Placeholder}" />
         <TextBlock Style="{StaticResource Text.Label}" Margin="0,14,0,0" Text="{loc:Str Subs.NameLabel}" />
         <TextBox Name="NameBox" Style="{StaticResource TextBox.Input}" />

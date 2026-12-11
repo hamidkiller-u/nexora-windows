@@ -97,6 +97,18 @@ public partial class AddSourceWindow : Window, IComponentConnector
 		Finish(accepted: true);
 	}
 
+    private void OnManualProtocolClicked(object sender, RoutedEventArgs e)
+    {
+        var protocol = ManualProtocolBox.SelectedIndex switch {
+            1 => Nexora.Core.Models.VpnProtocol.OpenVPN, 2 => Nexora.Core.Models.VpnProtocol.Dnstt,
+            3 => Nexora.Core.Models.VpnProtocol.Tuic, 4 => Nexora.Core.Models.VpnProtocol.Hysteria2,
+            _ => Nexora.Core.Models.VpnProtocol.SSH };
+        var server = new Nexora.Core.Models.VpnServer { Id = Guid.NewGuid().ToString("N"), Name = "", Host = "",
+            Protocol = protocol, Port = protocol == Nexora.Core.Models.VpnProtocol.SSH ? 22 : protocol == Nexora.Core.Models.VpnProtocol.OpenVPN ? 1194 : protocol == Nexora.Core.Models.VpnProtocol.Dnstt ? 53 : 443 };
+        var editor = new ConfigEditorWindow(server) { Owner = this };
+        if (editor.ShowDialog() == true) { SourceBox.Text = editor.ResultLink; NameBox.Text = ""; }
+    }
+
 	private void OnCancelClicked(object sender, RoutedEventArgs e)
 	{
 		Finish(accepted: false);

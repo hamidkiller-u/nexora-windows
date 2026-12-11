@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json.Nodes;
 using Nexora.App.Localization;
 using Nexora.App.Services;
@@ -23,6 +23,10 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--automatic-update-check") { ProductVisualChecks.CheckAutomaticUpdates(args[1]); return; }
+        if (args.Length == 5 && args[0] == "--live-update-download") { UpdateTransferChecks.Live(args[1],long.Parse(args[2]),args[3],args[4]).GetAwaiter().GetResult();return; }
+        if (args.Length == 2 && args[0] == "--protocol-editor-check") { ProductVisualChecks.CheckProtocolEditors(args[1]); return; }
+        if (args.Length == 2 && args[0] == "--local-protocol-check") { Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1])); LocalProtocolChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 1 && args[0] == "--import-protocol-check") { ImportProtocolAuditChecks.Run(Check); return; }
         if (args.Length == 2 && args[0] == "--core-config-check") {
             Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1]));
@@ -31,7 +35,7 @@ static class Program
         if (args.Length == 1 && args[0] == "--security-hardening") { SecurityHardeningChecks.Run(Check); Console.WriteLine($"Passed {count} security checks."); return; }
         if (args.Length == 2 && args[0] == "--update-download-check") {
             Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1]));
-            UpdateDownloadFallbackChecks.Run(Check).GetAwaiter().GetResult(); return;
+            UpdateDownloadFallbackChecks.Run(Check).GetAwaiter().GetResult(); UpdateTransferChecks.Run(Check).GetAwaiter().GetResult(); return;
         }
         if (args.Length == 2 && args[0] == "--ping-workflow-check") { ProductVisualChecks.CheckPingWorkflow(args[1], false); return; }
         if (args.Length == 2 && args[0] == "--ping-workflow-check-en") { ProductVisualChecks.CheckPingWorkflow(args[1], false, AppLanguage.English); return; }
@@ -123,6 +127,7 @@ static class Program
         await TrafficRecoveryChecks.Run(Check);
         await ConnectionRecoveryChecks.Run(Check);
         await UpdateDownloadFallbackChecks.Run(Check);
+        await UpdateTransferChecks.Run(Check);
         var logger = new Logger();
         using var store = new JsonSettingsStore(logger);
         using var coordinator = new SettingsCoordinator(store);

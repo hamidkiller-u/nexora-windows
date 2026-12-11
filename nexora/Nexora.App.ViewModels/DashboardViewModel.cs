@@ -3351,6 +3351,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     }
 
     private readonly SemaphoreSlim _subscriptionLoadGate = new(1, 1);
+    private CancellationTokenSource? _subscriptionUpdateCts;
+    public IRelayCommand CancelSubscriptionUpdateCommand => new RelayCommand(() => _subscriptionUpdateCts?.Cancel());
     public bool IsUpdatingSubscriptions { get; private set; }
 	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
 	{
@@ -3359,6 +3361,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         IsUpdatingSubscriptions = true;
         OnPropertyChanged(nameof(IsUpdatingSubscriptions));
         using var updateCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        _subscriptionUpdateCts = updateCts;
         CancellationToken token = updateCts.Token;
 		ErrorMessage = null;
 		IsBusy = true;
@@ -3389,6 +3392,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			var provider = _servers.ForSources(readOnlyList3);
 			IReadOnlyList<VpnServer> readOnlyList4 = ApplyOverrides(await provider.GetServersAsync(token).ConfigureAwait(continueOnCapturedContext: true));
+            token.ThrowIfCancellationRequested();
             if (_disposed) return;
             var currentSources = EditionSources.Where(s => s.IsEnabled).ToDictionary(s => s.Id, StringComparer.Ordinal);
             var loadedIds = provider.Sources.Where(s => currentSources.TryGetValue(s.Id, out var current) &&
@@ -3427,6 +3431,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 		catch (OperationCanceledException)
 		{
+			LastRefreshText = Strings.Get("Subs.RefreshCanceled");
 		}
 		catch (Exception ex2)
 		{
@@ -3436,6 +3441,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		finally
 		{
 			IsBusy = false;
+            _subscriptionUpdateCts = null;
             IsUpdatingSubscriptions = false;
             OnPropertyChanged(nameof(IsUpdatingSubscriptions));
             _subscriptionLoadGate.Release();

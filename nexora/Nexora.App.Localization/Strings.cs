@@ -756,6 +756,8 @@ public sealed class Strings : INotifyPropertyChanged
 		["AppUpdate.Install"] = "Download and install",
 		["AppUpdate.Later"] = "Not now",
 		["AppUpdate.Downloading"] = "Downloading and checking the file…",
+        ["AppUpdate.Retrying"] = "Download paused; reconnecting and resuming…",
+        ["AppUpdate.Verifying"] = "Download complete; checking the file…",
 		["AppUpdate.Failed"] = "The update could not be downloaded, or the file did not match what was published. Nothing has been changed — the version you have is still installed.",
 		["AppUpdate.Section"] = "Updates",
 		["AppUpdate.SectionHint"] = "The application checks for a newer version when it starts. Nothing is ever downloaded or installed without you agreeing to it, and every file is checked against the fingerprint it was published with before it is run.",
@@ -1575,6 +1577,8 @@ public sealed class Strings : INotifyPropertyChanged
 		["AppUpdate.Install"] = "دانلود و نصب",
 		["AppUpdate.Later"] = "الان نه",
 		["AppUpdate.Downloading"] = "در حال دانلود و بررسی فایل…",
+        ["AppUpdate.Retrying"] = "دانلود متوقف شد؛ تلاش دوباره و ادامهٔ دریافت…",
+        ["AppUpdate.Verifying"] = "دانلود کامل شد؛ در حال بررسی فایل…",
 		["AppUpdate.Failed"] = "به\u200cروزرسانی دانلود نشد، یا فایل با چیزی که منتشر شده بود یکی نبود. هیچ چیزی عوض نشده — همان نسخه\u200cای که داشتید سر جایش است.",
 		["AppUpdate.Section"] = "به\u200cروزرسانی برنامه",
 		["AppUpdate.SectionHint"] = "برنامه موقع باز شدن نگاه می\u200cکند نسخه\u200cی جدیدتری هست یا نه. بدون اجازه\u200cی شما هیچ چیزی دانلود یا نصب نمی\u200cشود، و هر فایل قبل از اجرا با اثر انگشتی که با آن منتشر شده مطابقت داده می\u200cشود.",
@@ -1957,6 +1961,13 @@ public sealed class Strings : INotifyPropertyChanged
 
         English["Ping.Selected"] = "Test selected ({0})"; Persian["Ping.Selected"] = "تست انتخاب‌شده‌ها ({0})";
         English["Ping.Cancel"] = "Cancel test"; Persian["Ping.Cancel"] = "لغو تست";
+        English["Subs.CancelRefresh"] = "Cancel subscription update"; Persian["Subs.CancelRefresh"] = "لغو بروزرسانی اشتراک‌ها";
+        English["Protocols.Manual"] = "Add with parameters"; Persian["Protocols.Manual"] = "افزودن با پارامترها";
+        English["AppUpdate.AvailableVersion"] = "Version {0} is available."; Persian["AppUpdate.AvailableVersion"] = "نسخهٔ {0} آمادهٔ بروزرسانی است.";
+        English["Edit.SshCredentials"] = "Enter an SSH username and password or private key."; Persian["Edit.SshCredentials"] = "نام کاربری SSH و رمز عبور یا کلید خصوصی را وارد کنید.";
+        English["Edit.TuicCredentials"] = "Enter a valid TUIC UUID and password."; Persian["Edit.TuicCredentials"] = "UUID معتبر و رمز عبور TUIC را وارد کنید.";
+        English["Edit.HysCredentials"] = "Enter the Hysteria2 authentication password."; Persian["Edit.HysCredentials"] = "رمز احراز هویت Hysteria2 را وارد کنید.";
+        English["Subs.RefreshCanceled"] = "Subscription update canceled"; Persian["Subs.RefreshCanceled"] = "بروزرسانی اشتراک‌ها لغو شد";
         English["Ping.Progress"] = "Testing servers: {0} / {1}"; Persian["Ping.Progress"] = "در حال تست سرورها: {0} از {1}";
         English["Ping.Canceled"] = "Test canceled: {0} / {1} completed"; Persian["Ping.Canceled"] = "تست لغو شد؛ {0} از {1} انجام شد";
         English["Ping.SelectTop"] = "Select top"; Persian["Ping.SelectTop"] = "انتخاب از بالا";

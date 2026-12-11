@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -58,7 +58,7 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 		{
 			Fill(server);
 		}
-		if (!ShareLinkBuilder.CanBuild(server))
+		if (!ShareLinkBuilder.CanBuild(server) && !UsesProtocolFields)
 		{
 			Show(Strings.Get("Edit.NoLink"));
 			AliasBox.IsEnabled = false;
@@ -96,13 +96,14 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 				_extraTransport[item.Key] = item.Value;
 			}
 		}
+		FillProtocolFields(server);
 		LinkBox.Text = ShareLinkBuilder.Build(server);
 	}
 
 	private VpnServer? Collect(out string error)
 	{
 		string text = AddressBox.Text.Trim();
-		if (text.Length == 0)
+		if (text.Length == 0 && _original.Protocol != VpnProtocol.OpenVPN)
 		{
 			error = Strings.Get("Edit.NoAddress");
 			return null;
@@ -131,13 +132,32 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 		Set(transport, "sid", ShortIdBox.Text);
 		Set(transport, "flow", FlowBox.Text);
 		Set(transport, "encryption", EncryptionBox.Text);
+        string credential = CredentialBox.Text.Trim();
+        if (UsesProtocolFields)
+        {
+            transport = CollectProtocolFields();
+            credential = ProtocolCredential(transport);
+            if (_original.Protocol == VpnProtocol.Dnstt && !DnsttTunnelOptions.TryRead(_original with { Host = text, Transport = transport }, out _, out error)) return null;
+            if (_original.Protocol == VpnProtocol.SSH && (transport.GetValueOrDefault("user", "").Length == 0 ||
+                (transport.GetValueOrDefault("password", "").Length == 0 && transport.GetValueOrDefault("private_key", "").Length == 0)))
+            { error = Strings.Get("Edit.SshCredentials"); return null; }
+            if (_original.Protocol == VpnProtocol.Tuic && (!Guid.TryParse(transport.GetValueOrDefault("uuid", ""), out _) || transport.GetValueOrDefault("password", "").Length == 0))
+            { error = Strings.Get("Edit.TuicCredentials"); return null; }
+            if (_original.Protocol == VpnProtocol.Hysteria2 && credential.Length == 0)
+            { error = Strings.Get("Edit.HysCredentials"); return null; }
+            if (_original.Protocol == VpnProtocol.OpenVPN)
+            {
+                if (!OpenVpnProfileParser.TryParse(transport.GetValueOrDefault("profile", ""), out var profile, out error)) return null;
+                text = profile.Host; result = profile.Port;
+            }
+        }
 		error = string.Empty;
 		return _original with
 		{
 			Name = ((AliasBox.Text.Trim().Length == 0) ? _original.Name : AliasBox.Text.Trim()),
 			Host = text,
 			Port = result,
-			Credential = CredentialBox.Text.Trim(),
+			Credential = credential,
 			Transport = transport
 		};
 	}

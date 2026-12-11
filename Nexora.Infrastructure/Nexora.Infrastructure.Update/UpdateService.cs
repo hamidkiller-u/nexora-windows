@@ -12,6 +12,8 @@ using Nexora.Core.Models;
 
 namespace Nexora.Infrastructure.Update;
 
+public enum UpdateDownloadStatus { Downloading, Retrying, Verifying }
+
 public sealed class UpdateService(HttpClient client, IAppLogger logger)
 {
 	private readonly HttpClient _client = client ?? throw new ArgumentNullException("client");
@@ -19,6 +21,10 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 	private readonly IAppLogger _logger = logger ?? throw new ArgumentNullException("logger");
 
 	private const long LargestAcceptable = 262144000L;
+
+    internal TimeSpan DownloadIdleTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    internal TimeSpan DownloadHeaderTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan DownloadTotalTimeout { get; init; } = TimeSpan.FromMinutes(15);
 
 	internal const string SetupSwitches = "/silent /nolaunch";
 
@@ -61,7 +67,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 	}
 
     public async Task<string?> DownloadAsync(UpdateManifest manifest, IProgress<double>? progress,
-        CancellationToken cancellationToken, IProgress<long>? packageSize = null)
+        CancellationToken cancellationToken, IProgress<long>? packageSize = null, IProgress<UpdateDownloadStatus>? status = null)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         manifest = manifest.ForArchitecture(Environment.Is64BitProcess);
@@ -83,7 +89,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
                 path = Path.Combine(directory, "nexora-" + manifest.Version + (light ? "-app.zip" : "-setup.exe"));
                 packageSize?.Report(expectedSize);
                 progress?.Report(0);
-                if (!await DownloadVerifiedFileAsync(url, path, expectedHash, expectedSize, progress, cancellationToken).ConfigureAwait(false))
+                if (!await DownloadVerifiedFileAsync(url, path, expectedHash, expectedSize, progress, status, cancellationToken).ConfigureAwait(false))
                     return null;
                 if (light)
                 {
@@ -112,21 +118,12 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
     }
 
     private async Task<bool> DownloadVerifiedFileAsync(string url, string path, string expectedHash, long expectedSize,
-        IProgress<double>? progress, CancellationToken token)
+        IProgress<double>? progress, IProgress<UpdateDownloadStatus>? status, CancellationToken token)
     {
         if (!IsSafeUrl(url) || expectedSize > LargestAcceptable) throw new IOException("Invalid update download.");
-        using (var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false))
-        {
-            response.EnsureSuccessStatusCode();
-            if (!IsSafeUrl(response.RequestMessage?.RequestUri?.ToString() ?? url)) throw new IOException("Insecure update redirect.");
-            long declared = response.Content.Headers.ContentLength ?? expectedSize;
-            if (declared > LargestAcceptable) throw new IOException("The update is larger than allowed.");
-            await using var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var destination = File.Create(path);
-            await CopyWithProgressAsync(source, destination, declared, progress, token).ConfigureAwait(false);
-        }
-        if (expectedSize > 0 && new FileInfo(path).Length != expectedSize)
-            throw new IOException("The update length does not match the published package.");
+        await UpdateTransfer.DownloadAsync(_client, url, path, expectedSize, progress, status,
+            DownloadIdleTimeout, DownloadHeaderTimeout, DownloadTotalTimeout, token).ConfigureAwait(false);
+        status?.Report(UpdateDownloadStatus.Verifying);
         if (await MatchesAsync(path, expectedHash, token).ConfigureAwait(false)) return true;
         TryDelete(path);
         _logger.Log(LogLevel.Warning, "The downloaded update checksum did not match its published digest.");
@@ -164,26 +161,6 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 		static string Quote(string value)
 		{
 			return "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
-		}
-	}
-
-	private static async Task CopyWithProgressAsync(Stream source, Stream destination, long declared, IProgress<double>? progress, CancellationToken cancellationToken)
-	{
-		byte[] buffer = new byte[81920];
-		long written = 0L;
-		int num;
-		while ((num = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(continueOnCapturedContext: false)) > 0)
-		{
-			written += num;
-			if (written > 262144000)
-			{
-				throw new IOException("The update stream exceeded the largest acceptable size.");
-			}
-			await destination.WriteAsync(buffer.AsMemory(0, num), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			if (declared > 0)
-			{
-				progress?.Report(Math.Min(1.0, (double)written / (double)declared));
-			}
 		}
 	}
 

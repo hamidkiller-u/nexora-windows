@@ -15,6 +15,7 @@
       <StackPanel Name="ProgressArea" Margin="0,16,0,0" Visibility="Collapsed">
         <TextBlock Name="ProgressText" Style="{StaticResource Text.Caption}" />
         <ProgressBar Name="Progress" Height="6" Margin="0,7,0,0" Background="{DynamicResource Surface.Raised}" Foreground="{DynamicResource Brush.Accent}" BorderThickness="0" />
+        <Button Name="CancelDownloadButton" Style="{StaticResource Button.Secondary}" Content="{loc:Str Common.Cancel}" Click="OnCancelDownloadClicked" HorizontalAlignment="Right" Margin="0,14,0,0" />
       </StackPanel>
       <TextBlock Name="FailureText" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed" />
       <StackPanel Name="Answers" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">

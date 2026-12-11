@@ -1,8 +1,10 @@
+> Latest in-app update: 0.9.19. The clean installer remains 0.9.18 and upgrades with a small verified package.
+
 # Nexora for Windows
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Download 0.9.18
+## Download 0.9.19
 
 Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 

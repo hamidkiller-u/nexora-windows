@@ -49,7 +49,7 @@
               <TextBox Name="PortBox" Style="{StaticResource TextBox.Technical}" />
             </StackPanel>
           </Grid>
-          <TextBlock Style="{StaticResource Text.Label}" Margin="0,14,0,0" Text="{loc:Str Edit.Id}" />
+          <TextBlock Name="CredentialLabel" Style="{StaticResource Text.Label}" Margin="0,14,0,0" Text="{loc:Str Edit.Id}" />
           <TextBox Name="CredentialBox" Style="{StaticResource TextBox.Technical}" />
           <Grid Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
@@ -132,6 +132,7 @@
               <TextBox Name="PublicKeyBox" Style="{StaticResource TextBox.Technical}" />
             </StackPanel>
           </Expander>
+          <StackPanel Name="ProtocolFields" />
           <TextBlock Style="{StaticResource Text.Label}" Margin="0,18,0,0" Text="{loc:Str Edit.Link}" />
           <TextBox Name="LinkBox" Style="{StaticResource TextBox.Technical}" Height="64" AcceptsReturn="False" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8" VerticalScrollBarVisibility="Auto" />
           <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{loc:Str Edit.LinkHint}" />

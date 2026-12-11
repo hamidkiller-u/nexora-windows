@@ -183,6 +183,17 @@ public sealed class TrayPresence : IDisposable
 		}
 	}
 
+    public void Notify(string title, string message)
+    {
+        if (_disposed) return;
+        try
+        {
+            _icon.Visible = true;
+            _icon.ShowBalloonTip(8000, title, message, ToolTipIcon.Info);
+        }
+        catch (Exception exception) { _logger.Log(LogLevel.Debug, "The update notification could not be shown.", exception); }
+    }
+
 	private Icon LoadIcon()
 	{
 		try

@@ -57,11 +57,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 AllowAutoRedirect = false, UseCookies = false
             };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
-            var endpoints = new[] { new Uri("https://www.gstatic.com/generate_204"),
-                new Uri("https://cp.cloudflare.com/generate_204"), new Uri("https://www.google.com/generate_204") };
-            var result = await MeasureAsync(server.Id, client, endpoints, timeout.Token).ConfigureAwait(false);
-            if (!result.TrafficVerified) result = await MeasureAsync(server.Id, client, endpoints, timeout.Token).ConfigureAwait(false);
-            return result;
+            return await MeasureSteadyAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
@@ -79,7 +75,20 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
         }
     }
 
-    // Race two empty HTTPS responses. A blocked measurement host must not hold
+    internal static readonly Uri[] ProbeEndpoints = { new("https://www.gstatic.com/generate_204"),
+        new("https://cp.cloudflare.com/generate_204") };
+
+    // Exclude cold DNS/TCP/TLS setup from the displayed latency. Both list and
+    // connected checks use this policy and the same empty HTTPS endpoints.
+    public static async Task<ServerHealth> MeasureSteadyAsync(string id, HttpClient client, IReadOnlyList<Uri> endpoints, CancellationToken token)
+    {
+        _ = await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        // A failed measured request must not be hidden behind a successful warmup.
+        return await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
+    }
+
+    // Race empty HTTPS responses. A blocked measurement host must not hold
     // back a working configuration. No response bodies or speed samples are read.
     public static async Task<ServerHealth> MeasureAsync(string id, HttpClient client, IReadOnlyList<Uri> endpoints, CancellationToken token)
     {

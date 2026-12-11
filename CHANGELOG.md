@@ -1,4 +1,16 @@
-﻿## 0.9.18 — 2026-12-10 (local audit build)
+## 0.9.19 — 2026-12-11
+
+- Check for new releases at startup and every two minutes while running; show a tray notification and update dialog without reopening the app. Suppress duplicate optional offers and serialize manual/automatic dialogs.
+- Mandatory updates start downloading automatically; leaving the update closes the old application. Retain the verified 0.9.18 clean installer for this small-update-only publication.
+- Add cancelable subscription refresh, retaining existing rows and last successful refresh on cancellation.
+- Use the same warmed HTTPS measurement for list and connected latency; exclude initial DNS/TCP/TLS setup.
+- Add manual parameter forms and protocol-specific editors for SSH, OpenVPN, DNSTT, TUIC and Hysteria2, preserving full OpenVPN profiles and separate account credentials.
+- Verify real TUIC and Hysteria2 TLS handshakes and HTTP traffic with isolated loopback servers on x64 and x86.
+- Bound stalled update response bodies and headers, resume partial downloads with strict Range and SHA-256 checks, and cap retries.
+- Add visible download cancellation and retry/verification status in both languages.
+- Buffer and verify small website update packages from bounded upstream ranges so older clients can download them.
+
+## 0.9.18 — 2026-12-10 (local audit build)
 
 - Validate WireGuard keys, addresses and numeric options before importing; preserve keepalive, IPv6, listen port and inline comments. Reject multiple peers and unsupported routing options instead of silently merging them.
 - Use the validated manual import route for raw client profiles; reject unknown input, keep manual configs separate from HTTP subscriptions, and preserve case-sensitive subscription tokens.

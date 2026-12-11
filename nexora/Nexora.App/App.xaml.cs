@@ -72,6 +72,10 @@ public partial class App : Application
 	private bool _restarting;
 
 	private volatile bool _exiting;
+    private readonly DispatcherTimer _releaseCheckTimer = new() { Interval = TimeSpan.FromMinutes(2) };
+    private bool _checkingRelease;
+    private bool _offeringRelease;
+    private string? _lastAutomaticOffer;
 
 	private void ShowMainWindow()
 	{
@@ -219,7 +223,9 @@ public partial class App : Application
 		{
 			OfferUpdate(manifest);
 		};
-		CheckForUpdateAsync();
+        _releaseCheckTimer.Tick += async (_, _) => await CheckForUpdateAsync();
+        _releaseCheckTimer.Start();
+		_ = CheckForUpdateAsync();
 		window.Closed += (object? _, EventArgs _) =>
 		{
 			Shutdown();
@@ -408,6 +414,7 @@ public partial class App : Application
 	{
 		Breadcrumb("exit begins");
 		_exiting = true;
+        _releaseCheckTimer.Stop();
 		SystemEvents.SessionEnding -= OnSessionEnding;
 		AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
 		_tray?.Dispose();
@@ -475,16 +482,20 @@ public partial class App : Application
 	private async Task CheckForUpdateAsync()
 	{
 		string updateManifestUrl = BrandingSource.Instance.UpdateManifestUrl;
-		if (string.IsNullOrWhiteSpace(updateManifestUrl) || _services == null)
+		if (_checkingRelease || _offeringRelease || _exiting || string.IsNullOrWhiteSpace(updateManifestUrl) || _services == null)
 		{
 			return;
 		}
+        _checkingRelease = true;
 		try
 		{
 			UpdateManifest updateManifest = await _services.GetRequiredService<UpdateService>().CheckAsync(updateManifestUrl, CancellationToken.None);
 			Version version = Assembly.GetExecutingAssembly().GetName().Version;
-			if ((object)updateManifest != null && (object)version != null && updateManifest.IsNewerThan(version))
+			if (!_exiting && (object)updateManifest != null && (object)version != null && updateManifest.IsNewerThan(version) &&
+                (_lastAutomaticOffer != updateManifest.Version || updateManifest.Mandatory))
 			{
+				_lastAutomaticOffer = updateManifest.Version;
+                _tray?.Notify(Strings.Get("AppUpdate.Title"), Strings.Format("AppUpdate.AvailableVersion", updateManifest.Version));
 				OfferUpdate(updateManifest);
 			}
 		}
@@ -492,14 +503,19 @@ public partial class App : Application
 		{
 			_services.GetService<IAppLogger>()?.Log(LogLevel.Debug, "The update check did not complete.", exception);
 		}
+        finally { _checkingRelease = false; }
 	}
 
 	private void OfferUpdate(UpdateManifest manifest)
 	{
-		if (_services == null)
+		if (_services == null || _offeringRelease || _exiting || !manifest.IsNewerThan(UpdateService.RunningVersion))
 		{
 			return;
 		}
+        _offeringRelease = true;
+        try
+        {
+        if (manifest.Mandatory) ShowMainWindow();
 		UpdateWindow updateWindow = new UpdateWindow(_services.GetRequiredService<UpdateService>(), manifest);
 		Window mainWindow = MainWindow;
 		updateWindow.Owner = ((mainWindow != null && mainWindow.IsVisible) ? mainWindow : null);
@@ -528,6 +544,8 @@ public partial class App : Application
 			confirmWindow.ShowDialog();
 			(MainWindow as MainWindow)?.QuitNow();
 		}
+        }
+        finally { _offeringRelease = false; }
 	}
 
 	private bool RunInstallerIfAsked()

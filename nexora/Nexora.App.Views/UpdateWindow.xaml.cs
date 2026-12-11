@@ -21,6 +21,8 @@ public partial class UpdateWindow : Window, IComponentConnector
 
 	private bool _finished;
 
+    private bool _downloading;
+
 	public string? DownloadedPath { get; private set; }
 
 	public bool InstallNow { get; private set; }
@@ -35,6 +37,7 @@ public partial class UpdateWindow : Window, IComponentConnector
 		VersionText.Text = manifest.Version;
 		SizeText.Text = Megabytes(UpdateService.DownloadSize(manifest)) + " MB";
 		NotesText.Text = manifest.Notes;
+        if (manifest.Mandatory) LaterButton.Content = Strings.Get("AppUpdate.RequiredClose");
 	}
 
 	private static string Megabytes(long bytes)
@@ -52,30 +55,47 @@ public partial class UpdateWindow : Window, IComponentConnector
 
 	private async void OnInstallClicked(object sender, RoutedEventArgs e)
 	{
+        if (_downloading || _finished) return;
+        _downloading = true;
 		Answers.Visibility = Visibility.Collapsed;
 		FailureText.Visibility = Visibility.Collapsed;
 		ProgressArea.Visibility = Visibility.Visible;
 		ProgressText.Text = Strings.Get("AppUpdate.Downloading");
+        _cancellation?.Dispose();
 		_cancellation = new CancellationTokenSource();
+        var cancellation = _cancellation;
 		long total = UpdateService.DownloadSize(_manifest);
 		Progress<double> progress = new Progress<double>((double fraction) =>
 		{
-            if (_finished) return;
+            if (_finished || cancellation.IsCancellationRequested) return;
 			Progress.Value = fraction * 100.0;
 			long bytes = ((total > 0) ? ((long)((double)total * fraction)) : 0);
 			ProgressText.Text = ((total > 0) ? Strings.Format("AppUpdate.Progress", Megabytes(bytes), Megabytes(total), (int)Math.Round(fraction * 100.0)) : Strings.Get("AppUpdate.Downloading"));
 		});
 		var packageSize = new Progress<long>(bytes =>
         {
-            if (_finished) return;
+            if (_finished || cancellation.IsCancellationRequested) return;
             bool changed = bytes != total;
             total = bytes;
             SizeText.Text = Megabytes(bytes) + " MB";
             Progress.Value = 0;
             if (changed) ProgressText.Text = Strings.Get("AppUpdate.FullSetupFallback");
         });
-        string text = await _updates.DownloadAsync(_manifest, progress, _cancellation.Token, packageSize);
-        if (_finished || _cancellation.IsCancellationRequested) return;
+        var status = new Progress<UpdateDownloadStatus>(value =>
+        {
+            if (_finished || cancellation.IsCancellationRequested) return;
+            if (value == UpdateDownloadStatus.Retrying) ProgressText.Text = Strings.Get("AppUpdate.Retrying");
+            else if (value == UpdateDownloadStatus.Verifying) ProgressText.Text = Strings.Get("AppUpdate.Verifying");
+        });
+        string? text = await _updates.DownloadAsync(_manifest, progress, cancellation.Token, packageSize, status);
+        _downloading = false;
+        if (_finished) return;
+        if (cancellation.IsCancellationRequested)
+        {
+            ProgressArea.Visibility = Visibility.Collapsed;
+            Answers.Visibility = Visibility.Visible;
+            return;
+        }
 		if (text == null)
 		{
 			ProgressArea.Visibility = Visibility.Collapsed;
@@ -91,6 +111,8 @@ public partial class UpdateWindow : Window, IComponentConnector
 			Finish();
 		}
 	}
+
+    private void OnCancelDownloadClicked(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
 	private void OnLaterClicked(object sender, RoutedEventArgs e)
 	{

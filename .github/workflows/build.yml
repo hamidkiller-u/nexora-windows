@@ -32,6 +32,9 @@ jobs:
       - name: Verify the compiled Settings update controls
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --updates-ui-check "$env:RUNNER_TEMP/nexora-update-ui"
+      - name: Verify automatic update discovery while the application stays open
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --automatic-update-check "$env:RUNNER_TEMP/nexora-auto-update"
       - name: Verify ordered ping, subset selection, streaming results and cancellation
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --ping-workflow-check "$env:RUNNER_TEMP/nexora-ping-ui"

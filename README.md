@@ -1,8 +1,10 @@
+> Latest in-app update: 0.9.19. The clean installer remains 0.9.18 and upgrades with a small verified package.
+
 <div dir="rtl">
 
 # نکسورا برای ویندوز
 
-مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۱۸** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
+مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۱۹** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
 
 [دانلود از سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [انتشارها](https://github.com/hamidkiller-u/nexora-windows/releases) · [English](#english)
 
@@ -13,7 +15,7 @@
 | ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
 | ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
 
-[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.18.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
+[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.19.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
 
 ## قابلیت‌ها
 
@@ -47,7 +49,7 @@
 
 # Nexora for Windows
 
-Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.18** supports Windows 10 and 11 on x64 and x86.
+Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.19** supports Windows 10 and 11 on x64 and x86.
 
 [Download from the website](https://hamidgogoli.ir/?lang=en#windows-download) · [Releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [فارسی](#نکسورا-برای-ویندوز)
 
@@ -58,7 +60,7 @@ Manage configurations and subscriptions, test ping and connect with your preferr
 | 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
 | 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
 
-[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.18.zip). The .NET desktop runtime is bundled with setup.
+[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.19.zip). The .NET desktop runtime is bundled with setup.
 
 ## Features
 

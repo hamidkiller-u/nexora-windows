@@ -37,6 +37,14 @@ internal static class QualityChecks
         try { await HttpPingHealthChecker.MeasureAsync("cancel", client, urls, canceled.Token); }
         catch (OperationCanceledException) { stopped = true; }
         check(stopped, "Canceling a ping propagates cancellation");
+        using var coldClient = new HttpClient(new ColdStartHandler());
+        var steady = await HttpPingHealthChecker.MeasureSteadyAsync("steady", coldClient, urls, default);
+        check(steady.TrafficVerified && steady.Latency!.Value.TotalMilliseconds < 150,
+            "Displayed ping excludes the slow first connection setup");
+        using var failedClient = new HttpClient(new ColdStartHandler { FailMeasured = true });
+        var failedMeasured = await HttpPingHealthChecker.MeasureSteadyAsync("failed", failedClient, urls, default);
+        check(!failedMeasured.TrafficVerified && failedMeasured.Latency == null,
+            "A successful warmup cannot conceal a failed measured request");
         var now = DateTimeOffset.UtcNow;
         var a = new VpnServer { Id = "a", Name = "a", Host = "a.invalid", Port = 443, Protocol = VpnProtocol.VLess };
         var b = a with { Id = "b" };
@@ -46,6 +54,17 @@ internal static class QualityChecks
         };
         check(FastestServer.Select(new[] { a, b }, id => measures[id], now)?.Id == a.Id,
             "Best chooses the lowest verified ping regardless of historic speed samples");
+    }
+    private sealed class ColdStartHandler : HttpMessageHandler
+    {
+        private int calls;
+        public bool FailMeasured;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            int call = ++calls;
+            await Task.Delay(call == 1 ? 250 : 10, token);
+            return new HttpResponseMessage(FailMeasured && call > 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NoContent);
+        }
     }
     private static async Task RankedTrafficFallback(Action<bool,string> check)
     {

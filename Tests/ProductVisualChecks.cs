@@ -18,6 +18,7 @@ using Nexora.Infrastructure.Network;
 using Nexora.Infrastructure.Startup;
 using Nexora.Infrastructure.Update;
 using Application = System.Windows.Application;
+using Button = System.Windows.Controls.Button;
 using ListBox = System.Windows.Controls.ListBox;
 
 internal static partial class ProductVisualChecks
@@ -67,6 +68,7 @@ internal static partial class ProductVisualChecks
     public static void CheckUpdates(string directory)
     {
         Directory.CreateDirectory(directory);
+        Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(directory));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/nexora;component/theme/dark.xaml", UriKind.Relative) });
@@ -121,6 +123,28 @@ internal static partial class ProductVisualChecks
                 Console.WriteLine($"PASS visible update control: {language}/{scenario}");
             }
             window.Content = null;
+            using var stalledHandler = new StalledUpdateHandler();
+            using var stalledClient = new HttpClient(stalledHandler);
+            var dialog = new Nexora.App.Views.UpdateWindow(new UpdateService(stalledClient,logger),
+                new UpdateManifest { Version="99.0.0",Url="https://example.invalid/setup.exe",Sha256=new string('a',64),Size=1024 });
+            var install=(Button)dialog.FindName("InstallButton");
+            var cancel=(Button)dialog.FindName("CancelDownloadButton");
+            var area=(StackPanel)dialog.FindName("ProgressArea");
+            var answers=(StackPanel)dialog.FindName("Answers");
+            install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(()=>stalledHandler.Requests==1);
+            if(area.Visibility!=Visibility.Visible || cancel.Content?.ToString()!=Strings.Get("Common.Cancel"))
+                throw new Exception("The active download needs a translated visible Cancel control.");
+            cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(()=>answers.Visibility==Visibility.Visible);
+            if(dialog.InstallNow || dialog.DownloadedPath!=null || area.Visibility!=Visibility.Collapsed)
+                throw new Exception("Canceling must restore the update choices without scheduling an installation.");
+            install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(()=>stalledHandler.Requests==2);
+            cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(()=>answers.Visibility==Visibility.Visible);
+            dialog.Close();
+            Console.WriteLine($"PASS stalled download dialog cancellation and retry: {language}");
         }
         if (handler.Requests != 6) throw new Exception("Checking must request only the manifest, with no duplicate requests or automatic downloads.");
         manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -148,6 +172,17 @@ internal static partial class ProductVisualChecks
             if (request.RequestUri?.AbsolutePath != "/windows-update.json") throw new Exception("Unexpected download during check.");
             Requests++;
             return Pending.Task;
+        }
+    }
+
+    sealed class StalledUpdateHandler : HttpMessageHandler
+    {
+        public int Requests;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            Requests++;
+            await Task.Delay(Timeout.Infinite,token);
+            throw new InvalidOperationException("A stalled request cannot complete without cancellation.");
         }
     }
 

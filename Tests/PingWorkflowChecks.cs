@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -198,6 +198,20 @@ internal static partial class ProductVisualChecks
         canceledPing.GetAwaiter().GetResult(); afterCancel.GetAwaiter().GetResult();
         Assert(subscriptionHttp.Requests == 3 && !dashboard.IsBusy,
             "Canceling ping releases the queued subscription refresh without canceling that refresh");
+        subscriptionHttp.Stall = true;
+        var beforeCancelRows = dashboard.ServerView.Cast<ServerRowViewModel>().ToArray();
+        var beforeCancelTimestamp = coordinator.Current.Subscriptions.Single().LastUpdatedUtc;
+        var cancelUpdate = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
+        PumpUntil(() => dashboard.IsUpdatingSubscriptions);
+        Assert(dashboard.IsBusy, "Subscription update exposes its cancellation state");
+        dashboard.CancelSubscriptionUpdateCommand.Execute(null);
+        PumpUntil(() => cancelUpdate.IsCompleted);
+        cancelUpdate.GetAwaiter().GetResult();
+        Assert(!dashboard.IsBusy && !dashboard.IsUpdatingSubscriptions &&
+            dashboard.ServerView.Cast<ServerRowViewModel>().SequenceEqual(beforeCancelRows) &&
+            coordinator.Current.Subscriptions.Single().LastUpdatedUtc == beforeCancelTimestamp,
+            "Canceling subscription refresh preserves rows, ping results and last successful update");
+        subscriptionHttp.Stall = false;
         subscriptionHttp.Fail = true;
         var lastSuccessfulRefresh = coordinator.Current.Subscriptions.Single().LastUpdatedUtc;
         var failedPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
@@ -224,15 +238,22 @@ internal static partial class ProductVisualChecks
     {
         public int Requests;
         public bool Fail;
+        public bool Stall;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Requests++;
+            if (Stall) return WaitForCancel(token);
             if (Fail) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(string.Join("\n",
                 Enumerable.Range(1, 3).Select(i => $"vless://11111111-1111-4111-8111-111111111111@server{i}.invalid:443#Germany{i}"))) };
             response.Headers.TryAddWithoutValidation("profile-title", "base64:aGFtaWQy");
             response.Headers.TryAddWithoutValidation("subscription-userinfo", "upload=0;download=1073741824;total=53687091200");
             return Task.FromResult(response);
+        }
+        private static async Task<HttpResponseMessage> WaitForCancel(CancellationToken token)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
         }
     }
 

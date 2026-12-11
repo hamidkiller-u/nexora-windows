@@ -20,7 +20,7 @@ internal static class LocalProtocolChecks
 {
     internal static async Task Run(Action<bool, string> check)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(100));
         var origin = new TcpListener(IPAddress.Loopback, 0);
         origin.Start();
         int originPort = ((IPEndPoint)origin.LocalEndpoint).Port;
@@ -49,16 +49,18 @@ internal static class LocalProtocolChecks
         await File.WriteAllTextAsync(keyFile, rsa.ExportPkcs8PrivateKeyPem());
         try
         {
-            foreach (string protocol in new[] { "trojan", "vmess", "vless" })
+            foreach (string protocol in new[] { "trojan", "vmess", "vless", "hysteria2", "tuic" })
             {
                 int serverPort = FreePort();
                 const string uuid = "22222222-2222-4222-8222-222222222222";
-                JsonNode users = protocol == "trojan"
+                JsonNode users = protocol is "trojan" or "hysteria2"
                     ? new JsonArray(new JsonObject { ["password"] = "SyntheticMiXeD+Password" })
-                    : new JsonArray(new JsonObject { ["uuid"] = uuid });
+                    : new JsonArray(new JsonObject { ["uuid"] = uuid, ["password"] = "SyntheticMiXeD+Password" });
                 var inbound = new JsonObject { ["listen"] = "127.0.0.1", ["listen_port"] = serverPort, ["type"] = protocol,
                     ["users"] = users,
                     ["tls"] = new JsonObject { ["enabled"] = true, ["certificate_path"] = certFile, ["key_path"] = keyFile } };
+                if (protocol != "tuic" && protocol != "hysteria2" && protocol != "trojan") users[0]!.AsObject().Remove("password");
+                if (protocol is "tuic" or "hysteria2") inbound["tls"]!["alpn"] = new JsonArray("h3");
                 var serverConfig = new JsonObject { ["log"] = new JsonObject { ["level"] = "debug" },
                     ["inbounds"] = new JsonArray(inbound),
                     ["route"] = new JsonObject { ["rules"] = new JsonArray(new JsonObject { ["action"] = "route-options", ["override_address"] = "127.0.0.1", ["override_port"] = originPort }) },
@@ -72,13 +74,16 @@ internal static class LocalProtocolChecks
                 Task<string> serverOutput = serverProcess.StandardOutput.ReadToEndAsync();
                 try
                 {
-                    await WaitPort(serverPort, serverProcess, stop.Token);
+                    if (protocol is "tuic" or "hysteria2") { await Task.Delay(400, stop.Token); check(!serverProcess.HasExited, "Local QUIC server starts: " + protocol); }
+                    else await WaitPort(serverPort, serverProcess, stop.Token);
                     string link = protocol switch {
+                        "hysteria2" => $"hysteria2://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&insecure=1&alpn=h3#local-hys2",
+                        "tuic" => $"tuic://{uuid}:SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&insecure=1&alpn=h3#local-tuic",
                         "trojan" => $"trojan://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&allowInsecure=1#local-trojan",
                         "vless" => $"vless://{uuid}@127.0.0.1:{serverPort}?security=tls&type=tcp&sni=localhost&fp=unsafe&allowInsecure=1#local-vless",
                         _ => "vmess://" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { v="2",ps="local-vmess",add="127.0.0.1",port=serverPort,id=uuid,aid=0,net="tcp",tls="tls",sni="localhost" }))) };
                     check(ShareLinkParser.TryParse(link, out var target, out _), "Local fixture parses: " + protocol);
-                    foreach (bool useXray in new[] { false, true })
+                    foreach (bool useXray in protocol is "tuic" or "hysteria2" ? new[] { false } : new[] { false, true })
                     {
                         var options = new VpnOptions { Mode = TunnelMode.SystemProxy, SocksPort = FreePort(), HttpPort = FreePort(), StatsPort = FreePort(),
                             AllowInsecure = protocol == "vmess" && !useXray, FragmentTls = useXray, StartupTimeout = TimeSpan.FromSeconds(6) };
