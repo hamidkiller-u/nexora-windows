@@ -538,10 +538,9 @@ public partial class App : Application
 		}
 		if (manifest.Mandatory)
 		{
-			ConfirmWindow confirmWindow = new ConfirmWindow("AppUpdate.RequiredTitle", "AppUpdate.RequiredBody", "AppUpdate.RequiredClose", "AppUpdate.RequiredClose");
-			Window mainWindow2 = MainWindow;
-			confirmWindow.Owner = ((mainWindow2 != null && mainWindow2.IsVisible) ? mainWindow2 : null);
-			confirmWindow.ShowDialog();
+			// The update dialog already labels this action as closing the old app.
+            _releaseCheckTimer.Stop();
+            _exiting = true;
 			(MainWindow as MainWindow)?.QuitNow();
 		}
         }

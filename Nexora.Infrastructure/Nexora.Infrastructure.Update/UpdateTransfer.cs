@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -14,7 +15,8 @@ internal static class UpdateTransfer
 
     internal static async Task DownloadAsync(HttpClient client, string url, string path, long expectedSize,
         IProgress<double>? progress, IProgress<UpdateDownloadStatus>? status, TimeSpan idleTimeout,
-        TimeSpan headerTimeout, TimeSpan totalTimeout, CancellationToken token)
+        TimeSpan headerTimeout, TimeSpan totalTimeout, CancellationToken token,
+        TimeSpan? slowWindow = null, long minimumBytesPerSecond = 16384, bool failFastRoute = false)
     {
         using var total = CancellationTokenSource.CreateLinkedTokenSource(token);
         total.CancelAfter(totalTimeout);
@@ -58,6 +60,8 @@ internal static class UpdateTransfer
                 open.CancelAfter(idleTimeout);
                 await using var source = await response.Content.ReadAsStreamAsync(open.Token).WaitAsync(open.Token).ConfigureAwait(false);
                 byte[] buffer = new byte[81920];
+                var speed = Stopwatch.StartNew();
+                long windowBytes = 0;
                 while (true)
                 {
                     using var idle = CancellationTokenSource.CreateLinkedTokenSource(total.Token);
@@ -67,8 +71,15 @@ internal static class UpdateTransfer
                     if (destination.Position + read > Limit || (expectedSize > 0 && destination.Position + read > expectedSize))
                         throw new InvalidDataException("The update stream exceeds its published size.");
                     await destination.WriteAsync(buffer.AsMemory(0, read), total.Token).ConfigureAwait(false);
+                    windowBytes += read;
                     if (expectedSize > 0) progress?.Report((double)destination.Position / expectedSize);
                     if (expectedSize > 0 && destination.Position == expectedSize) break;
+                    if (speed.Elapsed >= (slowWindow ?? TimeSpan.FromSeconds(10)))
+                    {
+                        if (windowBytes / speed.Elapsed.TotalSeconds < minimumBytesPerSecond)
+                            throw new SlowUpdateException();
+                        speed.Restart(); windowBytes = 0;
+                    }
                 }
                 if (expectedSize > 0 && destination.Position != expectedSize)
                     throw new IOException("The update stream ended before its published size.");
@@ -76,10 +87,15 @@ internal static class UpdateTransfer
                 return;
             }
             catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException &&
-                e is not InvalidDataException && !total.IsCancellationRequested && attempt < 2)
+                e is not InvalidDataException && e is not SlowUpdateException && !failFastRoute && !total.IsCancellationRequested && attempt < 2)
             {
                 // Resume only inside this transfer. The caller still verifies the complete hash.
             }
         }
     }
+}
+
+internal sealed class SlowUpdateException : IOException
+{
+    public SlowUpdateException() : base("The update route is delivering data too slowly.") { }
 }

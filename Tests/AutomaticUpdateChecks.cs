@@ -27,9 +27,12 @@ internal static partial class ProductVisualChecks
         using var client = new HttpClient(handler);
         var services = new ServiceCollection().AddSingleton(new UpdateService(client, new Logger()) { CheckTimeout = TimeSpan.FromMilliseconds(200) }).BuildServiceProvider();
         typeof(App).GetField("_services", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(app, services);
-        int offers = 0;
+        int offers = 0, extraConfirmations = 0;
         var close = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
-        close.Tick += (_, _) => { foreach (var window in app.Windows.OfType<UpdateWindow>().ToArray()) { offers++; window.Close(); } };
+        close.Tick += (_, _) => {
+            foreach (var window in app.Windows.OfType<UpdateWindow>().ToArray()) { offers++; window.Close(); }
+            foreach (var window in app.Windows.OfType<ConfirmWindow>().ToArray()) { extraConfirmations++; window.Close(); }
+        };
         close.Start();
         var check = typeof(App).GetMethod("CheckForUpdateAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
         void Poll() { var task = (Task)check.Invoke(app, null)!; PumpUntil(() => task.IsCompleted); task.GetAwaiter().GetResult(); }
@@ -54,6 +57,16 @@ internal static partial class ProductVisualChecks
         var mandatory = new UpdateWindow(new UpdateService(client, new Logger()), new UpdateManifest { Version="99.0.2", Mandatory=true });
         if (((System.Windows.Controls.Button)mandatory.FindName("LaterButton")).Content?.ToString() != Strings.Get("AppUpdate.RequiredClose")) throw new Exception("Mandatory update allows deferral");
         mandatory.Close();
+        app.MainWindow = null;
+        close.Start();
+        typeof(App).GetMethod("OfferUpdate", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(app,
+            new object[] { new UpdateManifest { Version="99.0.3", Mandatory=true } });
+        close.Stop();
+        int beforeExitPoll = offers; Poll();
+        if (extraConfirmations != 0 || offers != beforeExitPoll ||
+            !(bool)typeof(App).GetField("_exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(app)!)
+            throw new Exception("Closing a required update opened another prompt or allowed a new offer during exit");
+        Console.WriteLine("PASS closing a mandatory update enters exit once without a second confirmation or polling offer");
         typeof(App).GetField("_services", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(app, null);
         services.Dispose(); app.Shutdown();
         Console.WriteLine("PASS automatic discovery while open, optional deduplication, later release discovery, two-minute interval and mandatory exit label");

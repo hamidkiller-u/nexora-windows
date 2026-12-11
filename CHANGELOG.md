@@ -1,3 +1,10 @@
+## 0.9.21 — 2026-12-11
+
+- Close a declined mandatory update once, without another confirmation or polling offer during exit.
+- Detect trickling update routes, even when individual reads keep arriving before the idle timeout.
+- Retry first-party updates through a direct connection after a slow/stalled proxy route, without changing system proxy settings.
+- Retain strict size, Range, SHA-256 and cancellation checks on both routes.
+
 ## 0.9.20 — 2026-12-11
 
 - Bound release manifest checks to 20 seconds; verify overlap suppression and polling recovery after a stalled request.

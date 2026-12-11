@@ -61,6 +61,30 @@ internal static class UpdateTransferChecks
         result=await Test("corrupt");
         check(result.Path==null && result.Handler.Offsets.Count==1,
             "A completed transfer with a wrong digest is never retried as a trusted file");
+        foreach (string mode in new[] { "trickle", "stall", "headers-stall" })
+        {
+            var primary = new Handler(bytes, mode);
+            var alternate = new Handler(bytes, "ok");
+            using var primaryClient = new HttpClient(primary);
+            var service = new UpdateService(primaryClient, new Logger()) {
+                DownloadIdleTimeout=TimeSpan.FromMilliseconds(150), DownloadHeaderTimeout=TimeSpan.FromMilliseconds(150),
+                DownloadSlowWindow=TimeSpan.FromMilliseconds(100),
+                DirectClientFactory=()=>new HttpClient(alternate) };
+            string? path = await service.DownloadAsync(feed, null, default);
+            check(path != null && File.ReadAllBytes(path).SequenceEqual(bytes) && primary.Offsets.Count == 1 && alternate.Offsets.Count == 1,
+                "A " + mode + " proxy route switches once to a verified direct transfer without repeated slow attempts");
+        }
+        foreach (string mode in new[] { "corrupt", "invalid-range", "stall" })
+        {
+            int directCalls=0;
+            using var canceled=new CancellationTokenSource();
+            var primary=new Handler(bytes, mode, mode=="stall" ? ()=>canceled.Cancel() : null);
+            using var primaryClient=new HttpClient(primary);
+            var service=new UpdateService(primaryClient,new Logger()) { DownloadIdleTimeout=TimeSpan.FromMilliseconds(100),
+                DirectClientFactory=()=>{directCalls++;return new HttpClient(new Handler(bytes,"ok"));} };
+            string? path=await service.DownloadAsync(feed,null,canceled.Token);
+            check(path==null && directCalls==0,"Direct retry never bypasses integrity rejection or user cancellation: "+mode);
+        }
     }
     private sealed class Handler(byte[] bytes,string mode,Action? onBody=null) : HttpMessageHandler
     {
@@ -73,11 +97,25 @@ internal static class UpdateTransferChecks
             bool full=mode=="ignore-range" && !first;
             byte[] payload=full?bytes:bytes[(int)start..];
             if(mode=="corrupt")payload=payload.Select(b=>(byte)(b^255)).ToArray();
-            HttpContent content=stall ? new StreamContent(new StalledStream(payload,onBody)) : new ByteArrayContent(mode=="truncated" && first ? payload[..100] : payload);
+            HttpContent content=mode=="trickle" ? new StreamContent(new TrickledStream(payload)) : stall ? new StreamContent(new StalledStream(payload,onBody)) : new ByteArrayContent(mode=="truncated" && first ? payload[..100] : payload);
             content.Headers.ContentLength=payload.Length;
-            if(!full)content.Headers.ContentRange=new ContentRangeHeaderValue(mode=="wrong-range" && !first ? 0:start,bytes.Length-1,bytes.Length);
+            if(!full)content.Headers.ContentRange=new ContentRangeHeaderValue(mode=="invalid-range" ? 1 : mode=="wrong-range" && !first ? 0:start,bytes.Length-1,bytes.Length);
             return new HttpResponseMessage(full?HttpStatusCode.OK:HttpStatusCode.PartialContent){RequestMessage=request,Content=content};
         }
+    }
+    private sealed class TrickledStream(byte[] bytes) : Stream
+    {
+        private int offset;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default)
+        {
+            await Task.Delay(40,token);
+            int n=Math.Min(100,bytes.Length-offset);bytes.AsMemory(offset,n).CopyTo(buffer);offset+=n;return n;
+        }
+        public override int Read(byte[] b,int o,int c)=>throw new NotSupportedException();
+        public override bool CanRead=>true;public override bool CanSeek=>false;public override bool CanWrite=>false;
+        public override long Length=>throw new NotSupportedException();public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}
+        public override void Flush(){}public override long Seek(long o,SeekOrigin s)=>throw new NotSupportedException();
+        public override void SetLength(long n)=>throw new NotSupportedException();public override void Write(byte[] b,int o,int c)=>throw new NotSupportedException();
     }
     private sealed class StalledStream(byte[] bytes,Action? onBody) : Stream
     {

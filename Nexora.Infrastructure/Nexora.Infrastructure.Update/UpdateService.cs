@@ -26,6 +26,8 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
     internal TimeSpan CheckTimeout { get; init; } = TimeSpan.FromSeconds(20);
     internal TimeSpan DownloadHeaderTimeout { get; init; } = TimeSpan.FromSeconds(30);
     internal TimeSpan DownloadTotalTimeout { get; init; } = TimeSpan.FromMinutes(15);
+    internal TimeSpan DownloadSlowWindow { get; init; } = TimeSpan.FromSeconds(10);
+    internal Func<HttpClient>? DirectClientFactory { get; init; }
 
 	internal const string SetupSwitches = "/silent /nolaunch";
 
@@ -124,8 +126,23 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
         IProgress<double>? progress, IProgress<UpdateDownloadStatus>? status, CancellationToken token)
     {
         if (!IsSafeUrl(url) || expectedSize > LargestAcceptable) throw new IOException("Invalid update download.");
-        await UpdateTransfer.DownloadAsync(_client, url, path, expectedSize, progress, status,
-            DownloadIdleTimeout, DownloadHeaderTimeout, DownloadTotalTimeout, token).ConfigureAwait(false);
+        try
+        {
+            await UpdateTransfer.DownloadAsync(_client, url, path, expectedSize, progress, status,
+                DownloadIdleTimeout, DownloadHeaderTimeout, DownloadTotalTimeout, token, DownloadSlowWindow,
+                failFastRoute: DirectClientFactory != null || new Uri(url).Host.Equals("hamidgogoli.ir", StringComparison.OrdinalIgnoreCase)).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException &&
+            e is not InvalidDataException && !token.IsCancellationRequested &&
+            (DirectClientFactory != null || new Uri(url).Host.Equals("hamidgogoli.ir", StringComparison.OrdinalIgnoreCase)))
+        {
+            _logger.Log(LogLevel.Information, "Retrying the update using a direct connection after the current route stalled.");
+            status?.Report(UpdateDownloadStatus.Retrying);
+            progress?.Report(0);
+            using var direct = DirectClientFactory?.Invoke() ?? new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            await UpdateTransfer.DownloadAsync(direct, url, path, expectedSize, progress, status,
+                DownloadIdleTimeout, DownloadHeaderTimeout, DownloadTotalTimeout, token, DownloadSlowWindow).ConfigureAwait(false);
+        }
         status?.Report(UpdateDownloadStatus.Verifying);
         if (await MatchesAsync(path, expectedHash, token).ConfigureAwait(false)) return true;
         TryDelete(path);
