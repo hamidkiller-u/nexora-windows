@@ -78,6 +78,15 @@ export default {
         }
         const upstreamUrl = UPDATE_DOWNLOADS[match[1]] || RELEASE_ROOT + 'v' + (match[2] || match[3]) + '/' + match[1];
         const item = UPDATE_PACKAGES[match[1]];
+        // Preserve old clients: do not relay binary bodies through a stalled site/proxy route.
+        // Immutable upstream assets retain the exact published size, SHA-256 and Range support.
+        if (item && match[1].endsWith('.zip') &&
+            upstreamUrl.startsWith('https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/')) {
+          return protect(new Response(null, {status: 307, headers: {
+            'Location': upstreamUrl, 'Cache-Control': 'no-store', 'Content-Length': '0'
+          }}));
+        }
+
         if (request.method === 'GET' && item && item.size <= 8 * 1024 * 1024 &&
             (!headers.has('Range') || headers.get('Range') === `bytes=0-${item.size - 1}`)) {
           try {
