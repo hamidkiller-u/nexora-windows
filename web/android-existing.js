@@ -112,6 +112,13 @@ var worker_default = {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if ((request.method === "GET" || request.method === "HEAD") &&
+        (path === "/downloads/Nexora-Android-2.5.3.apk" || /^\/downloads\/Nexora-delta-\d+-213\.nxd$/.test(path) || /^\/media\/android-(?:features|poster|interface)-build213\.(?:mp4|jpg)$/.test(path))) {
+      const target=new URL(request.url);target.protocol="https:";target.host="nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
+      return fetch(new Request(target,request));
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-2.5.3-build213-source.zip") return Response.redirect("https://github.com/hamidkiller-u/nexora-android/archive/refs/tags/v2.5.3-build213.zip",307);
+
+    if ((request.method === "GET" || request.method === "HEAD") &&
         (path === "/downloads/Nexora-Android-2.5.1.apk" || path === "/downloads/Nexora-2.5.1-build210-source.zip" || /^\/downloads\/Nexora-delta-(206|207|208|209)-210\.nxd$/.test(path))) {
       const target=new URL(request.url);target.protocol="https:";target.host="nexora-android-downloads.kingcjhemidrezarivaz1396477.workers.dev";
       return fetch(new Request(target,request));
