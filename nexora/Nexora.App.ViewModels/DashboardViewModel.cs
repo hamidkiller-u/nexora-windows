@@ -4650,6 +4650,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			State = snapshot.State;
             foreach (var row in _allRows) row.ApplyConnection(snapshot);
+            AdoptConnectedLatency(snapshot);
 			string statusText = snapshot.State switch
 			{
 				ConnectionState.Connected => Strings.Get("Status.Connected"), 

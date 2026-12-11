@@ -224,6 +224,18 @@ internal static partial class ProductVisualChecks
             coordinator.Current.Subscriptions.Single().LastUpdatedUtc == lastSuccessfulRefresh,
             "Failed queued refresh retains saved servers, usage name and the independent local group name");
         Draw(root, 1280, 800, Path.Combine(directory, "subscription-after-ping.png"));
+        var connectedRow = dashboard.ServerView.Cast<ServerRowViewModel>().First();
+        connectedRow.ApplyHealth(new ServerHealth { ServerId = connectedRow.Server.Id, Status = ServerHealthStatus.Offline });
+        var adoptLatency = typeof(DashboardViewModel).GetMethod("AdoptConnectedLatency", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var connectedAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        var verified = new ConnectionSnapshot { State = ConnectionState.Connected, Server = connectedRow.Server,
+            TrafficVerified = true, Latency = TimeSpan.FromMilliseconds(226), TrafficCheckedAtUtc = connectedAt };
+        adoptLatency.Invoke(dashboard, new object[] { verified });
+        Assert(connectedRow.TrafficVerified && connectedRow.LatencyMilliseconds == 226 && connectedRow.IsReachable,
+            "A successful connected ping replaces the stale failed list result for the same server");
+        adoptLatency.Invoke(dashboard, new object[] { verified with { TrafficVerified = false, Latency = TimeSpan.FromMilliseconds(9) } });
+        adoptLatency.Invoke(dashboard, new object[] { verified with { TrafficCheckedAtUtc = connectedAt.AddSeconds(-1), Latency = TimeSpan.FromMilliseconds(10) } });
+        Assert(connectedRow.LatencyMilliseconds == 226, "Unverified or older connection samples cannot overwrite the latest list ping");
         dashboard.ExitAddress = "91.107.249.7";
         dashboard.ExitCountry = Countries.DisplayName(IpCountryLookup.Resolve(dashboard.ExitAddress));
         settings.ServerLayout = ServerListLayout.Compact;

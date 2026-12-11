@@ -1,4 +1,4 @@
-# Windows protocol and feature status — 0.9.2-preview.6
+# Windows protocol and feature status — 0.9.20
 
 “Native” here means configuration generation and engine integration exist. It does not mean a live service has been verified in this preview.
 
@@ -61,3 +61,12 @@ Pinned Xray 26.11.9 rejects `allowInsecure=true`. TLS certificate pin/name field
 Manual System Proxy activates after the local core listener is ready. Internet verification runs in the background and never tears down that proxy solely because probes fail. The UI distinguishes Proxy ready from verified internet traffic. Real core/configuration/port failures still stop startup. Whole-system TUN verification is unchanged.
 
 Bulk TCP checks are labelled TCP, and do not imply tunnel performance. Clicking a row's measurement action runs an isolated local core, measures HTTP time to first response byte and a bounded download sample, and displays throughput separately. A slow download receives poor quality even when latency is low. The active core's config and Windows proxy/DNS/firewall are not changed by that measurement.
+
+## Verified scope on 2026-12-11
+
+- Real isolated TLS handshakes and HTTP traffic: VLESS, VMess and Trojan through sing-box and Xray; TUIC and Hysteria2 through sing-box on x64/x86.
+- Configuration generation, import round trips and pinned core syntax checks: SSH, Shadowsocks, WireGuard and other documented native paths. These checks do not establish internet interoperability.
+- SSH, DNSTT and OpenVPN end-to-end server connections have not been verified in this session. OpenVPN needs an external engine and TUN; its isolated proxy ping is unavailable.
+- IKEv2, SSTP and Cisco/AnyConnect remain export-only; they are not integrated connection engines.
+- TUIC and Hysteria2 accept links/files and existing configuration edits. They are omitted from the manual-add selector in 0.9.20.
+- The list ping launches an isolated proxy core sequentially. Its first result includes core/DNS/TLS preparation time before a measured HTTPS response; this startup delay is not the reported latency. A newer verified connected measurement now replaces a previous failed/untested result for the same server. A failed earlier list test and a later successful connection can also reflect changed network conditions.

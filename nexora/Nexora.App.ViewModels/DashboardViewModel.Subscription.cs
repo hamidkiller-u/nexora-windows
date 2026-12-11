@@ -12,6 +12,20 @@ namespace Nexora.App.ViewModels;
 
 public sealed partial class DashboardViewModel
 {
+    private void AdoptConnectedLatency(ConnectionSnapshot snapshot)
+    {
+        if (snapshot.State != ConnectionState.Connected || snapshot.Server is not { } server ||
+            !snapshot.TrafficVerified || snapshot.Latency is not { } latency ||
+            snapshot.TrafficCheckedAtUtc is not { } checkedAt) return;
+        if (_healthByServerId.TryGetValue(server.Id, out var previous) && previous.LastCheckedUtc >= checkedAt) return;
+        var health = new ServerHealth { ServerId = server.Id, Latency = latency, TrafficVerified = true,
+            LastCheckedUtc = checkedAt, LastSuccessUtc = checkedAt,
+            Status = latency.TotalMilliseconds > 2500 ? ServerHealthStatus.Degraded :
+                latency.TotalMilliseconds > 800 ? ServerHealthStatus.Warning : ServerHealthStatus.Healthy };
+        _healthByServerId[server.Id] = health;
+        foreach (var row in _allRows.Where(r => r.Server.Id == server.Id && !r.IsPinging)) row.ApplyHealth(health);
+    }
+
     public ObservableCollection<SubscriptionCardViewModel> SubscriptionCards {get;} = new();
     public bool HasSubscriptionCards => SubscriptionCards.Count>0;
     private void RefreshSubscriptionCards()

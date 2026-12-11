@@ -1,3 +1,12 @@
+## 0.9.20 — 2026-12-11
+
+- Bound release manifest checks to 20 seconds; verify overlap suppression and polling recovery after a stalled request.
+- Remove TUIC/Hysteria2 from manual-add choices, retaining link/file import and existing configurations.
+- Accept a dropped configuration file in the Add dialog using the same path as the file picker.
+- Remove the OpenVPN implementation badge and explanatory text from its editor.
+- Update a server row from newer verified connected latency; reject older/unverified samples.
+- Clone frozen dialog transforms before the closing animation.
+
 ## 0.9.19 — 2026-12-11
 
 - Check for new releases at startup and every two minutes while running; show a tray notification and update dialog without reopening the app. Suppress duplicate optional offers and serialize manual/automatic dialogs.

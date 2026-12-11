@@ -23,6 +23,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 	private const long LargestAcceptable = 262144000L;
 
     internal TimeSpan DownloadIdleTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    internal TimeSpan CheckTimeout { get; init; } = TimeSpan.FromSeconds(20);
     internal TimeSpan DownloadHeaderTimeout { get; init; } = TimeSpan.FromSeconds(30);
     internal TimeSpan DownloadTotalTimeout { get; init; } = TimeSpan.FromMinutes(15);
 
@@ -51,7 +52,9 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 		}
 		try
 		{
-			UpdateManifest updateManifest = (await _client.GetFromJsonAsync<UpdateManifest>(manifestUrl, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))?.ForArchitecture(Environment.Is64BitProcess);
+            using var check = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            check.CancelAfter(CheckTimeout);
+			UpdateManifest updateManifest = (await _client.GetFromJsonAsync<UpdateManifest>(manifestUrl, check.Token).ConfigureAwait(continueOnCapturedContext: false))?.ForArchitecture(Environment.Is64BitProcess);
 			if ((object)updateManifest == null || !updateManifest.IsUsable())
 			{
 				_logger.Log(LogLevel.Debug, "The update manifest was missing or not usable.");

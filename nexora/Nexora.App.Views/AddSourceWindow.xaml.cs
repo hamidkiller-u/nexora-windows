@@ -24,6 +24,9 @@ public partial class AddSourceWindow : Window, IComponentConnector
 	public AddSourceWindow()
 	{
 		InitializeComponent();
+        AllowDrop = true;
+        PreviewDragOver += OnConfigDragOver;
+        PreviewDrop += OnConfigDrop;
 		MaxHeight = Math.Max(360, SystemParameters.WorkArea.Height - 40);
 		MaxWidth = Math.Max(420, SystemParameters.WorkArea.Width - 40);
 		Root.FlowDirection = ((Strings.Current.Language == AppLanguage.Persian) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight);
@@ -101,7 +104,6 @@ public partial class AddSourceWindow : Window, IComponentConnector
     {
         var protocol = ManualProtocolBox.SelectedIndex switch {
             1 => Nexora.Core.Models.VpnProtocol.OpenVPN, 2 => Nexora.Core.Models.VpnProtocol.Dnstt,
-            3 => Nexora.Core.Models.VpnProtocol.Tuic, 4 => Nexora.Core.Models.VpnProtocol.Hysteria2,
             _ => Nexora.Core.Models.VpnProtocol.SSH };
         var server = new Nexora.Core.Models.VpnServer { Id = Guid.NewGuid().ToString("N"), Name = "", Host = "",
             Protocol = protocol, Port = protocol == Nexora.Core.Models.VpnProtocol.SSH ? 22 : protocol == Nexora.Core.Models.VpnProtocol.OpenVPN ? 1194 : protocol == Nexora.Core.Models.VpnProtocol.Dnstt ? 53 : 443 };
@@ -255,9 +257,28 @@ public partial class AddSourceWindow : Window, IComponentConnector
 		{
 			return;
 		}
+        LoadConfigFile(dialog.FileName);
+    }
+
+    private void OnConfigDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Effects = e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnConfigDrop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths) LoadConfigFile(paths[0]);
+    }
+
+    internal void LoadConfigFile(string path)
+    {
 		try
 		{
-			FileInfo info = new FileInfo(dialog.FileName);
+			FileInfo info = new FileInfo(path);
 			if (!info.Exists)
 			{
 				Show(Strings.Get("Subs.FileReadFailed"));
@@ -268,7 +289,7 @@ public partial class AddSourceWindow : Window, IComponentConnector
 				Show(Strings.Get("Subs.FileTooLarge"));
 				return;
 			}
-			string text = File.ReadAllText(dialog.FileName).Trim();
+			string text = File.ReadAllText(path).Trim();
 			if (text.Length == 0)
 			{
 				Show(Strings.Get("Subs.FileEmpty"));

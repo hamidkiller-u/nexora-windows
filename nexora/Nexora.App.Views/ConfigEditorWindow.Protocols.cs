@@ -54,8 +54,7 @@ public partial class ConfigEditorWindow
         {
             AddressBox.IsEnabled = PortBox.IsEnabled = false;
             Field("profile", "OpenVPN client profile (.ovpn)", "متن کامل پروفایل OpenVPN (.ovpn)", Read("profile"), true);
-            CoreBadge.Text = "OpenVPN Community";
-            ProtocolFields.Children.Add(new TextBlock { Style = (Style)FindResource("Text.Caption"), Text = Label("Requires OpenVPN Community and whole-system TUN mode.", "نیازمند OpenVPN Community و حالت تونل کل سیستم است."), TextWrapping = TextWrapping.Wrap });
+            CoreBadge.Visibility = Visibility.Collapsed;
         }
         if (server.Protocol == VpnProtocol.Dnstt)
         {

@@ -46,6 +46,9 @@ public static class DialogMotion
 	{
 		ArgumentNullException.ThrowIfNull(root, "root");
 		ArgumentNullException.ThrowIfNull(finish, "finish");
+		// Style transforms can be shared and frozen, especially before the first render.
+		if (root.RenderTransform.IsFrozen)
+			root.RenderTransform = root.RenderTransform.Clone();
 		if (!(root.RenderTransform is TransformGroup transformGroup) || transformGroup.Children.Count == 0 || !(transformGroup.Children[0] is ScaleTransform value))
 		{
 			finish();

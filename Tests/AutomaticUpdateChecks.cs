@@ -25,7 +25,7 @@ internal static partial class ProductVisualChecks
         Strings.Use(AppLanguage.English);
         var handler = new AutomaticFeed();
         using var client = new HttpClient(handler);
-        var services = new ServiceCollection().AddSingleton(new UpdateService(client, new Logger())).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(new UpdateService(client, new Logger()) { CheckTimeout = TimeSpan.FromMilliseconds(200) }).BuildServiceProvider();
         typeof(App).GetField("_services", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(app, services);
         int offers = 0;
         var close = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
@@ -39,6 +39,15 @@ internal static partial class ProductVisualChecks
         if (offers != 1 || handler.Calls != 3) throw new Exception($"Automatic update was missing or repeated: offers={offers}, calls={handler.Calls}");
         handler.Version = "99.0.1"; Poll();
         if (offers != 2) throw new Exception("A later release was not discovered while app stayed open");
+        handler.Stall = true;
+        var stalled = (Task)check.Invoke(app, null)!;
+        var overlapping = (Task)check.Invoke(app, null)!;
+        PumpUntil(() => stalled.IsCompleted && overlapping.IsCompleted);
+        stalled.GetAwaiter().GetResult(); overlapping.GetAwaiter().GetResult();
+        if (handler.Calls != 5) throw new Exception("Overlapping checks were not suppressed");
+        handler.Stall = false; handler.Version = "99.0.2"; Poll();
+        if (offers != 3) throw new Exception("A timed out check prevented later discovery");
+        Console.WriteLine("PASS stalled manifest checks time out, overlapping checks are suppressed and later polling recovers");
         var timer = (DispatcherTimer)typeof(App).GetField("_releaseCheckTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(app)!;
         if (timer.Interval != TimeSpan.FromMinutes(2)) throw new Exception("Unexpected polling interval");
         close.Stop();
@@ -51,11 +60,12 @@ internal static partial class ProductVisualChecks
     }
     private sealed class AutomaticFeed : HttpMessageHandler
     {
-        public string Version = ""; public int Calls;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        public string Version = ""; public int Calls; public bool Stall;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Calls++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new UpdateManifest { Version=Version, Url="https://example.invalid/setup.exe", Sha256=new string('a',64), Size=1024 }) });
+            if (Stall) await Task.Delay(Timeout.Infinite, token);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new UpdateManifest { Version=Version, Url="https://example.invalid/setup.exe", Sha256=new string('a',64), Size=1024 }) };
         }
     }
     private sealed class UpdateTestApp : App

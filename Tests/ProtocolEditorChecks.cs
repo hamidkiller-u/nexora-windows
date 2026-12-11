@@ -49,6 +49,16 @@ internal static partial class ProductVisualChecks
                 editor.Close();
             }
         }
+        var add = new AddSourceWindow();
+        var manual = (System.Windows.Controls.ComboBox)add.FindName("ManualProtocolBox");
+        if (manual.Items.Count != 3 || manual.Items.Cast<System.Windows.Controls.ComboBoxItem>().Any(x => x.Content?.ToString() is "TUIC" or "Hysteria2")) throw new Exception("QUIC protocols still appear in manual add");
+        string droppedProfile = Path.Combine(directory, "dropped.ovpn");
+        File.WriteAllText(droppedProfile, "client\ndev tun\nremote vpn.example.invalid 1194\n");
+        if (!add.AllowDrop) throw new Exception("Add dialog does not accept files");
+        typeof(AddSourceWindow).GetMethod("LoadConfigFile", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(add, new object[] { droppedProfile });
+        if (!OpenVpnProfileParser.TryParse(add.SourceText, out _, out _)) throw new Exception("OpenVPN file was not detected by the add window");
+        add.Close();
+        Console.WriteLine("PASS manual protocol choices and OpenVPN file import in drop-enabled dialog");
         app.Shutdown();
     }
 }
