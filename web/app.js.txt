@@ -120,7 +120,7 @@ Object.assign(translations.en, {
   "winTitle": "Your connection.\nNow on your desktop.",
   "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, HTTP ping testing, and QR, link or file transfers.",
   "winGet": "Download for Windows",
-  "winWatch": "30 seconds with Nexora for Windows",
+  "winWatch": "45 seconds with Nexora for Windows",
   "winQrTitle": "Take your configs with you",
   "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
   "winPingTitle": "Test ping",

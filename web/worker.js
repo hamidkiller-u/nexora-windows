@@ -9,7 +9,7 @@ const UPDATE_DOWNLOADS = JSON.parse(updateDownloadsJson);
 
 const RELEASE_ROOT = 'https://github.com/hamidkiller-u/nexora-windows/releases/download/';
 // This commit is replaced with the publication commit before deployment.
-const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/df0914cf7e2af477115d1ee80e386bc1e5a9133e/docs/assets/';
+const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/563d8d66e7f76ff8ea1916ce65c73e8ecc2e2a23/docs/assets/';
 
 
 // Buffer small updates from bounded upstream ranges so old clients also recover.
