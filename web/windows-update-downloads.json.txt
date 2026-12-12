@@ -163,5 +163,7 @@
   "Nexora-Windows-Update-0.9.8-to-0.9.22-x64.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/9bb20704e44580f0e7092c8086f792c65c08623c/releases/v0.9.22/Nexora-Windows-Update-0.9.8-to-0.9.22-x64.zip",
   "Nexora-Windows-Update-0.9.8-to-0.9.22-x86.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/9bb20704e44580f0e7092c8086f792c65c08623c/releases/v0.9.22/Nexora-Windows-Update-0.9.8-to-0.9.22-x86.zip",
   "Nexora-Windows-Update-0.9.9-to-0.9.22-x64.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/9bb20704e44580f0e7092c8086f792c65c08623c/releases/v0.9.22/Nexora-Windows-Update-0.9.9-to-0.9.22-x64.zip",
-  "Nexora-Windows-Update-0.9.9-to-0.9.22-x86.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/9bb20704e44580f0e7092c8086f792c65c08623c/releases/v0.9.22/Nexora-Windows-Update-0.9.9-to-0.9.22-x86.zip"
+  "Nexora-Windows-Update-0.9.9-to-0.9.22-x86.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/9bb20704e44580f0e7092c8086f792c65c08623c/releases/v0.9.22/Nexora-Windows-Update-0.9.9-to-0.9.22-x86.zip",
+  "Nexora-Windows-Update-0.9.22-to-0.9.23-x64.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/b8bd966e59b9204856390b569d972028dbcd2a88/releases/v0.9.23/Nexora-Windows-Update-0.9.22-to-0.9.23-x64.zip",
+  "Nexora-Windows-Update-0.9.22-to-0.9.23-x86.zip": "https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/b8bd966e59b9204856390b569d972028dbcd2a88/releases/v0.9.23/Nexora-Windows-Update-0.9.22-to-0.9.23-x86.zip"
 }

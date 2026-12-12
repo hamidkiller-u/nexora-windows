@@ -99,19 +99,19 @@ const translations = {
   },
 };
 Object.assign(translations.en, {
-  "windowsVersion": "NEXORA FOR WINDOWS / 0.9.18",
+  "windowsVersion": "NEXORA FOR WINDOWS / 0.9.23",
   "windowsSource": "Download Windows source",
   "winBatchTitle": "Manual configurations, separate from subscriptions",
   "winBatchBody": "Import a single link or WireGuard/OpenVPN file. Manual configurations stay separate from online subscriptions, and WireGuard profiles are validated before saving.",
   "winUpdateTitle": "Small updates, inside Nexora",
-  "winUpdateBody": "Upgrade to 0.9.18 is required for earlier versions. Compatible updates download verified changed files and preserve settings and configurations.",
+  "winUpdateBody": "Upgrade to 0.9.23 is required for earlier versions. Compatible updates download verified changed files and preserve settings and configurations.",
   "navWindows": "Windows",
   "windowsHero": "Download for Windows",
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.18 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.18",
+  "a4": "Yes. Nexora for Windows 0.9.23 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.23",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
@@ -168,8 +168,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.18 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۱۸ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.23 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۲۳ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";
