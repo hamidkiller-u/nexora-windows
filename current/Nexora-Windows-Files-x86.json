@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.9.22",
+  "version": "0.9.23",
   "architecture": "x86",
   "files": [
     {
@@ -799,6 +799,16 @@
       "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
     },
     {
+      "path": "licenses/openvpn/LICENSE.txt",
+      "size": 48407,
+      "sha256": "d112a2841fddc4bb6f8e4d93b50c9920e04735c240db2bb1416e62d2b9b4d82d"
+    },
+    {
+      "path": "licenses/openvpn/NOTICE.md",
+      "size": 473,
+      "sha256": "ac97b3c51f96ad464e8d25d04b318bdbb1aca6c48249cc2d36cc1e4839c2b81d"
+    },
+    {
       "path": "licenses/QRCoder-LICENSE.txt",
       "size": 1108,
       "sha256": "4de10f4db56f0ee984fc20686473867609d6b9bef2130f42189b12bd83f6c486"
@@ -970,28 +980,28 @@
     },
     {
       "path": "Nexora.Core.dll",
-      "size": 1182208,
-      "sha256": "519bae3f21c945d0f3e414b295710aaaec18db94d9e47dda0cbd01ae714922f5"
+      "size": 1182720,
+      "sha256": "452c97fdf2b0fba72070fb98b8ab94d8ef8561a7629fdf4b10902270dfcb14de"
     },
     {
       "path": "nexora.deps.json",
       "size": 51134,
-      "sha256": "5e42765c47211f8d6a253b9af60ce46616f65dedb1608049e761edeaaed08be3"
+      "sha256": "978df5c5c96779039e19d7aa33fe0b0f2f96f9c0f947088a4388b83e602b4bb8"
     },
     {
       "path": "nexora.dll",
-      "size": 3246592,
-      "sha256": "56dc374f3d20b80bb47db601f7100d89db4449a273912812ba7bd958ed182009"
+      "size": 3255808,
+      "sha256": "93319b8821403bc495e83f55fbb3e699ae6f763430d63b25a0a8efc8e5e57a21"
     },
     {
       "path": "nexora.exe",
       "size": 163328,
-      "sha256": "2d8c37c0d468854d4b8443d35c6ffd0e5f3cb88aee634a75f5521bb418449ded"
+      "sha256": "0771a7c1fadacdb6de2a641ea103eb7517f428e5ee06e8f37a7d14f919949fc3"
     },
     {
       "path": "Nexora.Infrastructure.dll",
-      "size": 207360,
-      "sha256": "0f3ec9a4728dd1533f12f34e1f96b6de63e96257e5a245a47442d4f4462ea31b"
+      "size": 217088,
+      "sha256": "10c89fda9d3294a4af733a5167558e0e2b20624032f3f1d654b8b721f236364b"
     },
     {
       "path": "nexora.runtimeconfig.json",
@@ -1087,6 +1097,16 @@
       "path": "pl/WindowsFormsIntegration.resources.dll",
       "size": 15696,
       "sha256": "eb57f79cfacee0a3b1742b36f4470c00a0a7ffd50ff17494990c2179b77aa957"
+    },
+    {
+      "path": "prerequisites/OpenVPN-2.7.10-I001-amd64.msi",
+      "size": 5906432,
+      "sha256": "77b20c83628280422ca04d8979ff61e5871592283231b258eec63afd1e8f3bc3"
+    },
+    {
+      "path": "prerequisites/OpenVPN-2.7.10-I001-x86.msi",
+      "size": 5201920,
+      "sha256": "9cd953ebae5358b5c5f2b19bf5aaedfd369a96da0861e5b472310e0ca43e9b2f"
     },
     {
       "path": "PresentationCore.dll",
@@ -2325,8 +2345,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "size": 1430,
-      "sha256": "fb7219d73781a0df467ba25356c17b4b2ab5113fb4d45766066eae79a5399856"
+      "size": 1628,
+      "sha256": "7ce6d1457849779ed506d11ec9a62123ac4db7b23b6b8865cd77420bfd0388f0"
     },
     {
       "path": "tr/Microsoft.VisualBasic.Forms.resources.dll",
