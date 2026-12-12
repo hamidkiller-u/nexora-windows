@@ -12,7 +12,7 @@
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="/windows.css?v=094" />
-    <script src="/app.js?v=0918" defer></script>
+    <script src="/app.js?v=site-download-navigation-2" defer></script>
   <style id="android-teaser-layout">
 #teaser{display:grid;grid-template-columns:minmax(0,1fr) 248px;align-items:center;gap:clamp(24px,5vw,72px);padding:clamp(24px,4vw,48px);margin-block:32px 72px;border:1px solid #a77b343d;border-radius:28px;background:linear-gradient(135deg,#201b13,#111113);scroll-margin-top:100px}
 #teaser>div{max-width:580px}#teaser h2{font-size:clamp(27px,3vw,42px);line-height:1.5;margin-block:10px 16px}#teaser p{line-height:1.9;color:#bdb5a5;margin-bottom:24px}#teaser video{display:block;width:100%;max-width:248px;height:auto;aspect-ratio:9/16;object-fit:contain;justify-self:center;border:1px solid #b88e494d;border-radius:22px;background:#08090b;box-shadow:0 20px 60px #0005}
@@ -105,9 +105,8 @@
           <p class="hero-description" data-i18n="heroDescription">کانفیگ‌ها و اشتراک‌هایت را یک‌جا مدیریت کن. سرور را انتخاب کن و به سبک خودت متصل شو؛ روی گوشی و حالا روی ویندوز.</p>
           <div class="hero-actions">
             <a
-              class="button primary android-download"
-              href="downloads/Nexora-Android-2.5.3.apk"
-              download
+              class="button primary"
+              href="#android-download"
               ><svg><use href="#download" /></svg
               ><span data-i18n="downloadAndroid">دانلود برای اندروید</span
               ><svg class="button-arrow"><use href="#arrow" /></svg></a
@@ -116,12 +115,7 @@
               ><span data-i18n="windowsHero">دانلود برای ویندوز</span></a
             >
           </div>
-          <div class="release-note">
-            <span class="tiny-dot"></span
-            ><span data-i18n="releaseNote"
-              >نسخهٔ ۲.۵.۳ • اندروید ۷ و بالاتر • ARM</span
-            >
-          </div>
+          
           <div class="hero-proof">
             <div class="avatar-mark">
               <img
@@ -498,11 +492,11 @@
           <article class="platform windows-platform" id="windows-download">
             <div class="platform-top"><svg><use href="#window" /></svg><span class="badge windows-badge" data-i18n="windowsReady">آمادهٔ دانلود · ۰.۹.۲۴</span></div>
             <h3>Windows</h3>
-            <p data-i18n="windowsDetails">ویندوز ۱۰ و ۱۱<br />نصب‌کنندهٔ مستقل · x64 و x86</p>
+            <p data-i18n="windowsDetails">ویندوز ۱۰ و ۱۱</p>
             <a class="button primary" href="/downloads/Nexora-Setup-0.9.24-x64.exe"><span data-i18n="windowsX64">دانلود نسخهٔ ۶۴ بیتی</span><svg><use href="#download" /></svg></a>
             <a class="button secondary windows-x86" href="/downloads/Nexora-Setup-0.9.24-x86.exe"><span data-i18n="windowsX86">دانلود نسخهٔ ۳۲ بیتی</span><svg><use href="#download" /></svg></a>
-            <a class="github-download" href="https://github.com/hamidkiller-u/nexora-windows" target="_blank" rel="noopener" data-i18n="windowsGithub">معرفی و راهنما در گیت‌هاب ↗</a>
-            <small data-i18n="windowsNote">برای بیشتر کامپیوترها نسخهٔ ۶۴ بیتی را بگیر. فایل EXE را اجرا کن و مراحل نصب را ادامه بده.</small>
+            
+            
           </article>
         </div>
       </section>
@@ -515,34 +509,20 @@
         </div>
         <div class="faq-list">
           <details open>
-            <summary data-i18n="q1">
-              آیا Nexora همراه با سرور ارائه می‌شود؟
-            </summary>
-            <p data-i18n="a1">
-              Nexora یک کلاینت مدیریت اتصال است و سرور آماده یا اشتراک فروشی
-              همراهش نیست. برای اتصال، کانفیگ یا لینک اشتراک معتبر از
-              ارائه‌دهنده خودت لازم داری.
-            </p>
+            <summary data-i18n="q1">برای اتصال به چه چیزی نیاز دارم؟</summary>
+            <p data-i18n="a1">یک کانفیگ یا لینک اشتراک معتبر را وارد کن، سرور را انتخاب کن و اتصال را بزن. Nexora سرور یا اشتراک همراه ندارد.</p>
           </details>
           <details>
-            <summary data-i18n="q2">
-              می‌توانم نسخه قدیمی را مستقیم آپدیت کنم؟
-            </summary>
-            <p data-i18n="a2">
-              این نسخه با کلید امضای جدید ساخته شده است. اگر Nexora 1.0.1 را
-              داری، ابتدا از کانفیگ‌هایت خروجی بگیر؛ ممکن است لازم باشد نسخه
-              قبلی را حذف و نسخه جدید را نصب کنی.
-            </p>
+            <summary data-i18n="q2">چطور Nexora را به‌روز کنم؟</summary>
+            <p data-i18n="a2">در ویندوز، برنامه هنگام اجرا و هر دو دقیقه در زمان بازبودن، نسخهٔ جدید را بررسی می‌کند. ارتقا به ۰.۹.۲۴ اجباری است. در اندروید از بروزرسانی داخل برنامه یا فایل APK بخش دانلود استفاده کن؛ تأیید نصب اندروید ممکن است لازم باشد.</p>
           </details>
           <details>
-            <summary data-i18n="q3">
-              عدد پینگ دقیقاً چه چیزی را نشان می‌دهد؟
-            </summary>
-            <p data-i18n="a3">پینگ، زمان پاسخ HTTPS از داخل کانفیگ است و به میلی‌ثانیه نمایش داده می‌شود. تست بدون دانلود فایل سرعت انجام می‌شود؛ مقدار کمتر یعنی پاسخ سریع‌تر در همان لحظه.</p>
+            <summary data-i18n="q3">پینگ چه چیزی را نشان می‌دهد؟</summary>
+            <p data-i18n="a3">پینگ زمان پاسخ را به میلی‌ثانیه نشان می‌دهد؛ عدد کمتر یعنی پاسخ سریع‌تر در همان لحظه. نوع تست به پروتکل بستگی دارد. برای OpenVPN، تست TCP یا ICMP فقط دسترسی به سرور را می‌سنجد و اتصال VPN را تأیید نمی‌کند.</p>
           </details>
           <details>
-            <summary data-i18n="q4">نسخهٔ ویندوز هم آماده است؟</summary>
-            <p data-i18n="a4">نسخهٔ ویندوز ۰.۹.۲۴ برای ویندوز ۱۰ و ۱۱، در دو نسخهٔ ۶۴ و ۳۲ بیتی آمادهٔ دانلود است.</p>
+            <summary data-i18n="q4">کدام نسخهٔ ویندوز را دانلود کنم؟</summary>
+            <p data-i18n="a4">برای ویندوز ۱۰ و ۱۱، نسخهٔ متناسب با نوع سیستم خودت را از بخش دانلود بگیر: ۶۴ بیتی یا ۳۲ بیتی.</p>
           </details>
         </div>
       </section>
@@ -556,5 +536,5 @@
       <p data-i18n="footer">اتصال، به سبک تو.</p>
       <span>© <span id="year">2026</span> Nexora</span>
     </footer>
-  <p style="text-align:center;padding:12px;color:inherit">نکسورا ویندوز ۰.۹.۲۴ · نصب جدید و بروزرسانی داخل برنامه همراه پیش‌نیازهای OpenVPN.</p></body>
+  </body>
 </html>
