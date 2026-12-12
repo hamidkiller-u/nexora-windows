@@ -73,9 +73,11 @@ internal static class AuditChecks
         check(coordinator.Current.SocksPort==valid.SocksPort && settings.StatusMessage==Strings.Get("Error.Ports"),"Out-of-range ports leave saved settings unchanged with a visible validation message");
         settings.SocksPort="12345";settings.HttpPort="12345";
         check(coordinator.Current.HttpPort==12346 && settings.StatusMessage==Strings.Get("Error.SamePort"),"Duplicate SOCKS and HTTP ports cannot be committed");
-        settings.HttpPort="12346";backing.Fail=true;settings.TranslateServerNames=!settings.TranslateServerNames;
-        check(coordinator.Current.TranslateServerNames!=settings.TranslateServerNames && settings.StatusMessage==Strings.Get("Error.SettingsSave"),"Failed settings writes show an actionable error instead of reporting success");
-        backing.Fail=false;settings.TranslateServerNames=!settings.TranslateServerNames;
+        settings.HttpPort="12346";backing.Fail=true;
+        bool previousTranslation=coordinator.Current.TranslateServerNames;
+        settings.TranslateServerNames=!previousTranslation;
+        check(coordinator.Current.TranslateServerNames==previousTranslation && settings.TranslateServerNames==previousTranslation && settings.StatusMessage==Strings.Get("Error.SettingsSave"),"Failed presentation writes restore the committed selection and show an actionable error");
+        backing.Fail=false;
         manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
         using var disk=new JsonSettingsStore(logger);
