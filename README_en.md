@@ -1,11 +1,11 @@
-> Latest in-app update: 0.9.22. The clean installer remains 0.9.18 and upgrades with a small verified package.
+> Windows 0.9.23: full installers and verified in-app updates, with bundled OpenVPN prerequisites.
 
 <a id="english"></a>
 <div dir="ltr">
 
 # Nexora for Windows
 
-Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.22** supports Windows 10 and 11 on x64 and x86.
+Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.23** supports Windows 10 and 11 on x64 and x86.
 
 [Download from the website](https://hamidgogoli.ir/?lang=en#windows-download) · [Releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [فارسی](README_fa.md)
 
@@ -13,10 +13,10 @@ Manage configurations and subscriptions, test ping and connect with your preferr
 
 | Windows PC | Installer |
 |---|---|
-| 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
-| 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
+| 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x64.exe) |
+| 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x86.exe) |
 
-[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.22.zip). The .NET desktop runtime is bundled with setup.
+[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.23.zip). The .NET desktop runtime is bundled with setup.
 
 ## Features
 
@@ -35,7 +35,7 @@ Manage configurations and subscriptions, test ping and connect with your preferr
 2. Import your configuration or subscription.
 3. Select a server and press Connect.
 
-Nexora is a client and includes no personal subscription or VPN service. WireGuard profiles support one Interface and one Peer; multiple peers and routing scripts are not supported. OpenVPN requires the separate OpenVPN Community client and a working TUN driver, and operates in whole-system TUN mode.
+Nexora is a client and includes no personal subscription or VPN service. WireGuard profiles support one Interface and one Peer; multiple peers and routing scripts are not supported. Nexora setup includes and installs the verified OpenVPN Community client and TAP driver. Existing installations prepare them on the first OpenVPN connection. OpenVPN operates in whole-system TUN mode.
 
 [Protocol details](docs/PROTOCOLS.md) · [Changes](CHANGELOG.md) · [Build guide](docs/BUILD.md) · [Report an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new) · [Watch the introduction](https://hamidgogoli.ir/?lang=en#windows)
 

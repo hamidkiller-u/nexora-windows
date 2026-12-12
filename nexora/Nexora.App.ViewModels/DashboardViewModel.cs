@@ -2316,7 +2316,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
-	public IAsyncRelayCommand<ServerRowViewModel?> PingOneCommand => pingOneCommand ?? (pingOneCommand = new AsyncRelayCommand<ServerRowViewModel>(PingOneAsync));
+	public IAsyncRelayCommand<ServerRowViewModel?> PingOneCommand => pingOneCommand ?? (pingOneCommand = new AsyncRelayCommand<ServerRowViewModel>(PingOneAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions));
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
@@ -2383,6 +2383,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			OnPropertyChanged("SessionDuration");
             foreach (var card in SubscriptionCards) card.RefreshExpiry();
+            UpdateSubscriptionTimestamp();
             RefreshExitAddressIfSettled(State);
 		};
 		_sessionTimer.Start();
@@ -3208,8 +3209,11 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		_settings = await _settingsCoordinator.LoadAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
 		await Settings.LoadAsync().ConfigureAwait(continueOnCapturedContext: true);
-		Subscriptions.Load(_settings);
-		_servers.Sources = EditionSources;
+        foreach (var health in await Nexora.Infrastructure.Storage.PingCache.LoadAsync(_logger))
+            _healthByServerId[health.ServerId] = health;
+        Subscriptions.Load(_settings);
+        UpdateSubscriptionTimestamp();
+        _servers.Sources = EditionSources;
 		_connection.UpdateSettings(_settings);
 		IsSharingEnabled = _settings.ShareOnLocalNetwork;
 		AutoUpdateEnabled = _settings.AutoUpdateSubscriptions;
@@ -3274,7 +3278,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		try
 		{
-			IReadOnlyList<VpnServer> cached = ApplyOverrides(await _servers.GetCachedServersAsync(CancellationToken.None));
+			IReadOnlyList<VpnServer> cached = ApplyOverrides(await Task.Run(() => _servers.GetCachedServersAsync(CancellationToken.None)));
 			if (cached.Count == 0 || _allRows.Count > 0)
 			{
 				return;
@@ -3287,9 +3291,11 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 					IsEdited = _settings.ServerOverrides.Any((ServerOverride o) => string.Equals(o.ServerId, server.Id, StringComparison.Ordinal))
 				});
 			}
-			ApplyFilter();
-			RestoreSelection();
-			RebuildSourceFilters();
+            foreach (var row in _allRows)
+                if (_healthByServerId.TryGetValue(row.Server.Id, out var health) && Nexora.Infrastructure.Storage.PingCache.Matches(health, row.Server)) row.ApplyHealth(health);
+            ApplyFilter();
+            RestoreSelection();
+            RebuildSourceFilters();
 			_logger.Log(LogLevel.Information, $"Showing {cached.Count} saved configurations while the subscriptions refresh.");
 
 		}
@@ -3420,13 +3426,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			await Subscriptions.RecordCountsAsync(provider.LastCounts.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value), provider.LastInfo.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value)).ConfigureAwait(continueOnCapturedContext: true);
             if (provider.LastFailures.Count > 0)
-                ErrorMessage = Strings.Format("Subs.RefreshPartial", provider.LastFailures.Count);
+                ErrorMessage = SubscriptionFailures(provider.LastFailures.Keys);
 
 			RebuildSourceFilters();
             foreach (var row in _allRows)
                 if (_healthByServerId.TryGetValue(row.Server.Id, out var cached)) row.ApplyHealth(cached);
             ApplyFilter(); RestoreSelection();
-            LastRefreshText = Strings.Format("Subs.LastUpdated", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
+            UpdateSubscriptionTimestamp();
         }
 
 		catch (OperationCanceledException)
@@ -3436,7 +3442,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		catch (Exception ex2)
 		{
 			_logger.Log(LogLevel.Error, "Refreshing the server list failed.", ex2);
-			ErrorMessage = Describe(ex2);
+            ErrorMessage = SubscriptionFailures(EditionSources.Where(s => s.IsEnabled &&
+                (explicitSourceId == null || s.Id == explicitSourceId)).Select(s => s.Id));
 		}
 		finally
 		{
@@ -4553,6 +4560,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         CurrentServerText = DisplayName(_connection.Snapshot.Server) ?? "—";
         StatusDetail = _connection.Snapshot.Server != null ? CurrentServerText : Strings.Get("Detail.ChooseServer");
 		RaiseLanguageDependent();
+        OnPropertyChanged(nameof(PingButtonText));
+        Subscriptions.Load(settings);
+        UpdateSubscriptionTimestamp();
 	}
 
 	private async Task RememberServerAsync(VpnServer server)

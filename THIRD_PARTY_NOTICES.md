@@ -4,6 +4,7 @@ The Nexora application is separate from these components. Preserve their licence
 
 | Component | Project | Licence / source |
 | --- | --- | --- |
+| OpenVPN Community 2.7.10 / TAP-Windows | https://github.com/OpenVPN/openvpn | GPL-2.0 and upstream component notices; unmodified official signed MSI files, see licenses/openvpn |
 | sing-box | https://github.com/SagerNet/sing-box | GPL-3.0 and upstream notices; source for the bundled version must remain available under its terms |
 | Xray-core | https://github.com/XTLS/Xray-core | MPL-2.0 and upstream notices |
 | CommunityToolkit.Mvvm | https://github.com/CommunityToolkit/dotnet | MIT |

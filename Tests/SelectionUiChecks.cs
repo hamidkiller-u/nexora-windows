@@ -62,7 +62,7 @@ internal static class SelectionUiChecks
         int restarts = 0;
         settings.RestartRequested += (_, _) => { restarts++; check(coordinator.Current.TranslateServerNames == settings.TranslateServerNames, "Translation preference is persisted before mandatory restart"); };
         settings.TranslateServerNames=!settings.TranslateServerNames;
-        check(restarts == 1, "Changing name translation requests a mandatory restart");
+        check(restarts == 0 && coordinator.Current.TranslateServerNames == settings.TranslateServerNames, "Changing name translation persists without restarting");
         var notice = new ServerRowViewModel(a with { Id="disabled", Name="سرویس شما غیرفعال شده است، به پشتیبانی پیام دهید." }) {SourceId=source.Id};
         rows.Add(notice);
         dashboard.SelectSourceCommand.Execute(source.Id);
@@ -100,11 +100,20 @@ internal static class SelectionUiChecks
         SynchronizationContext.SetSynchronizationContext(previousContext);
         dashboard.SelectSourceCommand.Execute(null);
         settings.TranslateServerNames=true;
+        settings.ConfirmPresentationChange = _ => false;
+        var originalTranslation = settings.TranslateServerNames;
+        settings.TranslateServerNames = !originalTranslation;
+        check(settings.TranslateServerNames == originalTranslation && coordinator.Current.TranslateServerNames == originalTranslation,
+            "Rejecting translation confirmation restores the toggle without changing saved settings");
+        bool originalPersian = settings.IsPersian;
+        settings.IsPersian = !originalPersian;
+        check(settings.IsPersian == originalPersian, "Rejecting language confirmation preserves the live language");
+        settings.ConfirmPresentationChange = _ => true;
         int beforeLanguage = restarts;
         var languageBefore = Nexora.App.Localization.Strings.Current.Language;
         settings.IsPersian = !settings.IsPersian;
-        check(restarts == beforeLanguage + 1 && coordinator.Current.Language == (settings.IsPersian ? AppLanguage.Persian : AppLanguage.English)
-            && Nexora.App.Localization.Strings.Current.Language == languageBefore, "Language is saved and requires restart without mutating the live translation tree");
+        check(restarts == beforeLanguage && coordinator.Current.Language == (settings.IsPersian ? AppLanguage.Persian : AppLanguage.English)
+            && Nexora.App.Localization.Strings.Current.Language == coordinator.Current.Language, "Language is saved and applied to the live interface without restart");
         ServerRowViewModel.Translate=true;
         dashboard.SelectedServer = new ServerRowViewModel(a);
         check(engine.Started == 0, "Selecting a disconnected server starts no engine");

@@ -11,7 +11,7 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
     public string SourceId => source.Id;
     public string Title => Nexora.Core.Parsing.SubscriptionInfoParser.DecodeProfileTitle(info.AccountName) ?? source.Name;
     public string Subtitle => Strings.Format("SubCard.Servers",count);
-    public string Updated => source.LastUpdatedUtc is { } time ? Strings.Format("SubCard.Updated",time.ToLocalTime().ToString("HH:mm")) : "";
+    public string Updated => source.LastUpdatedUtc is { } time ? Strings.Format("SubCard.Updated",UpdateTime.Format(time, DateTimeOffset.UtcNow)) : "";
     public bool HasUsage => info.TotalBytes.HasValue || info.RemainingBytes.HasValue;
     public bool HasProgress => info.TotalBytes is > 0 && info.UsedBytes.HasValue;
     public double UsedPercent => HasProgress? Math.Clamp(100d*info.UsedBytes!.Value/info.TotalBytes!.Value,0,100):0;
@@ -28,7 +28,7 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
         ? Strings.Format("SubCard.Used",Size(info.UsedBytes.Value),Size(info.TotalBytes.Value))
         : info.RemainingBytes.HasValue?Strings.Format("SubCard.Remaining",Size(info.RemainingBytes.Value)):Strings.Get("SubCard.NoVolume");
     public string Expiry => FormatExpiry(info, DateTimeOffset.UtcNow);
-    public void RefreshExpiry() => OnPropertyChanged(nameof(Expiry));
+    public void RefreshExpiry() { OnPropertyChanged(nameof(Expiry)); OnPropertyChanged(nameof(Updated)); }
     public static string FormatExpiry(SubscriptionInfo info, DateTimeOffset now)
     {
         if (info.ExpiresUtc is not {} expiry) return Strings.Get("SubCard.NoExpiry");

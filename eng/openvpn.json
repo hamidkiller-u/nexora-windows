@@ -1,0 +1,17 @@
+{
+  "version": "2.7.10-I001",
+  "packages": [
+    {
+      "architecture": "amd64",
+      "file": "OpenVPN-2.7.10-I001-amd64.msi",
+      "url": "https://build.openvpn.net/downloads/releases/OpenVPN-2.7.10-I001-amd64.msi",
+      "sha256": "77b20c83628280422ca04d8979ff61e5871592283231b258eec63afd1e8f3bc3"
+    },
+    {
+      "architecture": "x86",
+      "file": "OpenVPN-2.7.10-I001-x86.msi",
+      "url": "https://build.openvpn.net/downloads/releases/OpenVPN-2.7.10-I001-x86.msi",
+      "sha256": "9cd953ebae5358b5c5f2b19bf5aaedfd369a96da0861e5b472310e0ca43e9b2f"
+    }
+  ]
+}

@@ -430,6 +430,13 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 
 	private async Task StartOpenVpnAsync(VpnServer server, VpnOptions options, CancellationToken cancellationToken)
 	{
+		if (!Nexora.Dependencies.OpenVpnPrerequisite.IsReady)
+		{
+			bool restart = await Task.Run(() => Nexora.Dependencies.OpenVpnPrerequisite.EnsureInstalled(AppContext.BaseDirectory,
+				message => _logger.Log(LogLevel.Information, message)), cancellationToken).ConfigureAwait(false);
+			if (restart) throw new VpnException(VpnErrorCode.CoreStartFailed, "Windows needs a restart to finish preparing the OpenVPN driver.");
+			cancellationToken.ThrowIfCancellationRequested();
+		}
 		string executable = AppPaths.OpenVpnExecutable;
 		if (!File.Exists(executable)) throw new VpnException(VpnErrorCode.CoreBinaryMissing, "OpenVPN Community is not installed. Install the free OpenVPN Community client, then reconnect.");
 		string profile = server.Transport.TryGetValue("profile", out string? savedProfile) && !string.IsNullOrWhiteSpace(savedProfile) ? savedProfile : Nexora.Core.Parsing.ClientConfigExporter.Build(server);
@@ -441,6 +448,8 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		string configPath = Path.Combine(AppPaths.DataDirectory, $"openvpn-{sessionId}.generated.ovpn");
 		string managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 		if (!OpenVpnProfileParser.TryPrepareRuntimeProfile(profile, server.Credential, authPath, managementAuthPath, managementPassword, managementPort, out string runtimeProfile, out string authContents, out string error)) throw new VpnException(VpnErrorCode.InvalidConfiguration, error);
+		// The prerequisite installs TAP explicitly; do not depend on optional DCO availability.
+		runtimeProfile += Environment.NewLine + "windows-driver tap-windows6" + Environment.NewLine + "disable-dco" + Environment.NewLine;
 		if (authContents.Length > 0)
 		{
 			_openVpnAuthPath = authPath;
@@ -457,6 +466,13 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		startInfo.ArgumentList.Add("--config");
 		startInfo.ArgumentList.Add(configPath);
 		Process process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+		var initialized = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		DataReceivedEventHandler ready = (_, args) =>
+		{
+			if (args.Data?.Contains("Initialization Sequence Completed", StringComparison.Ordinal) == true) initialized.TrySetResult(true);
+		};
+		process.OutputDataReceived += ready;
+		process.ErrorDataReceived += ready;
 		process.OutputDataReceived += OnCoreOutput;
 		process.ErrorDataReceived += OnCoreOutput;
 		process.Exited += OnProcessExited;
@@ -466,7 +482,19 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		if (_job is not null && !_job.Assign(process.Handle)) _logger.Log(LogLevel.Warning, "The OpenVPN process could not be placed in the cleanup job.");
 		process.BeginOutputReadLine();
 		process.BeginErrorReadLine();
-		await WaitForTunAdapterAsync(process, options, before, cancellationToken).ConfigureAwait(false);
+		try
+		{
+			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			timeout.CancelAfter(options.StartupTimeout + TimeSpan.FromSeconds(30));
+			while (!initialized.Task.IsCompleted)
+			{
+				if (process.HasExited) throw new VpnException(VpnErrorCode.CoreStartFailed, DescribeAdapterFailure());
+				await Task.Delay(100, timeout.Token).ConfigureAwait(false);
+			}
+		}
+		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+		{ throw new VpnException(VpnErrorCode.ConnectionTimeout, "OpenVPN did not complete authentication and tunnel initialization in time."); }
+		finally { process.OutputDataReceived -= ready; process.ErrorDataReceived -= ready; }
 		_logger.Log(LogLevel.Information, $"OpenVPN client is running as PID {process.Id} for {server}.");
 	}
 
@@ -706,15 +734,17 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				using StreamWriter writer = new StreamWriter(stream, Encoding.ASCII, 1024, leaveOpen: true) { AutoFlush = true };
 				using CancellationTokenSource protocolTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 				protocolTimeout.CancelAfter(TimeSpan.FromSeconds(3));
-				bool passwordPrompt = false;
-				while (!protocolTimeout.IsCancellationRequested)
+				// The management password prompt has no terminating newline. Its reply
+				// is the password itself, before the command protocol is available.
+				var prompt = new StringBuilder();
+				char[] character = new char[1];
+				while (prompt.Length < 1024 && !prompt.ToString().Contains("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
 				{
-					string? line = await reader.ReadLineAsync(protocolTimeout.Token).ConfigureAwait(false);
-					if (line is null) break;
-					if (line.Contains("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase)) { passwordPrompt = true; break; }
+					if (await reader.ReadAsync(character.AsMemory(), protocolTimeout.Token).ConfigureAwait(false) == 0) break;
+					prompt.Append(character[0]);
 				}
-				if (!passwordPrompt || string.IsNullOrWhiteSpace(_openVpnManagementPassword)) throw new IOException("OpenVPN did not request the expected protected management password.");
-				await writer.WriteLineAsync("password \"" + _openVpnManagementPassword + "\"").ConfigureAwait(false);
+				if (!prompt.ToString().Contains("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(_openVpnManagementPassword)) throw new IOException("OpenVPN did not request the expected protected management password.");
+				await writer.WriteLineAsync(_openVpnManagementPassword).ConfigureAwait(false);
 				bool authenticated = false;
 				while (!protocolTimeout.IsCancellationRequested)
 				{

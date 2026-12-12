@@ -21,6 +21,9 @@ jobs:
       - name: Fetch pinned cores
         shell: pwsh
         run: ./eng/fetch-cores.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Fetch verified OpenVPN client and driver installers
+        shell: pwsh
+        run: ./eng/fetch-openvpn.ps1
       - name: Enforce installer-only public release policy
         run: python Tests/ReleasePublicationPolicyChecks.py
       - name: Fetch and build pinned DNSTT client
@@ -47,6 +50,9 @@ jobs:
           dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --ping-workflow-check-en "$env:RUNNER_TEMP/nexora-ping-en"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --reported-bugs-check "$env:RUNNER_TEMP/nexora-editor-ip"
+      - name: Verify live language changes, persisted ping and native profile import
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --presentation-file-check "$env:RUNNER_TEMP/nexora-presentation-files"
       - name: Create setup without installing
         shell: pwsh
         run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}

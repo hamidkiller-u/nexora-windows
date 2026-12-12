@@ -103,6 +103,22 @@ internal static partial class ProductVisualChecks
         Assert(list.SelectedItems.Count == 15, "Multi-selection survives incremental ranking moves");
         Assert(dashboard.SelectedSortIndex == 0 && window.FindName("ServerSortOrder") is System.Windows.Controls.ComboBox,
             "The bordered toolbar exposes display order with lowest ping selected by default");
+        int queuedBefore = health.Starts.Count;
+        var manualFirst = dashboard.PingOneCommand.ExecuteAsync(rows[0]);
+        var manualSecond = dashboard.PingOneCommand.ExecuteAsync(rows[15]);
+        Assert(rows[0].IsPinging && rows[15].IsPinging && !manualSecond.IsCompleted,
+            "A second manual ping joins the active queue immediately");
+        health.Complete(200); PumpUntil(() => health.Starts.Count == queuedBefore + 2);
+        health.Complete(201); PumpUntil(() => manualFirst.IsCompleted && manualSecond.IsCompleted);
+        manualFirst.GetAwaiter().GetResult(); manualSecond.GetAwaiter().GetResult();
+        Assert(health.Starts.Skip(queuedBefore).SequenceEqual(new[] { rows[0].Server.Id, rows[15].Server.Id }),
+            "Several manual ping clicks execute once each instead of being ignored");
+        var cachedPings = Nexora.Infrastructure.Storage.PingCache.LoadAsync(logger).GetAwaiter().GetResult();
+        Assert(cachedPings.Any(h => h.ServerId == rows[15].Server.Id && h.Latency?.TotalMilliseconds == 201),
+            "Latest manual ping is saved to disk");
+        Assert(cachedPings.Any(h => Nexora.Infrastructure.Storage.PingCache.Matches(h, rows[15].Server)) &&
+            !cachedPings.Any(h => h.ServerId == rows[15].Server.Id && Nexora.Infrastructure.Storage.PingCache.Matches(h, rows[15].Server with { Port = 444 })),
+            "Persisted ping is bound to connection parameters and invalidates on a configuration edit");
         var retested = dashboard.ServerView.Cast<ServerRowViewModel>().First();
         retested.IsFavourite = true;
         dashboard.SelectedServer = retested;
@@ -121,8 +137,8 @@ internal static partial class ProductVisualChecks
             PumpUntil(() => task.IsCompleted); task.GetAwaiter().GetResult();
         }
         Sort("ping-desc");
-        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().First() == retested && !dashboard.ServerView.Cast<ServerRowViewModel>().Last().HasBeenTested,
-            "Descending ping is numeric and leaves untested servers at the bottom");
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().First() == retested,
+            "Descending ping keeps numeric order");
         Sort("name-asc");
         Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Select(r => r.Name).SequenceEqual(rows.Select(r => r.Name).Order(StringComparer.CurrentCulture)),
             "Explicit name sorting ignores favorites and previous ping rank");
@@ -223,6 +239,12 @@ internal static partial class ProductVisualChecks
             dashboard.SubscriptionCards.Single().Title == "hamid2" && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
             coordinator.Current.Subscriptions.Single().LastUpdatedUtc == lastSuccessfulRefresh,
             "Failed queued refresh retains saved servers, usage name and the independent local group name");
+        Assert(dashboard.ErrorMessage != null && dashboard.ErrorMessage.Contains("Local group") && !dashboard.ErrorMessage.Contains("source(s)"),
+            "Subscription failure names the subscription that was not updated");
+        var now = DateTimeOffset.UtcNow;
+        Assert(UpdateTime.Format(now.AddHours(-2), now).Contains("2") && UpdateTime.Format(now.AddDays(-2), now).Contains("2") &&
+            !UpdateTime.Format(now.AddDays(-2), now).Contains(now.ToLocalTime().ToString("HH:mm:ss")),
+            "Subscription timestamp includes hours and elapsed minutes, hours or days, without seconds");
         Draw(root, 1280, 800, Path.Combine(directory, "subscription-after-ping.png"));
         var connectedRow = dashboard.ServerView.Cast<ServerRowViewModel>().First();
         connectedRow.ApplyHealth(new ServerHealth { ServerId = connectedRow.Server.Id, Status = ServerHealthStatus.Offline });

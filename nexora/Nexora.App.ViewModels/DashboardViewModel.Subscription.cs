@@ -22,7 +22,9 @@ public sealed partial class DashboardViewModel
             LastCheckedUtc = checkedAt, LastSuccessUtc = checkedAt,
             Status = latency.TotalMilliseconds > 2500 ? ServerHealthStatus.Degraded :
                 latency.TotalMilliseconds > 800 ? ServerHealthStatus.Warning : ServerHealthStatus.Healthy };
+        health = health with { ConfigurationHash = Nexora.Infrastructure.Storage.PingCache.ConfigurationHash(server) };
         _healthByServerId[server.Id] = health;
+        _ = Nexora.Infrastructure.Storage.PingCache.SaveAsync(_healthByServerId.Values.ToArray(), _logger);
         foreach (var row in _allRows.Where(r => r.Server.Id == server.Id && !r.IsPinging)) row.ApplyHealth(health);
     }
 
@@ -68,21 +70,39 @@ public sealed partial class DashboardViewModel
         await RunPingRowsAsync(rows);
     }
 
-    private async Task RunPingRowsAsync(ServerRowViewModel[] rows)
+    private readonly System.Collections.Generic.Queue<ServerRowViewModel> _pendingPings = new();
+    private readonly System.Collections.Generic.HashSet<string> _queuedPingIds = new(StringComparer.Ordinal);
+    private Task _pingRunTask = Task.CompletedTask;
+    private int _pingTotal, _pingCompleted;
+    private Task RunPingRowsAsync(ServerRowViewModel[] rows)
     {
-        if (_disposed || IsRefreshing || IsUpdatingSubscriptions || !await _subscriptionLoadGate.WaitAsync(0)) return;
+        if (_disposed || IsUpdatingSubscriptions) return Task.CompletedTask;
+        if (IsRefreshing)
+        {
+            EnqueuePings(rows);
+            return _pingRunTask;
+        }
+        if (!_subscriptionLoadGate.Wait(0)) return Task.CompletedTask;
+        _queuedPingIds.Clear(); _pendingPings.Clear(); _pingTotal = _pingCompleted = 0;
         _refreshCts?.Dispose(); _refreshCts = new CancellationTokenSource();
-        var token = _refreshCts.Token;
         IsRefreshing = true; IsBusy = true; ErrorMessage = null;
-        int completed = 0;
-        BusyMessage = Strings.Format("Ping.Progress", 0, rows.Length);
+        EnqueuePings(rows);
+        return _pingRunTask = ProcessPingQueueAsync(_refreshCts.Token);
+    }
+    private void EnqueuePings(ServerRowViewModel[] rows)
+    {
+        foreach (var row in rows.Where(r => r.IsLocation))
+            if (_queuedPingIds.Add(row.Server.Id))
+            { _pendingPings.Enqueue(row); row.IsPinging = true; _pingTotal++; }
+        BusyMessage = Strings.Format("Ping.Progress", _pingCompleted, _pingTotal);
+    }
+    private async Task ProcessPingQueueAsync(CancellationToken token)
+    {
         try
         {
-            foreach (var row in rows) row.IsPinging = true;
-            foreach (var row in rows)
+            while (_pendingPings.TryDequeue(out var row))
             {
                 token.ThrowIfCancellationRequested();
-                row.IsPinging = true;
                 ServerHealth result;
                 try
                 {
@@ -98,20 +118,34 @@ public sealed partial class DashboardViewModel
                         PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = ex.GetType().Name };
                 }
                 token.ThrowIfCancellationRequested();
-                _healthByServerId[result.ServerId] = result;
+                result = result with { ConfigurationHash = Nexora.Infrastructure.Storage.PingCache.ConfigurationHash(row.Server) };
+                _healthByServerId[row.Server.Id] = result;
                 row.ApplyHealth(result); row.IsPinging = false;
-                BusyMessage = Strings.Format("Ping.Progress", ++completed, rows.Length);
+                BusyMessage = Strings.Format("Ping.Progress", ++_pingCompleted, _pingTotal);
                 ApplyFilter();
+                await Nexora.Infrastructure.Storage.PingCache.SaveAsync(_healthByServerId.Values.ToArray(), _logger);
             }
-            LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss"));
+            LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm"));
         }
-        catch (OperationCanceledException) { LastRefreshText = Strings.Format("Ping.Canceled", completed, rows.Length); }
+        catch (OperationCanceledException) { LastRefreshText = Strings.Format("Ping.Canceled", _pingCompleted, _pingTotal); }
         catch (Exception ex) { _logger.Log(Nexora.Core.Abstractions.LogLevel.Warning, "Latency test failed.", ex); ErrorMessage = Strings.Get("Ping.Failed"); }
         finally
         {
-            foreach (var row in rows) row.IsPinging = false;
+            foreach (var row in _allRows.Where(r => _queuedPingIds.Contains(r.Server.Id))) row.IsPinging = false;
+            _pendingPings.Clear(); _queuedPingIds.Clear();
             IsRefreshing = false; IsBusy = false; BusyMessage = "";
             _subscriptionLoadGate.Release();
         }
+    }
+    private string SubscriptionFailures(System.Collections.Generic.IEnumerable<string> ids) => string.Join(Environment.NewLine,
+        ids.Distinct().Select(id => Strings.Format("Subs.RefreshFailedName",
+            _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == id)?.Name ?? Strings.Get("Subs.DefaultName"))));
+    private void UpdateSubscriptionTimestamp()
+    {
+        var sources = _settingsCoordinator.Current.Subscriptions.Where(s => s.IsEnabled && s.Kind == SubscriptionKind.Url &&
+            (SelectedSourceId == null || s.Id == SelectedSourceId)).ToArray();
+        var latest = sources.Select(s => s.LastUpdatedUtc).Max();
+        if (!IsRefreshing && latest is { } time)
+            LastRefreshText = Strings.Format("Subs.LastUpdated", UpdateTime.Format(time, DateTimeOffset.UtcNow));
     }
 }

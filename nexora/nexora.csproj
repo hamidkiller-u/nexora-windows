@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>nexora</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
@@ -597,6 +597,7 @@
     <CoreAssetsRoot Condition="'$(RuntimeIdentifier)' == 'win-x86'">..\assets\x86</CoreAssetsRoot>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="..\assets\openvpn\*.msi" Link="prerequisites\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="..\config\branding.json" Link="config\branding.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\licenses\**\*" Link="licenses\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

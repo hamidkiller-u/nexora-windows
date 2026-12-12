@@ -1,3 +1,15 @@
+## 0.9.23 — 2026-12-12
+
+- Bundle verified official OpenVPN Community installers and prepare the client/TAP driver automatically during setup or the first OpenVPN connection.
+- Correct protected OpenVPN management authentication and shutdown; verify real TLS, tunnel packet transfer and session credential cleanup locally.
+
+- Confirm language and name translation changes in place without closing the window or reconnecting.
+- Queue multiple manual ping requests and atomically retain the latest results across launches, tied to connection parameters.
+- Read and parse saved configurations away from the UI thread; render the main window before online update checks.
+- Accept Explorer file drops into the elevated client through the native shell drop path; import WireGuard and OpenVPN as manual profiles.
+- Show the subscription update clock without seconds, with elapsed minutes, hours or days; name subscriptions that failed to update.
+- Verify live English display with and without name translation and real local VLESS, VMess, Reality, TUIC and Hysteria2 traffic.
+
 ## 0.9.22 — 2026-12-11
 
 - Relaunch the application in a normal window after both small and full updates, using the installation folder as the working directory.

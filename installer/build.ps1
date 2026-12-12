@@ -1,4 +1,4 @@
-﻿param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
+param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
 # Builds Nexora-Setup.exe (single-file installer, .NET Framework 4.x, no SDK required).
 # Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 $ErrorActionPreference = 'Stop'
@@ -29,7 +29,8 @@ if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir -Forc
 $fx = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $sources = @(
     (Join-Path $installer 'src\Setup.cs'),
-    (Join-Path $installer 'src\Uninstall.cs')
+    (Join-Path $installer 'src\Uninstall.cs'),
+    (Join-Path $root 'shared\OpenVpnPrerequisite.cs')
 )
 foreach ($s in $sources) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
 

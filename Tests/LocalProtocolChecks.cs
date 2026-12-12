@@ -3,12 +3,16 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nexora.Core.Abstractions;
+using Nexora.App.Localization;
+using Nexora.App.ViewModels;
 using Nexora.Core.Configuration;
 using Nexora.Core.Models;
 using Nexora.Core.Parsing;
@@ -20,7 +24,7 @@ internal static class LocalProtocolChecks
 {
     internal static async Task Run(Action<bool, string> check)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(100));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(150));
         var origin = new TcpListener(IPAddress.Loopback, 0);
         origin.Start();
         int originPort = ((IPEndPoint)origin.LocalEndpoint).Port;
@@ -47,24 +51,43 @@ internal static class LocalProtocolChecks
         using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
         await File.WriteAllTextAsync(certFile, cert.ExportCertificatePem());
         await File.WriteAllTextAsync(keyFile, rsa.ExportPkcs8PrivateKeyPem());
+        int tlsPort = FreePort();
+        var generate = new ProcessStartInfo(AppPaths.CoreExecutable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        generate.ArgumentList.Add("generate"); generate.ArgumentList.Add("reality-keypair");
+        using var keygen = Process.Start(generate)!;
+        string keys = await keygen.StandardOutput.ReadToEndAsync(); await keygen.WaitForExitAsync();
+        string privateKey = keys.Split('\n').First(l => l.StartsWith("PrivateKey:")).Split(':')[1].Trim();
+        string publicKey = keys.Split('\n').First(l => l.StartsWith("PublicKey:")).Split(':')[1].Trim();
         try
         {
-            foreach (string protocol in new[] { "trojan", "vmess", "vless", "hysteria2", "tuic" })
+            foreach (string protocol in new[] { "trojan", "vmess", "vless", "hysteria2", "tuic", "vless-reality" })
             {
                 int serverPort = FreePort();
                 const string uuid = "22222222-2222-4222-8222-222222222222";
                 JsonNode users = protocol is "trojan" or "hysteria2"
                     ? new JsonArray(new JsonObject { ["password"] = "SyntheticMiXeD+Password" })
                     : new JsonArray(new JsonObject { ["uuid"] = uuid, ["password"] = "SyntheticMiXeD+Password" });
-                var inbound = new JsonObject { ["listen"] = "127.0.0.1", ["listen_port"] = serverPort, ["type"] = protocol,
+                var inbound = new JsonObject { ["listen"] = "127.0.0.1", ["listen_port"] = serverPort, ["type"] = protocol == "vless-reality" ? "vless" : protocol,
                     ["users"] = users,
                     ["tls"] = new JsonObject { ["enabled"] = true, ["certificate_path"] = certFile, ["key_path"] = keyFile } };
                 if (protocol != "tuic" && protocol != "hysteria2" && protocol != "trojan") users[0]!.AsObject().Remove("password");
                 if (protocol is "tuic" or "hysteria2") inbound["tls"]!["alpn"] = new JsonArray("h3");
+                if (protocol == "vless-reality") {
+                    users[0]!.AsObject().Remove("password");
+                    inbound["tls"] = new JsonObject { ["enabled"] = true, ["server_name"] = "localhost",
+                        ["reality"] = new JsonObject { ["enabled"] = true, ["private_key"] = privateKey,
+                            ["short_id"] = new JsonArray("abcd1234"),
+                            ["handshake"] = new JsonObject { ["server"] = "127.0.0.1", ["server_port"] = tlsPort } } };
+                }
                 var serverConfig = new JsonObject { ["log"] = new JsonObject { ["level"] = "debug" },
                     ["inbounds"] = new JsonArray(inbound),
                     ["route"] = new JsonObject { ["rules"] = new JsonArray(new JsonObject { ["action"] = "route-options", ["override_address"] = "127.0.0.1", ["override_port"] = originPort }) },
                     ["outbounds"] = new JsonArray(new JsonObject { ["type"] = "direct" }) };
+                if (protocol == "vless-reality") serverConfig["inbounds"]!.AsArray().Add(new JsonObject {
+                    ["type"] = "http", ["listen"] = "127.0.0.1", ["listen_port"] = tlsPort,
+                    ["tls"] = new JsonObject { ["enabled"] = true, ["certificate_path"] = certFile, ["key_path"] = keyFile,
+                        ["alpn"] = new JsonArray("h2", "http/1.1") }
+                });
                 string file = Path.Combine(AppPaths.DataDirectory, "local-" + protocol + "-server.json");
                 await File.WriteAllTextAsync(file, serverConfig.ToJsonString());
                 var start = new ProcessStartInfo(AppPaths.CoreExecutable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
@@ -80,21 +103,29 @@ internal static class LocalProtocolChecks
                         "hysteria2" => $"hysteria2://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&insecure=1&alpn=h3#local-hys2",
                         "tuic" => $"tuic://{uuid}:SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&insecure=1&alpn=h3#local-tuic",
                         "trojan" => $"trojan://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&allowInsecure=1#local-trojan",
+                        "vless-reality" => $"vless://{uuid}@127.0.0.1:{serverPort}?security=reality&type=tcp&sni=localhost&fp=chrome&pbk={publicKey}&sid=abcd1234#local-reality",
                         "vless" => $"vless://{uuid}@127.0.0.1:{serverPort}?security=tls&type=tcp&sni=localhost&fp=unsafe&allowInsecure=1#local-vless",
                         _ => "vmess://" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { v="2",ps="local-vmess",add="127.0.0.1",port=serverPort,id=uuid,aid=0,net="tcp",tls="tls",sni="localhost" }))) };
                     check(ShareLinkParser.TryParse(link, out var target, out _), "Local fixture parses: " + protocol);
+                    Strings.Use(AppLanguage.English);
+                    foreach (bool translate in new[] { false, true })
                     foreach (bool useXray in protocol is "tuic" or "hysteria2" ? new[] { false } : new[] { false, true })
                     {
                         var options = new VpnOptions { Mode = TunnelMode.SystemProxy, SocksPort = FreePort(), HttpPort = FreePort(), StatsPort = FreePort(),
                             AllowInsecure = protocol == "vmess" && !useXray, FragmentTls = useXray, StartupTimeout = TimeSpan.FromSeconds(6) };
                         var transport = new Dictionary<string,string>(target!.Transport, StringComparer.OrdinalIgnoreCase);
                         if (useXray) { transport.Remove("allowInsecure"); transport["pcs"] = cert.GetCertHashString(HashAlgorithmName.SHA256); }
-                        var clientTarget = target with { Transport = transport };
+                        ServerRowViewModel.Translate = translate;
+                        var row = new ServerRowViewModel(target with { Name = "آلمان جدید" });
+                        row.RefreshLanguage();
+                        check(row.Server.Host == target.Host && row.Server.Credential == target.Credential && row.Server.Transport == target.Transport,
+                            "English translation " + translate + " preserves connection fields: " + protocol);
+                        var clientTarget = row.Server with { Transport = transport };
                         await using var engine = new SingBoxEngine(new Logger());
                         await engine.StartAsync(clientTarget, options, stop.Token);
                         using var http = new HttpClient(new HttpClientHandler { UseProxy = true, Proxy = new WebProxy("http://127.0.0.1:" + options.HttpPort), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) };
                         string body = await http.GetStringAsync("http://93.184.216.34/nexora-local-proof", stop.Token);
-                        check(body == "nexora-protocol-proof", "Real " + protocol + " TLS handshake and HTTP traffic pass via " + (useXray ? "Xray" : "sing-box") + " using loopback servers");
+                        check(body == "nexora-protocol-proof", "Real " + protocol + " TLS handshake and HTTP traffic pass via " + Nexora.Core.Vpn.CoreSelector.SelectFor(clientTarget, options).ToString() + " in English, translation=" + translate + " using loopback servers");
                         await engine.StopAsync(default);
                     }
                 }

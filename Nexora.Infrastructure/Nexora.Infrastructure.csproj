@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>Nexora.Infrastructure</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
@@ -15,6 +15,7 @@
   </PropertyGroup>
   <PropertyGroup />
   <ItemGroup>
+    <Compile Include="../shared/OpenVpnPrerequisite.cs" Link="Dependencies/OpenVpnPrerequisite.cs" />
     <EmbeddedResource Include="Nexora.Infrastructure.Update/ApplyPatch.ps1" LogicalName="Nexora.Update.ApplyPatch.ps1" />
   </ItemGroup>
   <ItemGroup>

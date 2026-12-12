@@ -225,13 +225,15 @@ public partial class App : Application
 		};
         _releaseCheckTimer.Tick += async (_, _) => await CheckForUpdateAsync();
         _releaseCheckTimer.Start();
-		_ = CheckForUpdateAsync();
+
 		window.Closed += (object? _, EventArgs _) =>
 		{
 			Shutdown();
 		};
-		window.Show();
-		await viewModel.InitialiseAsync();
+        window.Show();
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        await viewModel.InitialiseAsync();
+        _ = CheckForUpdateAsync();
 	}
 
 	

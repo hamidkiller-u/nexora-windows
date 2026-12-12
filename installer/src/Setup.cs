@@ -132,7 +132,7 @@ namespace NexoraSetup
         public const string AppName = "Nexora";
         public const string ExeName = "nexora.exe";
         public const string PayloadResource = "payload.zip";
-        public const string AppVersion = "0.9.22";
+        public const string AppVersion = "0.9.23";
         public const string Publisher = "Nexora";
 
         public static string AppDir(Options o) { return Path.Combine(o.Dir, "app"); }
@@ -162,6 +162,8 @@ namespace NexoraSetup
                 int files = ExtractInto(staged, report);
                 ValidatePayload(staged);
                 Log.Write("extracted entries: " + files);
+                bool restartRequired = Nexora.Dependencies.OpenVpnPrerequisite.EnsureInstalled(staged, message => Report(report, 92, message));
+                if (restartRequired) throw new IOException("Windows requires a restart to finish preparing the OpenVPN driver. Restart Windows, then run Nexora setup again.");
                 Report(report, 93, "Closing running instances and applying update");
                 KillRunning(o);
                 ReplaceApp(AppDir(o), staged, backup);
@@ -225,6 +227,8 @@ namespace NexoraSetup
             foreach (string name in new[] { "nexora.exe", "nexora.dll", "Nexora.Core.dll", "Nexora.Infrastructure.dll", "hostfxr.dll", "coreclr.dll", "config/branding.json", "singbox/sing-box.exe", "xray/xray.exe", "dnstt/dnstt-client.exe" })
                 if (!File.Exists(Path.Combine(target, name.Replace('/', Path.DirectorySeparatorChar))))
                     throw new InvalidDataException("Incomplete application payload: " + name);
+            Nexora.Dependencies.OpenVpnPrerequisite.VerifyPackage(Path.Combine(target,"prerequisites","OpenVPN-2.7.10-I001-amd64.msi"),"77b20c83628280422ca04d8979ff61e5871592283231b258eec63afd1e8f3bc3");
+            Nexora.Dependencies.OpenVpnPrerequisite.VerifyPackage(Path.Combine(target,"prerequisites","OpenVPN-2.7.10-I001-x86.msi"),"9cd953ebae5358b5c5f2b19bf5aaedfd369a96da0861e5b472310e0ca43e9b2f");
             foreach (string name in new[] { "nexora.dll", "Nexora.Core.dll", "Nexora.Infrastructure.dll" })
                 if (FileVersionInfo.GetVersionInfo(Path.Combine(target, name)).ProductVersion != AppVersion)
                     throw new InvalidDataException("Application payload version mismatch: " + name);

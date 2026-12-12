@@ -1,10 +1,10 @@
-> آخرین آپدیت داخل برنامه: ۰.۹.۲۲. نصب‌کنندهٔ اولیه ۰.۹.۱۸ است و با بستهٔ کوچک ارتقا می‌یابد.
+> نسخهٔ ویندوز ۰.۹.۲۳: نصب‌کنندهٔ کامل و آپدیت داخل برنامه، همراه پیش‌نیازهای OpenVPN.
 
 <div dir="rtl">
 
 # نکسورا برای ویندوز
 
-مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۲** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
+مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۳** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
 
 [دانلود از سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [انتشارها](https://github.com/hamidkiller-u/nexora-windows/releases) · [English](README_en.md)
 
@@ -12,10 +12,10 @@
 
 | سیستم شما | فایل نصب |
 |---|---|
-| ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x64.exe) |
-| ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.18/Nexora-Setup-0.9.18-x86.exe) |
+| ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x64.exe) |
+| ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x86.exe) |
 
-[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.22.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
+[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.23.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
 
 ## قابلیت‌ها
 
@@ -34,7 +34,7 @@
 
 ۱. نصب‌کنندهٔ مناسب ویندوزت را اجرا کن. ۲. کانفیگ یا اشتراک خودت را وارد کن. ۳. سرور را انتخاب کن و «اتصال» را بزن.
 
-نکسورا کلاینت است و اشتراک یا سرور شخصی همراه ندارد. فایل WireGuard باید یک Interface و یک Peer داشته باشد؛ چند Peer و اسکریپت‌های مسیریابی پشتیبانی نمی‌شوند. OpenVPN به نصب جداگانهٔ OpenVPN Community و درایور تونل نیاز دارد و در حالت تونل کل سیستم کار می‌کند.
+نکسورا کلاینت است و اشتراک یا سرور شخصی همراه ندارد. فایل WireGuard باید یک Interface و یک Peer داشته باشد؛ چند Peer و اسکریپت‌های مسیریابی پشتیبانی نمی‌شوند. نصب نکسورا، OpenVPN Community و درایور TAP را هم آماده می‌کند؛ نسخه‌های بروزشده در اولین اتصال OpenVPN این وابستگی را نصب می‌کنند. اتصال OpenVPN در حالت تونل کل سیستم انجام می‌شود.
 
 [پروتکل‌ها](docs/PROTOCOLS.md) · [تغییرات](CHANGELOG.md) · [راهنمای ساخت](docs/BUILD.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-windows/issues/new) · [تماشای معرفی](https://hamidgogoli.ir/?lang=fa#windows)
 

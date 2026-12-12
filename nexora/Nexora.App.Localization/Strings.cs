@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -1651,7 +1651,21 @@ public sealed class Strings : INotifyPropertyChanged
 	};
 
 	static Strings()
-	{
+    {
+        English["Language.ConfirmTitle"] = "Apply change?";
+        Persian["Language.ConfirmTitle"] = "تأیید تغییر";
+        English["Language.ConfirmBody"] = "Apply the selected language now?";
+        Persian["Language.ConfirmBody"] = "زبان انتخاب‌شده اعمال شود؟";
+        English["Translation.EnableConfirm"] = "Display configuration names translated?";
+        Persian["Translation.EnableConfirm"] = "نام کانفیگ‌ها با ترجمه نمایش داده شود؟";
+        English["Translation.DisableConfirm"] = "Display configurations without translating their names?";
+        Persian["Translation.DisableConfirm"] = "آیا کانفیگ‌ها بدون ترجمه نمایش داده شود؟";
+        English["Time.Now"] = "just now"; Persian["Time.Now"] = "همین الان";
+        English["Time.Minutes"] = "{0} minutes ago"; Persian["Time.Minutes"] = "{0} دقیقه پیش";
+        English["Time.Hours"] = "{0} hours ago"; Persian["Time.Hours"] = "{0} ساعت پیش";
+        English["Time.Days"] = "{0} days ago"; Persian["Time.Days"] = "{0} روز پیش";
+        English["Subs.RefreshFailedName"] = "This subscription was not updated: {0}";
+        Persian["Subs.RefreshFailedName"] = "این ساب بروزرسانی نشده: {0}";
         English["Subs.RefreshPartial"] = "{0} source(s) could not refresh. Previously saved configurations were kept.";
         Persian["Subs.RefreshPartial"] = "به‌روزرسانی {0} منبع انجام نشد؛ کانفیگ‌های ذخیره‌شده حفظ شدند.";
 

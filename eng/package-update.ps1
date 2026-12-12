@@ -47,7 +47,7 @@ $after = @{}
 $changed = @()
 foreach ($f in $files) {
     $after[$f.path] = $f
-    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll')) { continue }
+    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll','THIRD_PARTY_NOTICES.md') -and !$f.path.StartsWith('prerequisites/') -and !$f.path.StartsWith('licenses/openvpn/')) { continue }
     $old = $before[$f.path]
     if (!$old -or $old.sha256 -ne $f.sha256 -or @($known[$f.path] | Where-Object { $_ -ne $f.sha256 }).Count -gt 0) {
         $hashes = @(); if($old){$hashes=@(@($known[$f.path]) + @($f.sha256) | Select-Object -Unique)}
@@ -55,7 +55,7 @@ foreach ($f in $files) {
     }
 }
 foreach ($f in $baseline.files) {
-    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll')) { continue }
+    if ($ManagedOnly -and $f.path -notin @('nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll','THIRD_PARTY_NOTICES.md') -and !$f.path.StartsWith('prerequisites/') -and !$f.path.StartsWith('licenses/openvpn/')) { continue }
     if (!$after.ContainsKey($f.path)) { $changed += [ordered]@{path=$f.path;sha256='';size=0;previousHashes=@($known[$f.path]);delete=$true} }
 }
 if ($changed.Count -eq 0) { Write-Output 'No changed application files.'; return }

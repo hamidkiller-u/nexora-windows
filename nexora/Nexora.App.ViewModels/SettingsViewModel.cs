@@ -1761,18 +1761,49 @@ public sealed class SettingsViewModel : ObservableObject
 		OnPropertyChanged("ModeExplanation");
 	}
 
-    private bool _restartSaving;
-    private async Task SaveAndRestartLanguageAsync()
+    private bool _presentationSaving;
+    public Func<string, bool>? ConfirmPresentationChange { get; set; }
+    private async Task SavePresentationAsync(bool language)
     {
-        if (_restartSaving) return;
-        _restartSaving = true;
-        LanguageChangePending = true;
+        if (_loading || _presentationSaving) return;
+        _presentationSaving = true;
+        var previous = _settingsCoordinator.Current;
         try
         {
-            if (await SaveAsync()) RestartRequested?.Invoke(this, EventArgs.Empty);
+            string key = language ? "Language.ConfirmBody" : TranslateServerNames ? "Translation.EnableConfirm" : "Translation.DisableConfirm";
+            bool accepted = ConfirmPresentationChange?.Invoke(key) ?? ConfirmPresentation(key);
+            if (!accepted) { RestorePresentation(previous); return; }
+            var updated = await _settingsCoordinator.UpdateAsync(current => language
+                ? current with { Language = IsPersian ? AppLanguage.Persian : AppLanguage.English }
+                : current with { TranslateServerNames = TranslateServerNames });
+            _settings = updated;
+            var culture = new CultureInfo(updated.Language == AppLanguage.Persian ? "fa-IR" : "en-US");
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
+            Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = culture;
+            Strings.Use(updated.Language);
+            if (Application.Current != null)
+                foreach (Window window in Application.Current.Windows) Nexora.App.App.ApplyFlowDirection(window, updated.Language);
+            LanguageChangePending = false;
+            SettingsChanged?.Invoke(this, updated);
+            RaiseDerived();
         }
-        finally { _restartSaving = false; }
+        catch (SettingsPersistenceException) { RestorePresentation(previous); StatusMessage = Strings.Get("Error.SettingsSave"); }
+        finally { _presentationSaving = false; }
     }
+    private bool ConfirmPresentation(string key)
+    {
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        if (owner == null || !owner.IsVisible) return true;
+        return MessageBox.Show(owner, Strings.Get(key), Strings.Get("Language.ConfirmTitle"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    }
+    private void RestorePresentation(AppSettings previous)
+    {
+        _loading = true;
+        try { IsPersian = previous.Language == AppLanguage.Persian; TranslateServerNames = previous.TranslateServerNames; }
+        finally { _loading = false; }
+    }
+
 
 	private void Apply()
 	{
@@ -1976,7 +2007,7 @@ public sealed class SettingsViewModel : ObservableObject
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	private void OnTranslateServerNamesChanged(bool value)
 	{
-        if (!_loading) _ = SaveAndRestartLanguageAsync();
+        if (!_loading) _ = SavePresentationAsync(false);
 	}
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
@@ -2007,7 +2038,7 @@ public sealed class SettingsViewModel : ObservableObject
     private void OnIsPersianChanged(bool value)
     {
         OnPropertyChanged("IsEnglish");
-        if (!_loading) _ = SaveAndRestartLanguageAsync();
+        if (!_loading) _ = SavePresentationAsync(true);
     }
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]

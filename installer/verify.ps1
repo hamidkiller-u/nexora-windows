@@ -1,4 +1,4 @@
-﻿param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
+param([ValidateSet('x64','x86')][string]$Architecture = 'x64')
 # Read-only archive inspection. Never runs setup, installs, changes registry, or starts the client.
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -17,7 +17,7 @@ if ($null -eq $stream) { throw 'Embedded payload.zip is missing.' }
 $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read)
 try {
     $names = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
-    foreach ($required in @('nexora.exe','nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll','hostfxr.dll','coreclr.dll','config/branding.json','singbox/sing-box.exe','xray/xray.exe','dnstt/dnstt-client.exe','licenses/dnstt-COPYING.txt','licenses/go-LICENSE.txt','THIRD_PARTY_NOTICES.md')) {
+    foreach ($required in @('nexora.exe','nexora.dll','Nexora.Core.dll','Nexora.Infrastructure.dll','hostfxr.dll','coreclr.dll','config/branding.json','singbox/sing-box.exe','xray/xray.exe','dnstt/dnstt-client.exe','licenses/dnstt-COPYING.txt','licenses/go-LICENSE.txt','THIRD_PARTY_NOTICES.md','prerequisites/OpenVPN-2.7.10-I001-amd64.msi','prerequisites/OpenVPN-2.7.10-I001-x86.msi')) {
         if ($names -notcontains $required) { throw "Missing payload entry: $required" }
     }
     foreach ($entry in $zip.Entries) {

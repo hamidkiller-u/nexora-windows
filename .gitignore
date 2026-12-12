@@ -25,6 +25,7 @@ outputs/
 # Personal data and generated network settings must never be committed.
 settings.json
 servers.cache.json
+ping.cache.json
 credentials.dat
 *-backup.json
 *.generated.json
@@ -40,3 +41,5 @@ installer/payload-*.zip
 # Local Python tooling caches
 __pycache__/
 *.pyc
+
+assets/openvpn/*.msi

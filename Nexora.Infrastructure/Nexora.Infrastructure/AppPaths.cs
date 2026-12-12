@@ -63,6 +63,7 @@ public static class AppPaths
 	{
 		get
 		{
+			if (File.Exists(Nexora.Dependencies.OpenVpnPrerequisite.Executable)) return Nexora.Dependencies.OpenVpnPrerequisite.Executable;
 			string[] candidates =
 			{
 				Path.Combine(AppContext.BaseDirectory, "openvpn", "openvpn.exe"),

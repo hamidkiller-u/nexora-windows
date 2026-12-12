@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json.Nodes;
 using Nexora.App.Localization;
 using Nexora.App.Services;
@@ -23,6 +23,9 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--openvpn-connection-check") { OpenVpnConnectionChecks.Run(args[1]).GetAwaiter().GetResult(); return; }
+        if (args.Length == 3 && args[0] == "--private-language-check") { PrivateLanguageChecks.Run(args[1], args[2]).GetAwaiter().GetResult(); return; }
+        if (args.Length == 2 && args[0] == "--presentation-file-check") { ProductVisualChecks.CheckPresentationFiles(args[1]); return; }
         if (args.Length == 1 && args[0] == "--traffic-recovery-check") { TrafficRecoveryChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--automatic-update-check") { ProductVisualChecks.CheckAutomaticUpdates(args[1]); return; }
         if (args.Length == 5 && args[0] == "--live-update-download") { UpdateTransferChecks.Live(args[1],long.Parse(args[2]),args[3],args[4]).GetAwaiter().GetResult();return; }
@@ -119,6 +122,7 @@ static class Program
 
     static async Task Run()
     {
+        OpenVpnPrerequisiteChecks.Run(Check);
         SecurityHardeningChecks.Run(Check);
         ImportProtocolAuditChecks.Run(Check);
         await SubscriptionInfoChecks.Run(Check);

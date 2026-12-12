@@ -7,6 +7,8 @@ $proj    = Join-Path $root 'nexora\nexora.csproj'
 $dist    = Join-Path $root ('dist\app-' + $Architecture)
 $payload = Join-Path $PSScriptRoot ('payload-' + $Architecture + '.zip')
 
+& (Join-Path $root 'eng\fetch-openvpn.ps1')
+
 $expectedDist = [IO.Path]::GetFullPath((Join-Path $root ('dist\app-' + $Architecture)))
 if ([IO.Path]::GetFullPath($dist) -ne $expectedDist -or -not $expectedDist.StartsWith([IO.Path]::GetFullPath($root).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid publish directory.' }
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }

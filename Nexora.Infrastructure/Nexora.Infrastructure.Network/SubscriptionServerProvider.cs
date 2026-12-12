@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -188,7 +188,9 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 	}
 
 	/// <summary>Returns the configurations kept on disk so callers can show them before touching the network.</summary>
-	public async Task<IReadOnlyList<VpnServer>> GetCachedServersAsync(CancellationToken cancellationToken)
+	public Task<IReadOnlyList<VpnServer>> GetCachedServersAsync(CancellationToken cancellationToken) => Task.Run(() => ReadCachedServersAsync(cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyList<VpnServer>> ReadCachedServersAsync(CancellationToken cancellationToken)
 	{
 		IReadOnlyList<VpnServer> cached = await LoadCacheAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false) ?? Array.Empty<VpnServer>();
 		List<SubscriptionSource> enabled = Sources.Where((SubscriptionSource s) => s.IsEnabled).ToList();
