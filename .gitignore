@@ -43,3 +43,6 @@ __pycache__/
 *.pyc
 
 assets/openvpn/*.msi
+
+# Website promotional media is hosted separately from application source.
+docs/assets/
