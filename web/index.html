@@ -20,6 +20,11 @@
 </style>
 <style id="android-build213">#android-features{scroll-margin-top:100px}#android-features>p{color:#bdb5a5;line-height:1.9}.android-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.android-feature-grid article,.android-changelog{padding:22px;border:1px solid #a77b343d;border-radius:18px;background:#171611}.android-feature-grid h3{font-size:19px;color:#ffc458;line-height:1.8}.android-feature-grid p,.android-changelog p{font-size:15px;line-height:1.9;color:#c7c1b6}.android-changelog{margin-top:20px}.android-changelog summary{cursor:pointer;line-height:1.9}.android-changelog a{color:#ffc458}@media(max-width:800px){.android-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.android-feature-grid{grid-template-columns:1fr}}
 </style>
+<style id="android-download-card-layout">
+#android-download .android-compatibility{font-size:14px;line-height:1.9}
+#android-download .android-compatibility strong{font-size:16px;font-weight:600;color:var(--text,#f3eee4)}
+#android-download .android-github{margin-top:12px}
+</style>
 </head>
   <body>
     <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -405,12 +410,10 @@
  <article><h3 data-i18n="afSyncTitle">QR Sync و اطلاعات ساب</h3><p data-i18n="afSync">انتقال انتخابی بین نسخه‌های سازگار؛ نمایش مصرف و انقضا در صورت ارسال ارائه‌دهنده.</p></article>
  <article><h3 data-i18n="afStyleTitle">۱۱ تم و کنترل اتصال</h3><p data-i18n="afStyle">فارسی و انگلیسی، روشن و تیره؛ اتصال و قطع با ویجت و اعلان و نمایش آمار ترافیک.</p></article>
  </div>
- <details class="android-changelog"><summary data-i18n="androidChangesTitle">تغییرات ۲.۵.۳ و وضعیت بررسی‌ها</summary><p data-i18n="androidChanges">اصلاح تشخیص HTTPS، فایل چندپروتکلی، WireGuard، نام‌های خالی، DNS روی TCP و قطع‌و‌وصل ویجت. ۱۰۵ تست واحد، ۲۲۶ بررسی رابط، ۵۷ بررسی ساب/فایل و ۱۱۶ بررسی TUN موفق؛ اجرای Xray داخل اندروید روی ARM و گوشی واقعی هنوز تأیید نشده است.</p><a href="https://github.com/hamidkiller-u/nexora-android/blob/v2.5.3-build213/docs/PROTOCOLS.md" data-i18n="androidProtocolStatus">وضعیت دقیق پروتکل‌ها ↗</a></details>
  </section>
 <section class="teaser-section wrap section" id="teaser">
-        <div><span class="overline">ANDROID / 2.5.3</span><h2 data-i18n="teaserTitle">آشنایی با Nexora</h2>
-        <p data-i18n="teaserBody">نمای واقعی برنامه: ورود ساب و فایل، ویرایش کانفیگ، QR Sync، انتخاب برنامه‌ها، DNS و تم‌ها؛ ۵۰ ثانیه با داده‌های نمایشی.</p>
-        <a class="text-link" href="downloads/Nexora-2.5.1-build210-source.zip" data-i18n="sourceDownload">دریافت سورس برنامه و منابع GPL ↙</a></div>
+        <div><span class="overline">ANDROID / 2.5.6</span><h2 data-i18n="teaserTitle">آشنایی با Nexora</h2>
+        <p data-i18n="teaserBody">نمای واقعی برنامه: ورود ساب و فایل، ویرایش کانفیگ، QR Sync، انتخاب برنامه‌ها، DNS و تم‌ها؛ ۵۰ ثانیه با داده‌های نمایشی.</p></div>
         <video controls playsinline preload="none" poster="/media/android-poster-build213.jpg" aria-label="Nexora introduction">
           <source src="/media/android-features-build213.mp4" type="video/mp4" />
         </video>
@@ -424,9 +427,9 @@
         </div>
         <div class="windows-cinema">
           <div class="cinema-top"><span class="signal-dot"></span><span>NEXORA / WINDOWS</span><span class="cinema-length">00:45</span></div>
-          <video id="windows-teaser" controls playsinline preload="none" poster="/media/windows-poster.jpg?v=intro0924" aria-label="Nexora for Windows teaser">
-            <source src="/media/windows-teaser.mp4?v=intro0924" type="video/mp4" />
-            <a href="/media/windows-teaser.mp4?v=intro0924">Watch the Nexora Windows teaser</a>
+          <video id="windows-teaser" controls playsinline preload="none" poster="/media/windows-poster.jpg?v=cinematic-snap-0924" aria-label="Nexora for Windows teaser">
+            <source src="/media/windows-teaser.mp4?v=cinematic-snap-0924" type="video/mp4" />
+            <a href="/media/windows-teaser.mp4?v=cinematic-snap-0924">Watch the Nexora Windows teaser</a>
           </video>
           <div class="cinema-caption"><span data-i18n="winWatch">۴۵ ثانیه با نکسورا ویندوز</span><span>Windows · x64 / x86</span></div>
         </div>
@@ -461,33 +464,11 @@
         </div>
         <div class="platforms">
           <article class="platform android-platform" id="android-download">
-            <div class="platform-top">
-              <svg><use href="#android" /></svg
-              ><span class="badge" data-i18n="androidRelease">نسخهٔ ۲.۵.۳</span>
-            </div>
-            <h3 data-i18n="androidPlatformTitle">نسخه اندروید</h3>
-              <p data-i18n="androidUpdateNote">ورود ساب و فایل با پیش‌نمایش، WireGuard و OpenVPN و SSH داخلی، QR Sync، ویرایش کامل، ویجت اتصال و ۱۱ تم. نسخهٔ ۲.۵.۳ • بیلد ۲۱۳.</p>
-            <p data-i18n="androidDetails">
-              نسخه ۲.۵.۳ • اندروید ۷ به بالا<br />ARM64 و ARMv7 • فایل APK
-            </p>
-            <a
-              class="button primary android-download"
-              href="downloads/Nexora-Android-2.5.3.apk"
-              download
-              ><span data-i18n="directDownload">دانلود مستقیم APK</span
-              ><svg><use href="#download" /></svg
-            ></a>
-            <a
-              class="github-download"
-              href="https://github.com/hamidkiller-u/nexora-android/releases/latest"
-              target="_blank"
-              rel="noopener"
-              data-i18n="githubDownload"
-              >دانلود نسخه اندروید از گیت‌هاب ↗</a
-            >
-            <small data-i18n="androidInstallNote"
-              >یک فایل برای ARM64 و ARMv7؛ نصب با تأیید اندروید.</small
-            >
+            <div class="platform-top"><svg aria-hidden="true"><use href="#android" /></svg><span class="badge" data-i18n="androidRelease">آمادهٔ دانلود · ۲.۵.۶</span></div>
+            <h3>Android</h3>
+            <p class="android-compatibility"><span data-i18n="androidDetails">اندروید ۷ و بالاتر</span><br /><strong data-i18n="androidArchitectures">یک فایل برای ARM64 / ARMv8 و ARMv7</strong></p>
+            <a class="button primary android-download" href="downloads/Nexora-Android-2.5.6.apk" download><span data-i18n="directDownload">دانلود نسخهٔ اندروید · APK</span><svg aria-hidden="true"><use href="#download" /></svg></a>
+            <a class="button secondary android-github" href="https://github.com/hamidkiller-u/nexora-android/releases/latest" target="_blank" rel="noopener"><span data-i18n="githubDownload">دریافت از گیت‌هاب</span><svg aria-hidden="true"><use href="#arrow" /></svg></a>
           </article>
           <article class="platform windows-platform" id="windows-download">
             <div class="platform-top"><svg><use href="#window" /></svg><span class="badge windows-badge" data-i18n="windowsReady">آمادهٔ دانلود · ۰.۹.۲۴</span></div>

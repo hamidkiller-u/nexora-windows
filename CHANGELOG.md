@@ -1,16 +1,14 @@
-# نکسورا ویندوز ۰.۹.۲۴ | Nexora Windows 0.9.24
+# Changelog
 
-رفع تست پینگ OpenVPN بدون راه‌اندازی تونل یا نصب درایور، تأیید و تغییر خودکار حالت کل سیستم پیش از اتصال OpenVPN، ویرایش دستی IP/دامنه و پورت، اصلاح ورود فایل با کشیدن، حذف IP اضافی از نام سرورها و حذف متن تکراری زمان بروزرسانی ساب.
+## 0.9.24 — 2026-12-12
 
-این نسخه برای نسخه‌های قبلی اجباری است. برنامه هنگام اجرا و هر دو دقیقه در زمان بازبودن، بروزرسانی را بررسی می‌کند. نسخه‌های بعدی می‌توانند اختیاری باشند. تنظیمات و کانفیگ‌ها حفظ می‌شوند.
+- Test OpenVPN endpoint reachability without starting a tunnel or installing a driver: TCP for TCP profiles and ICMP for UDP profiles.
+- Confirm switching to whole-system mode before an OpenVPN connection; continue after approval.
+- Edit an OpenVPN host or IP address and port while preserving the remaining profile.
+- Fix the native Windows file-import path, remove redundant IP addresses from server labels, and simplify the subscription refresh header.
+- Require earlier versions to upgrade to 0.9.24 while preserving settings and configurations. Future releases may be optional.
 
-پینگ OpenVPN فقط دسترسی میزبان را با TCP یا ICMP می‌سنجد و تأیید اتصال VPN نیست. تست کشیدن فیزیکی از Explorer هنوز تأیید سرتاسری نشده؛ ورود با پیام بومی ویندوز و parser بررسی شده است.
-
----
-OpenVPN endpoint ping without starting a tunnel or installing drivers; confirmed whole-system mode changes before connecting; editable host and port; shell file import fixes; cleaner server labels and subscription header.
-
-Required for earlier versions. Nexora checks at startup and every two minutes while open. Future releases may be optional. Settings are preserved. OpenVPN ping measures TCP/ICMP reachability, not VPN tunnel traffic. Physical Explorer drag/drop remains unverified end to end.
-
+OpenVPN endpoint ping measures host reachability; it does not verify a VPN tunnel. Physical Explorer drag-and-drop into an elevated window has not been verified end to end.
 
 ## 0.9.23 — 2026-12-12
 
@@ -99,7 +97,6 @@ Required for earlier versions. Nexora checks at startup and every two minutes wh
 - Flush the DNS resolver cache instead of deleting the ARP cache. Bound network helper execution and drain both output streams.
 - Add isolated regression checks for unsafe profiles, update corruption, port boundaries and DNS/firewall failure recovery.
 
-# Changelog
 
 ## 0.9.13 — 2026-12-09
 

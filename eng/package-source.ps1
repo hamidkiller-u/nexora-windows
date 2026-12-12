@@ -5,10 +5,10 @@ $temporary = Join-Path ([IO.Path]::GetTempPath()) ('nexora-source-' + [Guid]::Ne
 New-Item -ItemType Directory -Path $temporary | Out-Null
 try {
     $prefix = $repoRoot.TrimEnd('\') + '\'
-    $allowed = @('.cs','.csproj','.slnx','.xaml','.manifest','.gz','.rules','.ps1','.json','.md','.targets','.props','.yml','.yaml','.ico','.png','.txt','.kt','.py')
+    $allowed = @('.cs','.csproj','.xaml','.manifest','.gz','.rules','.ps1','.json','.md','.targets','.props','.yml','.yaml','.ico','.png','.txt','.kt','.py')
     foreach ($file in Get-ChildItem -LiteralPath $repoRoot -Recurse -File -Force) {
         $relative = $file.FullName.Substring($prefix.Length).Replace('\','/')
-        if ($relative -match '(^|/)(bin|obj|dist|lib|\.git|\.vs|work|outputs|build|_verify)(/|$)|^Tests/_[^/]*(/|$)') { continue }
+        if ($relative -match '^docs/assets/|(^|/)(bin|obj|dist|lib|\.git|\.vs|work|outputs|build|_verify)(/|$)|^Tests/_[^/]*(/|$)') { continue }
         if ($relative -match '(^|/)(settings\.json|servers\.cache\.json|credentials\.dat|[^/]*-backup\.json|[^/]*\.generated\.json|buildlog\.txt|restlog\.txt)$') { continue }
         if ($allowed -notcontains $file.Extension.ToLowerInvariant() -and $file.Name -notin @('.gitignore','.gitattributes','LICENSE')) { continue }
         $destination = Join-Path $temporary $relative

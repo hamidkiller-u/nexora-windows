@@ -16,8 +16,8 @@ Install the .NET 10 SDK on Windows, then run:
 ./eng/fetch-cores.ps1 -Architecture x64
 ./eng/fetch-dnstt.ps1 -Architecture x64
 ./eng/fetch-openvpn.ps1
-dotnet restore Nexora.slnx
-dotnet build Nexora.slnx -c Release
+dotnet restore nexora/nexora.csproj
+dotnet build nexora/nexora.csproj -c Release
 ./installer/build.ps1 -Architecture x64
 ./installer/verify.ps1 -Architecture x64
 ```

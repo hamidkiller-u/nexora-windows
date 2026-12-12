@@ -5,7 +5,6 @@ const translations = {
     androidUpdateNote: "Structured profile editing without disconnecting, a recycled fast server list, and right-side country flags. Builds206 and207 update in-app with a small changes package.",
     teaserTitle: "Nexora in 30 seconds",
     teaserBody: "QR Sync, server ping, app routing and themes. See Nexora Android in action.",
-    sourceDownload: "Download application and GPL sources ↙",
     navFeatures: "Features",
     navHow: "Getting started",
     navDownload: "Download",
@@ -138,7 +137,7 @@ const persian = {};
 document.querySelectorAll("[data-i18n]").forEach((el) => {
   persian[el.dataset.i18n] = el.innerHTML;
 });
-Object.assign(translations.en, {"androidFeatureTitle": "See the features inside the app", "androidFeatureIntro": "Actual Android screens with demo data. Bring your own valid configurations and servers.", "afImportTitle": "Preview subscriptions and files", "afImport": "Import links, QR, WireGuard/OpenVPN files and mixed protocol sources. Preview and confirm before adding.", "afManageTitle": "Manage and edit profiles", "afManage": "Search, favourites, groups and individual or batch latency checks. Edit without interrupting the current connection.", "afEngineTitle": "Built-in engines", "afEngine": "Built-in WireGuard, OpenVPN, SSH, TUIC and AnyTLS, alongside Xray and DNSTT. No separate VPN client installation.", "afRouteTitle": "Apps and custom DNS", "afRoute": "Exclude selected apps from VPN and configure DNS or direct domains for the next connection.", "afSyncTitle": "QR Sync and subscription info", "afSync": "Transfer selected items between compatible clients. View provider quota and expiry when supplied.", "afStyleTitle": "Eleven themes and connection controls", "afStyle": "Persian and English, light and dark. Connect with a widget or notification and view traffic counters.", "androidChangesTitle": "2.5.3 changes and validation", "androidChanges": "Fixed HTTPS classification, mixed files, WireGuard, blank labels, TCP DNS and widget reconnection. 105 unit tests, 226 UI checks, 57 import checks and 116 TUN checks passed. Android ARM Xray and physical-phone execution remain unverified.", "androidProtocolStatus": "Detailed protocol status ↗", "androidRelease": "Version 2.5.3 · build213", "androidDetails": "Version 2.5.3 · Android 7 or newer\nARM64 & ARMv7 · complete APK", "androidUpdateNote": "Subscription/file preview, built-in WireGuard/OpenVPN/SSH, QR Sync, complete editing, widget controls and eleven themes. Version 2.5.3 / build213.", "releaseNote": "Version 2.5.3 · Android 7+ · ARM", "teaserTitle": "Real Nexora features", "teaserBody": "Actual interface: import, editing, QR Sync, app routing, DNS and themes. 50 seconds with labelled demo data.", "a2": "Compatible builds use an exact verified changes package; otherwise download the complete APK. Android may require installation confirmation. The release uses the same signing certificate as previous versions."});
+Object.assign(translations.en, {"androidFeatureTitle": "See the features inside the app", "androidFeatureIntro": "Actual Android screens with demo data. Bring your own valid configurations and servers.", "afImportTitle": "Preview subscriptions and files", "afImport": "Import links, QR, WireGuard/OpenVPN files and mixed protocol sources. Preview and confirm before adding.", "afManageTitle": "Manage and edit profiles", "afManage": "Search, favourites, groups and individual or batch latency checks. Edit without interrupting the current connection.", "afEngineTitle": "Built-in engines", "afEngine": "Built-in WireGuard, OpenVPN, SSH, TUIC and AnyTLS, alongside Xray and DNSTT. No separate VPN client installation.", "afRouteTitle": "Apps and custom DNS", "afRoute": "Exclude selected apps from VPN and configure DNS or direct domains for the next connection.", "afSyncTitle": "QR Sync and subscription info", "afSync": "Transfer selected items between compatible clients. View provider quota and expiry when supplied.", "afStyleTitle": "Eleven themes and connection controls", "afStyle": "Persian and English, light and dark. Connect with a widget or notification and view traffic counters.",    "androidRelease": "Version 2.5.6 · build213", "androidDetails": "Version 2.5.6 · Android 7 or newer\nARM64 & ARMv7 · complete APK", "androidUpdateNote": "Subscription/file preview, built-in WireGuard/OpenVPN/SSH, QR Sync, complete editing, widget controls and eleven themes. Version 2.5.6 / build213.", "releaseNote": "Version 2.5.6 · Android 7+ · ARM", "teaserTitle": "Real Nexora features", "teaserBody": "Actual interface: import, editing, QR Sync, app routing, DNS and themes. 50 seconds with labelled demo data.", "a2": "Compatible builds use an exact verified changes package; otherwise download the complete APK. Android may require installation confirmation. The release uses the same signing certificate as previous versions."});
 
 Object.assign(translations.en, {"windowsDetails": "Windows 10 and 11", "q1": "What do I need to connect?", "a1": "Import a valid configuration or subscription link, choose a server and connect. Nexora does not include servers or a subscription.", "q2": "How do I update Nexora?", "a2": "On Windows, Nexora checks at startup and every two minutes while open. Updating to 0.9.24 is required. On Android, use the in-app updater or the APK in the download section; Android may ask you to confirm installation.", "q3": "What does ping measure?", "a3": "Ping shows response time in milliseconds. A lower number means a faster response at that moment. The test depends on the protocol. OpenVPN TCP or ICMP checks only server reachability and does not verify the VPN tunnel.", "q4": "Which Windows version should I download?", "a4": "For Windows 10 and 11, choose the 64-bit or 32-bit download that matches your system."});
 
@@ -184,6 +183,14 @@ document
   .addEventListener("click", () =>
     setLanguage(document.documentElement.lang === "fa" ? "en" : "fa"),
   );
+Object.assign(translations.en, {
+  androidRelease: "Ready to download · 2.5.6",
+  androidDetails: "Android 7 and later",
+  androidArchitectures: "One APK for ARM64 / ARMv8 and ARMv7",
+  directDownload: "Download for Android · APK",
+  githubDownload: "Get it on GitHub"
+});
+
 const queryLanguage = new URLSearchParams(location.search).get("lang");
 let savedLanguage = null;
 try {

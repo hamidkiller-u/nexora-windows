@@ -8,8 +8,6 @@ import updateDownloadsJson from './windows-update-downloads.json.txt';
 const UPDATE_DOWNLOADS = JSON.parse(updateDownloadsJson);
 
 const RELEASE_ROOT = 'https://github.com/hamidkiller-u/nexora-windows/releases/download/';
-// This commit is replaced with the publication commit before deployment.
-const MEDIA_ROOT = 'https://raw.githubusercontent.com/hamidkiller-u/nexora-windows/563d8d66e7f76ff8ea1916ce65c73e8ecc2e2a23/docs/assets/';
 
 
 // Buffer small updates from bounded upstream ranges so old clients also recover.
@@ -111,17 +109,38 @@ export default {
       if (path === '/media/windows-teaser.mp4' || path === '/media/windows-poster.jpg') {
         const video = path.endsWith('.mp4');
         const filename = video ? 'windows-teaser.mp4' : 'windows-poster.jpg';
-        const headers = new Headers();
-        for (const name of ['Range', 'If-None-Match', 'If-Modified-Since', 'If-Range']) {
-          if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+        const stored = await env.WINDOWS_MEDIA.getWithMetadata('nexora/windows/cinematic-snap-0924/' + filename, {type: 'arrayBuffer'});
+        if (!stored.value) return protect(new Response('Media not found', {status: 404}));
+        const data = stored.value;
+        const size = data.byteLength;
+        const etag = '"' + stored.metadata.sha256 + '"';
+        const headers = new Headers({
+          'Content-Type': video ? 'video/mp4' : 'image/jpeg',
+          'Content-Disposition': 'inline', 'Accept-Ranges': 'bytes',
+          'Cache-Control': 'public, max-age=3600', 'ETag': etag
+        });
+        if (request.headers.get('If-None-Match') === etag) return protect(new Response(null, {status: 304, headers}));
+        const range = request.headers.get('Range');
+        const ifRange = request.headers.get('If-Range');
+        if (range && (!ifRange || ifRange === etag)) {
+          const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+          let start = 0, end = size - 1;
+          if (!match || (!match[1] && !match[2])) {
+            headers.set('Content-Range', 'bytes */' + size);
+            return protect(new Response(null, {status: 416, headers}));
+          }
+          if (match[1]) { start = Number(match[1]); if (match[2]) end = Math.min(end, Number(match[2])); }
+          else { start = Math.max(0, size - Number(match[2])); }
+          if (start > end || start >= size || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+            headers.set('Content-Range', 'bytes */' + size);
+            return protect(new Response(null, {status: 416, headers}));
+          }
+          headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+          headers.set('Content-Length', String(end - start + 1));
+          return protect(new Response(request.method === 'HEAD' ? null : data.slice(start, end + 1), {status: 206, headers}));
         }
-        const upstream = await fetch(MEDIA_ROOT + filename, {method: request.method, headers, cf: {cacheTtl: 86400, cacheEverything: true}});
-        const result = protect(upstream);
-        result.headers.set('Content-Type', video ? 'video/mp4' : 'image/jpeg');
-        result.headers.set('Content-Disposition', 'inline');
-        result.headers.set('Accept-Ranges', 'bytes');
-        result.headers.set('Cache-Control', upstream.ok ? 'public, max-age=3600' : 'no-store');
-        return result;
+        headers.set('Content-Length', String(size));
+        return protect(new Response(request.method === 'HEAD' ? null : data, {status: 200, headers}));
       }
     }
     return legacyWorker.fetch(request, env);
