@@ -224,7 +224,8 @@ public sealed class ConnectionManager : IAsyncDisposable
 	}
 
     public bool IsChoosingBestServer { get; private set; }
-    public async Task<bool> ConnectToBestAsync(IReadOnlyList<VpnServer> servers, Func<string, ServerHealth?> healthLookup, CancellationToken cancellationToken)
+    public async Task<bool> ConnectToBestAsync(IReadOnlyList<VpnServer> servers, Func<string, ServerHealth?> healthLookup, CancellationToken cancellationToken,
+        Func<VpnServer, Task<bool>>? prepareConnection = null)
     {
         ArgumentNullException.ThrowIfNull(servers);
         ArgumentNullException.ThrowIfNull(healthLookup);
@@ -239,6 +240,7 @@ public sealed class ConnectionManager : IAsyncDisposable
                 var chosen = FastestServer.Select(remaining, healthLookup, DateTimeOffset.UtcNow);
                 if (chosen == null) return false;
                 remaining.RemoveAll(s => s.Id == chosen.Id);
+                if (prepareConnection != null && !await prepareConnection(chosen).ConfigureAwait(false)) return false;
                 if (State == ConnectionState.Connected) await DisconnectAsync(cancellationToken).ConfigureAwait(false);
                 _logger.Log(LogLevel.Information, $"Verifying ranked server candidate {attempt + 1} of at most 3.");
                 if (await ConnectAsync(chosen, cancellationToken).ConfigureAwait(false))

@@ -174,6 +174,7 @@ public sealed class ServerRowViewModel : ObservableObject
 	public int? LatencyMilliseconds { get; private set; }
 
 	public bool HasBeenTested { get; private set; }
+    private string? _probeKind;
 
     public bool TrafficVerified { get; private set; }
 	public string LatencyText
@@ -185,6 +186,8 @@ public sealed class ServerRowViewModel : ObservableObject
 			{
 				return Strings.Get("Servers.NotTested");
 			}
+            if (_probeKind != null && LatencyMilliseconds == null)
+                return _probeKind + " · " + Strings.Get("Ping.NoEndpointReply");
 			if (!IsReachable)
 			{
 				return Strings.Get("Servers.Unreachable");
@@ -194,7 +197,7 @@ public sealed class ServerRowViewModel : ObservableObject
 			{
 				return Strings.Get("Servers.Unreachable");
 			}
-            return Math.Max(1, latencyMilliseconds.GetValueOrDefault()).ToString(CultureInfo.InvariantCulture) + " " + Strings.Get("Servers.PingUnit");
+            return (_probeKind == null ? "" : _probeKind + " · ") + Math.Max(1, latencyMilliseconds.GetValueOrDefault()).ToString(CultureInfo.InvariantCulture) + " " + Strings.Get("Servers.PingUnit");
 		}
 	}
 
@@ -340,6 +343,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		ArgumentNullException.ThrowIfNull(health, "health");
 		HasBeenTested = true;
         TrafficVerified = health.TrafficVerified;
+        _probeKind = health.ProbeKind;
 		TimeSpan? latency = health.Latency;
 		LatencyMilliseconds = ((!latency.HasValue) ? ((int?)null) : new int?((int)latency.GetValueOrDefault().TotalMilliseconds));
 		IsReachable = health.Status != ServerHealthStatus.Offline;
@@ -371,6 +375,7 @@ public sealed class ServerRowViewModel : ObservableObject
 	{
 		HasBeenTested = false;
         TrafficVerified = false;
+        _probeKind = null;
 		LatencyMilliseconds = null;
 		SignalBars = 0;
 		IsReachable = true;

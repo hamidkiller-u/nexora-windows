@@ -39,7 +39,7 @@ internal static partial class ProductVisualChecks
                 if (result == null) throw new Exception(protocol + " editor failed: " + arguments[0]);
                 string link = ShareLinkBuilder.Build(result);
                 if (!ShareLinkParser.TryParse(link, out var parsed, out string error) || parsed.Protocol != protocol) throw new Exception(protocol + " round trip: " + error);
-                if (protocol == VpnProtocol.OpenVPN && (parsed.Transport["profile"] != profile || parsed.Credential != "alice:secret:+ @/value" || parsed.Host != "vpn.example.invalid")) throw new Exception("OpenVPN profile/credentials lost");
+                if (protocol == VpnProtocol.OpenVPN && (!((TextBox)editor.FindName("AddressBox")).IsEnabled || !parsed.Transport["profile"].Contains("remote tunnel.example.invalid 1194") || parsed.Credential != "alice:secret:+ @/value" || parsed.Host != "tunnel.example.invalid")) throw new Exception("OpenVPN manual endpoint edit/profile credentials lost");
                 if (protocol == VpnProtocol.Dnstt && !DnsttTunnelOptions.TryRead(parsed, out _, out error)) throw new Exception(error);
                 if (protocol == VpnProtocol.SSH && parsed.Transport["password"] != "secret:+ @/value") throw new Exception("SSH password damaged");
                 if (protocol == VpnProtocol.Tuic && parsed.Transport["uuid"] != "22222222-2222-4222-8222-222222222222") throw new Exception("TUIC UUID lost");

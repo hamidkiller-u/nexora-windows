@@ -52,7 +52,7 @@ public partial class ConfigEditorWindow
         }
         if (server.Protocol == VpnProtocol.OpenVPN)
         {
-            AddressBox.IsEnabled = PortBox.IsEnabled = false;
+            AddressBox.IsEnabled = PortBox.IsEnabled = true;
             Field("profile", "OpenVPN client profile (.ovpn)", "متن کامل پروفایل OpenVPN (.ovpn)", Read("profile"), true);
             CoreBadge.Visibility = Visibility.Collapsed;
         }

@@ -28,6 +28,8 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 	};
 
 	private bool _finishing;
+    private string _loadedAddress = "";
+    private int _loadedPort;
 
 	public string ResultLink { get; private set; } = string.Empty;
 
@@ -72,6 +74,7 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 
 	private void Fill(VpnServer server)
 	{
+        _loadedAddress = server.Host; _loadedPort = server.Port;
 		AliasBox.Text = server.Name;
 		AddressBox.Text = server.Host;
 		PortBox.Text = server.Port.ToString(CultureInfo.InvariantCulture);
@@ -103,7 +106,8 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
 	private VpnServer? Collect(out string error)
 	{
 		string text = AddressBox.Text.Trim();
-		if (text.Length == 0 && _original.Protocol != VpnProtocol.OpenVPN)
+        if ((text.Length == 0 && _original.Protocol != VpnProtocol.OpenVPN) ||
+            (text.Length > 0 && Uri.CheckHostName(text.Trim('[', ']')) == UriHostNameType.Unknown))
 		{
 			error = Strings.Get("Edit.NoAddress");
 			return null;
@@ -147,8 +151,15 @@ public partial class ConfigEditorWindow : Window, IComponentConnector
             { error = Strings.Get("Edit.HysCredentials"); return null; }
             if (_original.Protocol == VpnProtocol.OpenVPN)
             {
-                if (!OpenVpnProfileParser.TryParse(transport.GetValueOrDefault("profile", ""), out var profile, out error)) return null;
+                string rawProfile = transport.GetValueOrDefault("profile", "");
+                if (text != _loadedAddress || result != _loadedPort)
+                {
+                    if (!OpenVpnProfileParser.TrySetRemote(rawProfile, text, result, out rawProfile, out error)) return null;
+                    transport["profile"] = rawProfile;
+                }
+                if (!OpenVpnProfileParser.TryParse(rawProfile, out var profile, out error)) return null;
                 text = profile.Host; result = profile.Port;
+                transport["proto"] = profile.Transport.GetValueOrDefault("proto", "udp");
             }
         }
 		error = string.Empty;

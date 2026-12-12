@@ -11,6 +11,28 @@ namespace Nexora.Core.Parsing;
 /// <summary>Imports OpenVPN client profiles without flattening their TLS or route directives.</summary>
 public static class OpenVpnProfileParser
 {
+    public static bool TrySetRemote(string profile, string host, int port, out string updated, out string error)
+    {
+        updated = profile;
+        error = "Enter a valid server IP address or hostname and a port from 1 to 65535.";
+        host = host.Trim().Trim('[', ']');
+        if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535) return false;
+        var lines = profile.Replace("\r\n", "\n").Split('\n');
+        string? inline = null;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].Trim();
+            if (inline != null) { if (line == "</" + inline + ">") inline = null; continue; }
+            if (line.StartsWith('<') && line != "<connection>" && !line.StartsWith("</")) { inline = line.Trim('<', '>'); continue; }
+            var match = System.Text.RegularExpressions.Regex.Match(line, @"^remote\s+(?:""[^""]+""|\S+)(?:\s+\d+)?(?<rest>(?:\s+.*)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success) continue;
+            lines[i] = "remote " + host + " " + port.ToString(CultureInfo.InvariantCulture) + match.Groups["rest"].Value;
+            updated = string.Join(profile.Contains("\r\n") ? "\r\n" : "\n", lines);
+            return TryParse(updated, out _, out error);
+        }
+        error = "The OpenVPN profile needs a remote server line.";
+        return false;
+    }
 	public static bool LooksLikeProfile(string text)
 	{
 		if (string.IsNullOrWhiteSpace(text)) return false;
@@ -41,6 +63,7 @@ public static class OpenVpnProfileParser
 		string host = string.Empty;
 		int port = 1194;
 		string proto = "udp";
+        string? remoteProto = null, inlineBlock = null;
 		bool client = false, tun = false;
 		Dictionary<string, string> transport = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		transport["profile"] = profile.Trim();
@@ -48,6 +71,8 @@ public static class OpenVpnProfileParser
 		{
 			string line = rawLine.Trim();
 			if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';')) continue;
+			if (inlineBlock != null) { if (line.Equals("</" + inlineBlock + ">", StringComparison.OrdinalIgnoreCase)) inlineBlock = null; continue; }
+            if (line.StartsWith('<') && !line.Equals("<connection>", StringComparison.OrdinalIgnoreCase) && !line.StartsWith("</")) { inlineBlock = line.Trim('<', '>'); continue; }
 			string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 			if (parts.Length == 0) continue;
 			if (parts[0].Equals("client", StringComparison.OrdinalIgnoreCase)) client = true;
@@ -57,6 +82,7 @@ public static class OpenVpnProfileParser
 			{
 				host = parts[1].Trim('[', ']');
 				if (parts.Length > 2 && int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int parsedPort) && parsedPort is > 0 and <= 65535) port = parsedPort;
+                if (parts.Length > 3 && !parts[3].StartsWith('#') && !parts[3].StartsWith(';')) remoteProto = parts[3];
 			}
 			else if (parts.Length > 1 && parts[0] is "cipher" or "data-ciphers" or "auth" or "tls-version-min" or "remote-cert-tls")
 			{
@@ -69,7 +95,7 @@ public static class OpenVpnProfileParser
 			error = "OpenVPN import needs a client profile with dev tun and at least one valid remote host.";
 			return false;
 		}
-		transport["proto"] = proto;
+		transport["proto"] = remoteProto ?? proto;
 		server = new VpnServer
 		{
 			Id = "openvpn-" + host + "-" + port.ToString(CultureInfo.InvariantCulture),

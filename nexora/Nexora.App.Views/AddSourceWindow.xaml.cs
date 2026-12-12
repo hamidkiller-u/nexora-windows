@@ -24,6 +24,7 @@ public partial class AddSourceWindow : Window, IComponentConnector
 	public AddSourceWindow()
 	{
 		InitializeComponent();
+        _ = new ShellFileDrop(this, paths => { if (paths.Count > 0) LoadConfigFile(paths[0]); });
         AllowDrop = true;
         PreviewDragOver += OnConfigDragOver;
         PreviewDrop += OnConfigDrop;

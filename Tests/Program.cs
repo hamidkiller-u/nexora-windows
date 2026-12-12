@@ -23,6 +23,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--openvpn-workflow-check") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1]); return; }
+        if (args.Length == 2 && args[0] == "--file-drop-window") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--openvpn-connection-check") { OpenVpnConnectionChecks.Run(args[1]).GetAwaiter().GetResult(); return; }
         if (args.Length == 3 && args[0] == "--private-language-check") { PrivateLanguageChecks.Run(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--presentation-file-check") { ProductVisualChecks.CheckPresentationFiles(args[1]); return; }

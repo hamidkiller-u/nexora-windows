@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -93,8 +94,24 @@ public static class ServerLabel
 
 	public static string Display(string? label)
 	{
-		return StripDecoration(Normalise(label));
+		return StripDecoration(WithoutEndpointAddress(Normalise(label)));
 	}
+
+    public static string WithoutEndpointAddress(string label)
+    {
+        string cleaned = LabelTranslator.TransformUnprotected(label, part => Regex.Replace(part,
+            @"(?<![\p{L}\p{Nd}])(?:\[[0-9a-fA-F:]+\]|(?:\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F]*:[0-9a-fA-F:]+)(?::\d{1,5})?(?![\p{L}\p{Nd}])",
+            match => {
+                string candidate = match.Value;
+                if (candidate.StartsWith('[')) candidate = candidate[1..candidate.IndexOf(']')];
+                else if (candidate.Contains('.') && candidate.Contains(':')) candidate = candidate[..candidate.LastIndexOf(':')];
+                return System.Net.IPAddress.TryParse(candidate, out _) ? " " : match.Value;
+            }));
+        cleaned = Regex.Replace(cleaned, @"\(\s*\)|\[\s*\]", " ");
+        cleaned = SpacePattern.Replace(cleaned, " ").Trim(' ', '|', '-', '_', '·', ',', '،');
+        // A bare endpoint is still a useful fallback when the provider supplied no name.
+        return cleaned.Any(char.IsLetter) ? cleaned : label;
+    }
 
 	/// <summary>
 	/// Removes the decoration a provider wraps around a server label (⥽…⥼, 【…】, invisible marks)

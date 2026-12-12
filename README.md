@@ -1,10 +1,10 @@
-> Windows 0.9.23: full installers and verified in-app updates, with bundled OpenVPN prerequisites.
+> Windows 0.9.24: full installers and verified in-app updates, with bundled OpenVPN prerequisites.
 
 <div dir="rtl">
 
 # نکسورا برای ویندوز
 
-مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۳** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
+مدیریت کانفیگ و اشتراک، تست پینگ و اتصال با ظاهر دلخواه. **نسخهٔ ۰.۹.۲۴** برای ویندوز ۱۰ و ۱۱، در دو معماری ۶۴ و ۳۲ بیتی.
 
 [دانلود از سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [انتشارها](https://github.com/hamidkiller-u/nexora-windows/releases) · [English](#english)
 
@@ -12,10 +12,10 @@
 
 | سیستم شما | فایل نصب |
 |---|---|
-| ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x64.exe) |
-| ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x86.exe) |
+| ویندوز ۶۴ بیتی، مناسب بیشتر کامپیوترها | [دانلود x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x64.exe) |
+| ویندوز ۳۲ بیتی | [دانلود x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x86.exe) |
 
-[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.23.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
+[دریافت سورس همین نسخه](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.24.zip). پیش‌نیاز دات‌نت همراه نصب‌کننده است.
 
 ## قابلیت‌ها
 
@@ -49,7 +49,7 @@
 
 # Nexora for Windows
 
-Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.23** supports Windows 10 and 11 on x64 and x86.
+Manage configurations and subscriptions, test ping and connect with your preferred appearance. **Version 0.9.24** supports Windows 10 and 11 on x64 and x86.
 
 [Download from the website](https://hamidgogoli.ir/?lang=en#windows-download) · [Releases](https://github.com/hamidkiller-u/nexora-windows/releases) · [فارسی](#نکسورا-برای-ویندوز)
 
@@ -57,10 +57,10 @@ Manage configurations and subscriptions, test ping and connect with your preferr
 
 | Windows PC | Installer |
 |---|---|
-| 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x64.exe) |
-| 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.23/Nexora-Setup-0.9.23-x86.exe) |
+| 64-bit Windows — most PCs | [Download x64](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x64.exe) |
+| 32-bit Windows | [Download x86](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x86.exe) |
 
-[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.23.zip). The .NET desktop runtime is bundled with setup.
+[Download the source for this version](https://github.com/hamidkiller-u/nexora-windows/archive/refs/tags/v0.9.24.zip). The .NET desktop runtime is bundled with setup.
 
 ## Features
 

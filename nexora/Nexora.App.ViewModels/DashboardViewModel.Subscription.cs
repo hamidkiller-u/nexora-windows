@@ -12,6 +12,24 @@ namespace Nexora.App.ViewModels;
 
 public sealed partial class DashboardViewModel
 {
+    public Func<bool>? ConfirmOpenVpnModeChange { get; set; }
+    public async Task<bool> PrepareConnectionModeAsync(VpnServer server)
+    {
+        if (server.Protocol != VpnProtocol.OpenVPN || _settingsCoordinator.Current.Mode == TunnelMode.Tun) return true;
+        bool accepted;
+        if (ConfirmOpenVpnModeChange != null) accepted = ConfirmOpenVpnModeChange();
+        else
+        {
+            var question = new Nexora.App.Views.ConfirmWindow("OpenVpn.ModeTitle", "OpenVpn.ModeBody", "OpenVpn.Yes", "OpenVpn.No") { Owner = OwnerWindow() };
+            question.ShowDialog(); accepted = question.Confirmed;
+        }
+        if (!accepted) return false;
+        _settings = await _settingsCoordinator.UpdateAsync(current => current with { Mode = TunnelMode.Tun });
+        Settings.Adopt(_settings);
+        _connection.UpdateSettings(_settings);
+        ApplyButtonAppearance(_settings);
+        return true;
+    }
     private void AdoptConnectedLatency(ConnectionSnapshot snapshot)
     {
         if (snapshot.State != ConnectionState.Connected || snapshot.Server is not { } server ||

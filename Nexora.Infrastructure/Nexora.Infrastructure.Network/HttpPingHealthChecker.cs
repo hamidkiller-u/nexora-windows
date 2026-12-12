@@ -24,6 +24,8 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
     {
+        if (server.Protocol == VpnProtocol.OpenVPN)
+            return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
         await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
         string directory = Path.Combine(AppPaths.DataDirectory, "ping", Guid.NewGuid().ToString("N"));
         try

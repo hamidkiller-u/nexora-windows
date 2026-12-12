@@ -2992,6 +2992,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private async Task ReconnectAsync()
 	{
 		ServerRowViewModel server = SelectedServer;
+        if (server != null && !await PrepareConnectionModeAsync(server.Server)) return;
 		BusyMessage = Strings.Get("Apply.Working");
 		IsBusy = true;
 		try
@@ -3065,6 +3066,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 		if (IsConnected)
 		{
+			if (!await PrepareConnectionModeAsync(row.Server)) return;
 			if (!ConfirmSwitching())
 			{
 				return;
@@ -3185,6 +3187,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			return;
 		}
+        if (!await PrepareConnectionModeAsync(target.Server)) return;
 		BusyMessage = Strings.Get("Apply.Working");
 		IsBusy = true;
 		try
@@ -3589,7 +3592,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				_logger.Log(LogLevel.Warning, "Connect refused: no server is selected.");
 				ErrorMessage = Strings.Get("Error.SelectServer");
 			}
-			else if (!(await _connection.ConnectAsync(vpnServer, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true)))
+			else if (await PrepareConnectionModeAsync(vpnServer) && !(await _connection.ConnectAsync(vpnServer, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true)))
 			{
 				_logger.Log(LogLevel.Warning, "Connect refused: another connect or disconnect already holds the tunnel.");
 			}
@@ -3681,7 +3684,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				return;
 			}
 			if (IsConnected && !ConfirmSwitching()) return;
-			await _connection.ConnectToBestAsync(servers, (string id) => _healthByServerId.GetValueOrDefault(id), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
+			await _connection.ConnectToBestAsync(servers, (string id) => _healthByServerId.GetValueOrDefault(id), CancellationToken.None,
+                server => Application.Current.Dispatcher.InvokeAsync(() => PrepareConnectionModeAsync(server)).Task.Unwrap()).ConfigureAwait(continueOnCapturedContext: true);
 			LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
 			VpnServer chosen = _connection.Snapshot.Server;
 			if ((object)chosen != null)

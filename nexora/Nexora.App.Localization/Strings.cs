@@ -11,6 +11,11 @@ public sealed class Strings : INotifyPropertyChanged
 	private static readonly Dictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
 	{
 		["Tab.Servers"] = "Servers",
+        ["OpenVpn.ModeTitle"] = "OpenVPN connection",
+        ["OpenVpn.ModeBody"] = "OpenVPN needs whole-system mode. Switch to whole-system mode and connect?",
+        ["OpenVpn.Yes"] = "Yes",
+        ["OpenVpn.No"] = "No",
+        ["Ping.NoEndpointReply"] = "No endpoint reply",
 		["Tab.Settings"] = "Settings",
 		["Tab.Subscriptions"] = "Subscriptions",
 		["Connect"] = "CONNECT",
@@ -271,7 +276,7 @@ public sealed class Strings : INotifyPropertyChanged
 		["Edit.Copied"] = "Copied.",
 		["Edit.Invalid"] = "That link could not be read, so nothing was changed.",
 		["Edit.NoPort"] = "The port must be a number between 1 and 65535.",
-		["Edit.NoAddress"] = "An address is required.",
+		["Edit.NoAddress"] = "Enter a server IP address or hostname, without a URL scheme or path.",
 		["Edit.NoLink"] = "This kind of server has no share link, so it cannot be edited here.",
 		["Edit.Advanced"] = "Advanced",
 		["Servers.Edit"] = "Edit",
@@ -832,6 +837,11 @@ public sealed class Strings : INotifyPropertyChanged
 	private static readonly Dictionary<string, string> Persian = new Dictionary<string, string>(StringComparer.Ordinal)
 	{
 		["Tab.Servers"] = "سرورها",
+        ["OpenVpn.ModeTitle"] = "اتصال OpenVPN",
+        ["OpenVpn.ModeBody"] = "برای اتصال OpenVPN باید حالت کل سیستم فعال باشد. حالت کل سیستم فعال شود و اتصال انجام شود؟",
+        ["OpenVpn.Yes"] = "بله",
+        ["OpenVpn.No"] = "خیر",
+        ["Ping.NoEndpointReply"] = "میزبان پاسخ نداد",
 		["Tab.Settings"] = "تنظیمات",
 		["Tab.Subscriptions"] = "اشتراک\u200cها",
 		["Connect"] = "اتصال",
@@ -1092,7 +1102,7 @@ public sealed class Strings : INotifyPropertyChanged
 		["Edit.Copied"] = "کپی شد.",
 		["Edit.Invalid"] = "این لینک خوانده نشد، پس چیزی تغییر نکرد.",
 		["Edit.NoPort"] = "پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد.",
-		["Edit.NoAddress"] = "آدرس لازم است.",
+		["Edit.NoAddress"] = "آی‌پی یا نام دامنهٔ سرور را بدون پیشوند لینک و مسیر وارد کنید.",
 		["Edit.NoLink"] = "این نوع سرور لینک کانفیگ ندارد و اینجا قابل ویرایش نیست.",
 		["Edit.Advanced"] = "پیشرفته",
 		["Servers.Edit"] = "ویرایش",

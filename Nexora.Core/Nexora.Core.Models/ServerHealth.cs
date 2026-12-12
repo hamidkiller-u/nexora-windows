@@ -7,6 +7,7 @@ public sealed record ServerHealth
 	public required string ServerId { get; init; }
 
     public string? ConfigurationHash { get; init; }
+    public string? ProbeKind { get; init; }
 
 	public ServerHealthStatus Status { get; init; }
 

@@ -51,6 +51,14 @@ public sealed record UpdateManifest
 	[JsonPropertyName("mandatory")]
 	public bool Mandatory { get; init; }
 
+    [JsonPropertyName("minimumVersion")]
+    public string MinimumVersion { get; init; } = string.Empty;
+
+    public UpdateManifest ForRunningVersion(Version running) => this with
+    {
+        Mandatory = Mandatory || (System.Version.TryParse(MinimumVersion, out var minimum) && Normalise(running) < Normalise(minimum))
+    };
+
 	[JsonPropertyName("appUrl")]
 	public string AppUrl { get; init; } = string.Empty;
 

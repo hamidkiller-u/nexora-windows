@@ -62,7 +62,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 				_logger.Log(LogLevel.Debug, "The update manifest was missing or not usable.");
 				return null;
 			}
-			return updateManifest;
+			return updateManifest.ForRunningVersion(RunningVersion);
 		}
 		catch (Exception ex) when ((ex is HttpRequestException || ex is TaskCanceledException || ex is JsonException || ex is UriFormatException) ? true : false)
 		{

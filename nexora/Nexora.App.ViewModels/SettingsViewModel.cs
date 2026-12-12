@@ -1536,6 +1536,7 @@ public sealed class SettingsViewModel : ObservableObject
 		{
 			AutoUpdateSubscriptions = settings.AutoUpdateSubscriptions;
 			ConfirmBeforeDisconnect = settings.ConfirmBeforeDisconnect;
+			IsTunMode = settings.Mode == TunnelMode.Tun;
 		}
 		finally
 		{

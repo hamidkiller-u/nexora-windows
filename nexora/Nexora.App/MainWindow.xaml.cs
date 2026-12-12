@@ -40,6 +40,7 @@ public partial class MainWindow : Window, IComponentConnector
 	public MainWindow()
 	{
 		InitializeComponent();
+        _ = new ShellFileDrop(this, paths => _ = ImportFilePathsAsync(paths));
         Width = Math.Min(Width, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 32));
         Height = Math.Min(Height, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 32));
 		DataContextChanged += (object _, DependencyPropertyChangedEventArgs _) =>

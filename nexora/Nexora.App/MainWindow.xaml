@@ -201,8 +201,6 @@
                 </Border>
                 <StackPanel Grid.Row="0">
                   <StackPanel VerticalAlignment="Center" ClipToBounds="True">
-                    <TextBlock Style="{StaticResource Text.Heading}" Text="{loc:Str Servers.Title}" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Text="{Binding LastRefreshText}" ToolTip="{Binding LastRefreshText}" />
                   </StackPanel>
                   <WrapPanel Margin="0,10,0,0" Orientation="Horizontal">
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}">

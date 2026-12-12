@@ -53,6 +53,9 @@ jobs:
       - name: Verify live language changes, persisted ping and native profile import
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --presentation-file-check "$env:RUNNER_TEMP/nexora-presentation-files"
+      - name: Verify OpenVPN endpoint ping, mode confirmation and manual address editing
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --openvpn-workflow-check "$env:RUNNER_TEMP/nexora-openvpn-workflow"
       - name: Create setup without installing
         shell: pwsh
         run: ./installer/build.ps1 -Architecture ${{ matrix.architecture }}
