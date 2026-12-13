@@ -157,7 +157,11 @@ internal static class BatchImportChecks
             "Changing source contents clears stale subscription usage without losing the correct manual count");
         var removeMethod = typeof(DashboardViewModel).GetMethod("ReloadImportedGroupAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         await (Task)removeMethod.Invoke(dashboard, new object[] { wgSource.Id })!;
-        var deleting = dashboard.Servers.First();
+        // Filtering is dispatched asynchronously. Wait for the selected source
+        // rather than accidentally connecting a row from the previous filter.
+        for (int i = 0; i < 200 && (dashboard.Servers.Count == 0 || dashboard.Servers.Any(r => r.SourceId != wgSource.Id)); i++)
+            await Task.Delay(10);
+        var deleting = dashboard.Servers.First(r => r.SourceId == wgSource.Id);
         await manager.ConnectAsync(deleting.Server, default);
         dashboard.ConfirmSourceRemoval = _ => false;
         var sourceFilter = dashboard.SourceFilters.Single(f => f.SourceId == wgSource.Id);
@@ -168,6 +172,7 @@ internal static class BatchImportChecks
         await dashboard.RemoveSourceCommand.ExecuteAsync(sourceFilter);
         check(uiSources.Find(wgSource.Id) == null && manager.State == ConnectionState.Disconnected,
             "Confirmed deletion disconnects the active configuration before removing its source");
+        for (int i = 0; i < 200 && dashboard.Servers.Any(r => r.SourceId == wgSource.Id); i++) await Task.Delay(10);
         check(dashboard.SelectedSourceId == null && dashboard.SourceFilters.Single(f => f.SourceId == null).IsSelected &&
             dashboard.Servers.Count > 0 && dashboard.Servers.All(r => r.SourceId != wgSource.Id),
             "Deleting the selected source immediately shows All and the remaining configurations");
