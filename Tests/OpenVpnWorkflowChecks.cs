@@ -58,9 +58,10 @@ internal static partial class ProductVisualChecks
         string file = Path.Combine(directory, "OpenVPN test.ovpn"); File.WriteAllText(file, profile);
         Complete(dashboard.ImportDroppedFileAsync(file));
         var row = dashboard.Servers.Single(r => r.Server.Protocol == VpnProtocol.OpenVPN);
+        Assert(row.Server.Name == "OpenVPN test", "OpenVPN import preserves the file name instead of displaying its IP address");
         dashboard.SelectedServer = row;
         Complete(dashboard.PingOneCommand.ExecuteAsync(row));
-        Assert(!row.IsPinging && !dashboard.IsRefreshing && row.LatencyText.StartsWith("TCP") && !row.TrafficVerified,
+        Assert(!row.IsPinging && !dashboard.IsRefreshing && row.LatencyText.StartsWith("Host") && row.LatencyTip.Contains("TCP") && !row.TrafficVerified,
             "Imported OpenVPN per-row ping completes through TCP without a VPN engine, driver installation or false traffic verification");
         dashboard.SetPingSelection(new[] { row });
         Complete(dashboard.RefreshServersCommand.ExecuteAsync(null));

@@ -15,7 +15,7 @@ public partial class ConfirmWindow : Window, IComponentConnector
 
 	public bool DoNotAskAgain => DoNotAsk.IsChecked == true;
 
-	public ConfirmWindow(string titleKey, string bodyKey, string yesKey, string noKey)
+	public ConfirmWindow(string titleKey, string bodyKey, string yesKey, string noKey, bool allowDoNotAskAgain = true)
 	{
 		InitializeComponent();
 		Root.FlowDirection = ((Strings.Current.Language == AppLanguage.Persian) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight);
@@ -23,6 +23,7 @@ public partial class ConfirmWindow : Window, IComponentConnector
 		BodyText.Text = Strings.Get(bodyKey);
 		YesButton.Content = Strings.Get(yesKey);
 		NoButton.Content = Strings.Get(noKey);
+        DoNotAsk.Visibility = allowDoNotAskAgain ? Visibility.Visible : Visibility.Collapsed;
 	}
 
 	private void OnYesClicked(object sender, RoutedEventArgs e)

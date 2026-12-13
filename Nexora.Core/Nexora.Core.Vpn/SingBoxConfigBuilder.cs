@@ -552,7 +552,7 @@ public static partial class SingBoxConfigBuilder
 		JsonObject jsonObject = new JsonObject
 		{
 			["tag"] = "proxy",
-			["server"] = server.Host,
+			["server"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 			["server_port"] = server.Port
 		};
 		switch (server.Protocol)
@@ -641,7 +641,7 @@ public static partial class SingBoxConfigBuilder
 	{
 		JsonObject peer = new JsonObject
 		{
-			["address"] = server.Host,
+			["address"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 			["port"] = server.Port,
 			["public_key"] = FirstNonEmpty(Transport(server, "public_key", string.Empty), Transport(server, "publickey", string.Empty), Transport(server, "peer_public_key", string.Empty), Transport(server, "pubkey", string.Empty))
 		};

@@ -280,7 +280,7 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		return _settingsCoordinator.Current.Subscriptions.FirstOrDefault((SubscriptionSource x) => string.Equals(x.Id, sourceId, StringComparison.Ordinal));
 	}
 
-	public async Task RemoveAsync(string sourceId)
+	public async Task RemoveAsync(string sourceId, bool notify = true)
 	{
 		SubscriptionRowViewModel row = Items.FirstOrDefault((SubscriptionRowViewModel i) => string.Equals(i.Id, sourceId, StringComparison.Ordinal));
 		if (row == null)
@@ -298,7 +298,7 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		Items.Remove(row);
 		IsEmpty = Items.Count == 0;
 		Message = Strings.Format("Subs.Removed", row.Name);
-		SourcesChanged?.Invoke(this, EventArgs.Empty);
+		if (notify) SourcesChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public async Task RecordCountsAsync(IReadOnlyDictionary<string, int> countsBySourceId, IReadOnlyDictionary<string, Nexora.Core.Models.SubscriptionInfo>? info = null)

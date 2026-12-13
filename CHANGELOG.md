@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.25 — 2026-12-13
+
+- Resolve tunnel endpoints before enabling TUN while preserving TLS/SNI and transport host names; verify internet access after DNS and routing are ready.
+- Fix native file import in Administrator windows and accept copied Explorer files with Ctrl+V.
+- Confirm group deletion, disconnect its active tunnel safely and return the filter to All.
+- Preserve OpenVPN profile names and clarify endpoint reachability and missing credentials.
+- Mandatory update for earlier versions, checked at startup and every two minutes while the app is open. Settings and configurations are retained.
+
+Both architectures passed regression and OpenVPN workflow checks. Elevated live Xray and sing-box TUN traffic and DNS recovery were verified locally before release.
+
 ## 0.9.24 — 2026-12-12
 
 - Test OpenVPN endpoint reachability without starting a tunnel or installing a driver: TCP for TCP profiles and ICMP for UDP profiles.

@@ -264,7 +264,7 @@ public static class XrayConfigBuilder
 			jsonObject["protocol"] = "vless";
 			jsonObject["settings"] = new JsonObject { ["vnext"] = new JsonArray((JsonNode)new JsonObject
 			{
-				["address"] = server.Host,
+				["address"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 				["port"] = server.Port,
 				["users"] = new JsonArray((JsonNode)BuildVlessUser(server))
 			}) };
@@ -272,13 +272,13 @@ public static class XrayConfigBuilder
         case VpnProtocol.Trojan:
             jsonObject["protocol"] = "trojan";
             jsonObject["settings"] = new JsonObject { ["servers"] = new JsonArray(new JsonObject {
-                ["address"] = server.Host, ["port"] = server.Port, ["password"] = server.Credential }) };
+                ["address"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress, ["port"] = server.Port, ["password"] = server.Credential }) };
             break;
 		case VpnProtocol.VMess:
 			jsonObject["protocol"] = "vmess";
 			jsonObject["settings"] = new JsonObject { ["vnext"] = new JsonArray((JsonNode)new JsonObject
 			{
-				["address"] = server.Host,
+				["address"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 				["port"] = server.Port,
 				["users"] = new JsonArray((JsonNode)new JsonObject
 				{

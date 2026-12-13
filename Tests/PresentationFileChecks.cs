@@ -1,5 +1,7 @@
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
+using System.Collections.Specialized;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -16,6 +18,7 @@ using Nexora.Infrastructure.Network;
 using Nexora.Infrastructure.Startup;
 using Nexora.Infrastructure.Update;
 using Application = System.Windows.Application;
+using Clipboard = System.Windows.Clipboard;
 
 internal static partial class ProductVisualChecks
 {
@@ -39,6 +42,11 @@ internal static partial class ProductVisualChecks
         var root = (FrameworkElement)window.Content;
         var handle = new WindowInteropHelper(window).EnsureHandle();
         void Assert(bool value, string message) { if (!value) throw new Exception(message); Console.WriteLine("PASS " + message); }
+        window.Show();
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        if (ShellFileDrop.RequiresShellDrop)
+            Assert(GetProp(handle, "OleDropTargetInterface") == IntPtr.Zero,
+                "Elevated window removes the OLE target so Explorer can use native file drop");
         int restarts = 0; settings.RestartRequested += (_,_) => restarts++;
         settings.IsPersian = true;
         PumpUntil(() => coordinator.Current.Language == AppLanguage.Persian && Strings.Current.Language == AppLanguage.Persian);
@@ -63,6 +71,28 @@ internal static partial class ProductVisualChecks
         PumpUntil(() => loaded.IsCompleted);
         var servers = loaded.GetAwaiter().GetResult();
         Assert(servers.Any(s=>s.Protocol==VpnProtocol.WireGuard) && servers.Any(s=>s.Protocol==VpnProtocol.OpenVPN), "WireGuard conf and OpenVPN ovpn survive native file-drop detection and parsing");
+        var previousClipboard = Clipboard.GetDataObject();
+        try
+        {
+            string pasteFile = Path.Combine(directory, "copied-file.ovpn");
+            File.WriteAllText(pasteFile, File.ReadAllText(ovpn));
+            Clipboard.SetFileDropList(new StringCollection { pasteFile });
+            var mainPaste = (Task<bool>)typeof(MainWindow).GetMethod("ImportClipboardFilesAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(window, null)!;
+            PumpUntil(() => mainPaste.IsCompleted);
+            Assert(mainPaste.GetAwaiter().GetResult() && coordinator.Current.Subscriptions.Any(s => s.Name == "copied-file"),
+                "Main window imports a copied Explorer file through the Ctrl+V path");
+            // The routed paste command is also available in the Add dialog;
+            // this verifies real CF_HDROP clipboard contents without changing routes.
+            var add = new Nexora.App.Views.AddSourceWindow();
+            // PasteInto is shared by the paste button and the routed command.
+            typeof(Nexora.App.Views.AddSourceWindow).GetMethod("PasteInto", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(add, new object[] { add.FindName("SourceBox") });
+            Assert(add.SourceName == "copied-file" && add.SourceText.Contains("remote openvpn.example.invalid"),
+                "A copied Explorer file imports through Paste with its original name");
+            add.Close();
+        }
+        finally { if (previousClipboard != null) Clipboard.SetDataObject(previousClipboard); else Clipboard.Clear(); }
         settings.TranslateServerNames = false;
         PumpUntil(() => !coordinator.Current.TranslateServerNames);
         Draw(root,1280,800,Path.Combine(directory,"english-no-translation.png"));
@@ -86,5 +116,6 @@ internal static partial class ProductVisualChecks
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr memory);
     [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr memory);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window,uint message,IntPtr data,IntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetProp(IntPtr window, string name);
 }
 

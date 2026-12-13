@@ -6,12 +6,12 @@ A Windows client for managing proxy configurations and subscriptions, testing la
 
 ## Download
 
-**Current version: v0.9.24** · Windows 10 and 11
+**Current version: v0.9.25** · Windows 10 and 11
 
 | Architecture | Installer |
 | --- | --- |
-| 64-bit Windows | [Nexora-Setup-0.9.24-x64.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x64.exe) |
-| 32-bit Windows | [Nexora-Setup-0.9.24-x86.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x86.exe) |
+| 64-bit Windows | [Nexora-Setup-0.9.25-x64.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
+| 32-bit Windows | [Nexora-Setup-0.9.25-x86.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
 
 Download an installer to use the app. The Code tab contains source code. The .NET desktop runtime and OpenVPN prerequisites are included with setup.
 

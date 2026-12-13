@@ -428,7 +428,7 @@
                               </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
-                              <Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding LatencyText}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+                              <Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding LatencyTip}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
                               
                             </StackPanel>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
@@ -447,7 +447,7 @@
                             </TextBlock>
                             <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,7,6,0" VerticalAlignment="Center">
                               <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Protocol}" Style="{StaticResource Text.RowTag}"/><TextBlock Text="{Binding ConnectionLabel}" Foreground="{DynamicResource Brush.Accent}" FontSize="10" Margin="6,0,0,0"/></StackPanel>
-                              <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding LatencyText}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/></StackPanel>
+                              <StackPanel Orientation="Horizontal"><Button Style="{StaticResource Button.PingValue}" ToolTip="{Binding LatencyTip}" Content="{Binding LatencyText}" Command="{Binding DataContext.PingOneCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/></StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,7,0,0" Orientation="Horizontal" VerticalAlignment="Center">
                               <Button Content="✎" Style="{StaticResource Button.ChipClose}" Width="26" Height="26" FontSize="13" ToolTip="{loc:Str Servers.Edit}" Visibility="{Binding DataContext.AllowOwnSources, Converter={StaticResource BoolToVisibility}, RelativeSource={RelativeSource AncestorType=ListBox}}" Command="{Binding DataContext.EditServerCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>

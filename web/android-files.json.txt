@@ -1,0 +1,405 @@
+{
+  "/downloads/Nexora-Android-2.5.12.apk": {
+    "name": "Nexora-Android-2.5.12-build222.apk",
+    "size": 89204573,
+    "sha256": "36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0",
+    "type": "application/vnd.android.package-archive",
+    "parts": [
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-0",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-1",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-2",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-3",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-4",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-5",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-6",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-7",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-8",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-9",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-10",
+        "size": 5318493
+      }
+    ],
+    "url": "https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk"
+  },
+  "/downloads/Nexora-Android-2.5.12-build222.apk": {
+    "name": "Nexora-Android-2.5.12-build222.apk",
+    "size": 89204573,
+    "sha256": "36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0",
+    "type": "application/vnd.android.package-archive",
+    "parts": [
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-0",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-1",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-2",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-3",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-4",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-5",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-6",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-7",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-8",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-9",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0/8mb-10",
+        "size": 5318493
+      }
+    ],
+    "url": "https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk"
+  },
+  "/downloads/Nexora-delta-208-222.nxd": {
+    "name": "Nexora-delta-208-222.nxd",
+    "size": 1098567,
+    "sha256": "4a5872fae1f83f18cf2d59526b7111f88a679d17e8a1ad3e1e20249d25875c17",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/4a5872fae1f83f18cf2d59526b7111f88a679d17e8a1ad3e1e20249d25875c17/8mb-0",
+        "size": 1098567
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-208-222.nxd"
+  },
+  "/downloads/Nexora-delta-209-222.nxd": {
+    "name": "Nexora-delta-209-222.nxd",
+    "size": 1098567,
+    "sha256": "24c0a170dac5af7af9ea5a20920cb1802cd4a529a6d0617106b62f1facded66d",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/24c0a170dac5af7af9ea5a20920cb1802cd4a529a6d0617106b62f1facded66d/8mb-0",
+        "size": 1098567
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-209-222.nxd"
+  },
+  "/downloads/Nexora-delta-210-222.nxd": {
+    "name": "Nexora-delta-210-222.nxd",
+    "size": 1098566,
+    "sha256": "c8352d6c2b3798f56304c0762f26e45609fffca671d83fd168842a807a2af545",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/c8352d6c2b3798f56304c0762f26e45609fffca671d83fd168842a807a2af545/8mb-0",
+        "size": 1098566
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-210-222.nxd"
+  },
+  "/downloads/Nexora-delta-211-222.nxd": {
+    "name": "Nexora-delta-211-222.nxd",
+    "size": 1098567,
+    "sha256": "0833a50ed9091e98bf65e39163a8a9be9a9e574d7137f7580620d33b772aea5e",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/0833a50ed9091e98bf65e39163a8a9be9a9e574d7137f7580620d33b772aea5e/8mb-0",
+        "size": 1098567
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-211-222.nxd"
+  },
+  "/downloads/Nexora-delta-213-222.nxd": {
+    "name": "Nexora-delta-213-222.nxd",
+    "size": 1096553,
+    "sha256": "8230cff210913a5cd752440c231e102f90f4445993c760377ff201922ad869a5",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/8230cff210913a5cd752440c231e102f90f4445993c760377ff201922ad869a5/8mb-0",
+        "size": 1096553
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-213-222.nxd"
+  },
+  "/downloads/Nexora-delta-214-222.nxd": {
+    "name": "Nexora-delta-214-222.nxd",
+    "size": 1096553,
+    "sha256": "dfcd6d9d958749b00571ec180398dd3d62db7a6cfd7f782100d193f9d70efded",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/dfcd6d9d958749b00571ec180398dd3d62db7a6cfd7f782100d193f9d70efded/8mb-0",
+        "size": 1096553
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-214-222.nxd"
+  },
+  "/downloads/Nexora-delta-215-222.nxd": {
+    "name": "Nexora-delta-215-222.nxd",
+    "size": 1096554,
+    "sha256": "93c842e51c46d3e882cffb604971fa0711577e7d7aa23bcd2276685ce64dc39c",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/93c842e51c46d3e882cffb604971fa0711577e7d7aa23bcd2276685ce64dc39c/8mb-0",
+        "size": 1096554
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-215-222.nxd"
+  },
+  "/downloads/Nexora-delta-216-222.nxd": {
+    "name": "Nexora-delta-216-222.nxd",
+    "size": 1083710,
+    "sha256": "6038706a06406677a1d899ce8bc621ecdc105ed460a5ca53a98b083074546bbd",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/6038706a06406677a1d899ce8bc621ecdc105ed460a5ca53a98b083074546bbd/8mb-0",
+        "size": 1083710
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-216-222.nxd"
+  },
+  "/downloads/Nexora-delta-217-222.nxd": {
+    "name": "Nexora-delta-217-222.nxd",
+    "size": 1083599,
+    "sha256": "d30230750fadd3049f9c8be99dc0553c3442a9e5661876d10bb50d66c8dfbf72",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/d30230750fadd3049f9c8be99dc0553c3442a9e5661876d10bb50d66c8dfbf72/8mb-0",
+        "size": 1083599
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-217-222.nxd"
+  },
+  "/downloads/Nexora-delta-218-222.nxd": {
+    "name": "Nexora-delta-218-222.nxd",
+    "size": 1083600,
+    "sha256": "737519454c588cbd085c5d7ead9db37138da12b46abf9176f5c218a3384507b4",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/737519454c588cbd085c5d7ead9db37138da12b46abf9176f5c218a3384507b4/8mb-0",
+        "size": 1083600
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-218-222.nxd"
+  },
+  "/downloads/Nexora-delta-219-222.nxd": {
+    "name": "Nexora-delta-219-222.nxd",
+    "size": 1083600,
+    "sha256": "c0dc92d06df8b3da5c6db76768f91d955eb9188d8cd817ce6f60d809c9b2e66d",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/c0dc92d06df8b3da5c6db76768f91d955eb9188d8cd817ce6f60d809c9b2e66d/8mb-0",
+        "size": 1083600
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-219-222.nxd"
+  },
+  "/downloads/Nexora-delta-220-222.nxd": {
+    "name": "Nexora-delta-220-222.nxd",
+    "size": 1083599,
+    "sha256": "feb6b2bb1b1f85f5e1127e030ee16b4fa295324bd908aefdacfcc001c5ab18f0",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/feb6b2bb1b1f85f5e1127e030ee16b4fa295324bd908aefdacfcc001c5ab18f0/8mb-0",
+        "size": 1083599
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-220-222.nxd"
+  },
+  "/downloads/Nexora-delta-221-222.nxd": {
+    "name": "Nexora-delta-221-222.nxd",
+    "size": 1083601,
+    "sha256": "304d0c5332dcbaaee220ba9cbc18d7b09e294acc274c86f7e86a2936e1136052",
+    "type": "application/octet-stream",
+    "parts": [
+      {
+        "key": "nexora/android/build222/304d0c5332dcbaaee220ba9cbc18d7b09e294acc274c86f7e86a2936e1136052/8mb-0",
+        "size": 1083601
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/downloads/Nexora-delta-221-222.nxd"
+  },
+  "/downloads/Nexora-2.5.12-build222-source.zip": {
+    "name": "Nexora-2.5.12-build222-source.zip",
+    "size": 46462440,
+    "sha256": "069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423",
+    "type": "application/zip",
+    "parts": [
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-0",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-1",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-2",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-3",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-4",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/069ea479cf517befa2040552d3a8056f84fe3aea6744af1d86d20185e7004423/8mb-5",
+        "size": 4519400
+      }
+    ],
+    "url": "https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-2.5.12-build222-source.zip"
+  },
+  "/media/android-cinematic-222.mp4": {
+    "name": "Nexora-Android-2.5.12-Cinematic-Lost-On-You.mp4",
+    "size": 15391855,
+    "sha256": "a558d1d8518981b552e06bec473fd482283dc9ef1c6a17b12f1d8a7f148f16c1",
+    "type": "video/mp4",
+    "parts": [
+      {
+        "key": "nexora/android/build222/a558d1d8518981b552e06bec473fd482283dc9ef1c6a17b12f1d8a7f148f16c1/8mb-0",
+        "size": 8388608
+      },
+      {
+        "key": "nexora/android/build222/a558d1d8518981b552e06bec473fd482283dc9ef1c6a17b12f1d8a7f148f16c1/8mb-1",
+        "size": 7003247
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-cinematic-222.mp4"
+  },
+  "/media/android-cinematic-222.jpg": {
+    "name": "Nexora-Android-Cinematic-Poster.jpg",
+    "size": 202137,
+    "sha256": "0f20a73e7d9301e828be4d4560fae4dd37f7ea10a48ec926f6d4ed13f1b49c8b",
+    "type": "image/jpeg",
+    "parts": [
+      {
+        "key": "nexora/android/build222/0f20a73e7d9301e828be4d4560fae4dd37f7ea10a48ec926f6d4ed13f1b49c8b/8mb-0",
+        "size": 202137
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-cinematic-222.jpg"
+  },
+  "/media/android-home.webp": {
+    "name": "android-home.webp",
+    "size": 24400,
+    "sha256": "47d4a6846820cab6abb5a8e622b1dd647dad28d2848dc308cc1b352abd1263a1",
+    "type": "image/webp",
+    "parts": [
+      {
+        "key": "nexora/android/build222/47d4a6846820cab6abb5a8e622b1dd647dad28d2848dc308cc1b352abd1263a1/8mb-0",
+        "size": 24400
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-home.webp"
+  },
+  "/media/android-import.webp": {
+    "name": "android-import.webp",
+    "size": 22682,
+    "sha256": "d4f40ba26cfa2f0d0b7dfe32f2bf6dabf68a2b53f79c1b30d48f6f0bd8a9746f",
+    "type": "image/webp",
+    "parts": [
+      {
+        "key": "nexora/android/build222/d4f40ba26cfa2f0d0b7dfe32f2bf6dabf68a2b53f79c1b30d48f6f0bd8a9746f/8mb-0",
+        "size": 22682
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-import.webp"
+  },
+  "/media/android-qr.webp": {
+    "name": "android-qr.webp",
+    "size": 26760,
+    "sha256": "f3215306ce7c8d9e38468996a4bb63a7e073717626a9c122d193fecca443d9dc",
+    "type": "image/webp",
+    "parts": [
+      {
+        "key": "nexora/android/build222/f3215306ce7c8d9e38468996a4bb63a7e073717626a9c122d193fecca443d9dc/8mb-0",
+        "size": 26760
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-qr.webp"
+  },
+  "/media/android-routing.webp": {
+    "name": "android-routing.webp",
+    "size": 21156,
+    "sha256": "8dd0df08d49b622a3b19bf5c89cd05d6309f049a522da90d48f7c630ddfb244c",
+    "type": "image/webp",
+    "parts": [
+      {
+        "key": "nexora/android/build222/8dd0df08d49b622a3b19bf5c89cd05d6309f049a522da90d48f7c630ddfb244c/8mb-0",
+        "size": 21156
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-routing.webp"
+  },
+  "/media/android-themes.webp": {
+    "name": "android-themes.webp",
+    "size": 27020,
+    "sha256": "20ea32853fe99a92c40223aa3b009a5ec1aeebc128e03c8f7fd091b7c332fc9c",
+    "type": "image/webp",
+    "parts": [
+      {
+        "key": "nexora/android/build222/20ea32853fe99a92c40223aa3b009a5ec1aeebc128e03c8f7fd091b7c332fc9c/8mb-0",
+        "size": 27020
+      }
+    ],
+    "url": "https://raw.githubusercontent.com/hamidkiller-u/nexora-android/d956260da0342255ad7f1e4f179f769f820a9cd5/media/android-themes.webp"
+  }
+}

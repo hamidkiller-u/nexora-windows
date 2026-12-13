@@ -2,6 +2,7 @@ using System;
 using System.CodeDom.Compiler;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -55,6 +56,7 @@ public partial class MainWindow : Window, IComponentConnector
 		SettingsGroups.AddHandler(Expander.ExpandedEvent, new RoutedEventHandler(OnGroupExpanded));
 		RefuseWheelOnDropdowns();
 		PassTheWheelUp();
+        ServerList.LostMouseCapture += (_, _) => CancelCapturedRowDrag();
 		DataContextChanged += (object _, DependencyPropertyChangedEventArgs _) =>
 		{
 			if (DataContext is DashboardViewModel dashboardViewModel)
@@ -70,6 +72,18 @@ public partial class MainWindow : Window, IComponentConnector
 	protected override void OnPreviewKeyDown(KeyEventArgs e)
 	{
 		base.OnPreviewKeyDown(e);
+        if (e.Key == Key.Escape && _carrying != null && ServerList.IsMouseCaptured)
+        {
+            CancelCapturedRowDrag();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.V && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && Clipboard.ContainsFileDropList())
+        {
+            _ = ImportClipboardFilesAsync();
+            e.Handled = true;
+            return;
+        }
 		if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox) && DataContext is DashboardViewModel copyViewModel)
 		{
 			_ = copyViewModel.CopySelectedConfigAsync();
@@ -319,6 +333,13 @@ public partial class MainWindow : Window, IComponentConnector
 
 	private void OnServerListMouseMove(object sender, MouseEventArgs e)
 	{
+        if (_carrying != null && ServerList.IsMouseCaptured && ShellFileDrop.RequiresShellDrop)
+        {
+            var target = RowUnder(ServerList.InputHitTest(e.GetPosition(ServerList)) as DependencyObject);
+            if (target != null && DataContext is DashboardViewModel vm && vm.DragOver(_carrying, target))
+                Slide(ContainerFor(target));
+            return;
+        }
 		if (_dragging == null || e.LeftButton != MouseButtonState.Pressed)
 		{
 			return;
@@ -336,6 +357,13 @@ public partial class MainWindow : Window, IComponentConnector
 			dashboardViewModel.BeginDrag(dragging);
 		}
 		Lift(dragging, held: true);
+        if (ShellFileDrop.RequiresShellDrop)
+        {
+            // Elevated windows use WM_DROPFILES for Explorer. Their OLE drop
+            // target is deliberately revoked, so reorder rows using mouse capture.
+            ServerList.CaptureMouse();
+            return;
+        }
 		try
 		{
 			DragDrop.DoDragDrop(ServerList, dragging, DragDropEffects.Move);

@@ -53,7 +53,7 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
             try
             {
                 var servers = source.Kind == SubscriptionKind.Url
-                    ? await FetchUrlAsync(source, cancellationToken).ConfigureAwait(false) : ParseText(source.Value);
+                    ? await FetchUrlAsync(source, cancellationToken).ConfigureAwait(false) : ParseManual(source);
                 if (servers.Count == 0) throw new VpnException(VpnErrorCode.ServerListEmpty, "The source returned no usable configurations.");
                 all.AddRange(servers.Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
                 refreshed.Add(source);
@@ -124,6 +124,16 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 		}
 		return subscriptionParseResult.Servers;
 	}
+
+    private IReadOnlyList<VpnServer> ParseManual(SubscriptionSource source)
+    {
+        var parsed = ParseText(source.Value);
+        if (parsed.Count == 1 && parsed[0] is { Protocol: VpnProtocol.OpenVPN } server &&
+            !string.IsNullOrWhiteSpace(source.Name) && (server.Name == "OpenVPN" ||
+                server.Name == server.Host || server.Name == $"{server.Host}:{server.Port}"))
+            return new[] { server with { Name = source.Name } };
+        return parsed;
+    }
 
 	private async Task SaveCacheAsync(IReadOnlyList<VpnServer> servers, IReadOnlyList<SubscriptionSource> loaded, CancellationToken cancellationToken)
 	{
@@ -196,7 +206,7 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 		List<SubscriptionSource> enabled = Sources.Where((SubscriptionSource s) => s.IsEnabled).ToList();
         var kept = BelongingTo(cached, enabled.Where(s => s.Kind == SubscriptionKind.Url).ToArray()).ToList();
         foreach (var source in enabled.Where(s => s.Kind == SubscriptionKind.Manual))
-            kept.AddRange(ParseText(source.Value).Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
+            kept.AddRange(ParseManual(source).Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
 		_logger.Log(LogLevel.Information, $"Showing {kept.Count} saved configurations while the subscriptions refresh.");
 		return Adopt(kept.DistinctBy(s => s.Id, StringComparer.Ordinal).ToArray());
 	}

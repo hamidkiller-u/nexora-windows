@@ -42,6 +42,13 @@ public partial class AddSourceWindow : Window, IComponentConnector
 
 	private void OnPasteCommand(object sender, ExecutedRoutedEventArgs e)
 	{
+        if (Clipboard.ContainsFileDropList())
+        {
+            var files = Clipboard.GetFileDropList();
+            if (files.Count > 0 && files[0] is string path) LoadConfigFile(path);
+            e.Handled = true;
+            return;
+        }
 		if (Keyboard.FocusedElement is TextBox box)
 		{
 			PasteInto(box);
@@ -56,6 +63,12 @@ public partial class AddSourceWindow : Window, IComponentConnector
 	{
 		try
 		{
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList();
+                if (files.Count > 0 && files[0] is string path) LoadConfigFile(path);
+                return;
+            }
 			if (ScanClipboardImage())
 			{
 				return;
@@ -300,7 +313,7 @@ public partial class AddSourceWindow : Window, IComponentConnector
 			SourceBox.CaretIndex = text.Length;
 			Show(Strings.Format("Subs.FileLoaded", info.Name));
 			SourceText = text;
-			SourceName = NameBox.Text.Trim();
+			SourceName = string.IsNullOrWhiteSpace(NameBox.Text) ? Path.GetFileNameWithoutExtension(path) : NameBox.Text.Trim();
 			Finish(accepted: true);
 		}
 		catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is NotSupportedException)

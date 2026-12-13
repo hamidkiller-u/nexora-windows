@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using System.Windows;
 using System.Windows.Interop;
@@ -12,6 +13,12 @@ namespace Nexora.App.Services;
 // WM_DROPFILES fallback can, once WPF has finished registering its drop targets.
 public sealed class ShellFileDrop
 {
+    public static bool RequiresShellDrop { get; } = IsElevated();
+    private static bool IsElevated()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
     private readonly Window _window;
     private readonly Action<IReadOnlyList<string>> _receive;
     private HwndSource? _source;
@@ -21,6 +28,7 @@ public sealed class ShellFileDrop
         _window = window; _receive = receive;
         window.SourceInitialized += (_, _) => Attach();
         window.Loaded += (_, _) => window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(Enable));
+        window.ContentRendered += (_, _) => Enable();
         window.Activated += (_, _) => Enable();
         window.Closed += (_, _) => { if (_handle != IntPtr.Zero) DragAcceptFiles(_handle, false); _source?.RemoveHook(Message); };
         if (new WindowInteropHelper(window).Handle != IntPtr.Zero) Attach();
@@ -37,6 +45,11 @@ public sealed class ShellFileDrop
         if (_handle == IntPtr.Zero) return;
         foreach (uint message in new uint[] { 0x0233, 0x0049, 0x004A })
             ChangeWindowMessageFilterEx(_handle, message, 1, IntPtr.Zero);
+        // Explorer tries OLE before WM_DROPFILES. WPF's registered OLE target
+        // cannot be called across integrity levels, so merely accepting shell
+        // messages still leaves a blocked drop cursor. Remove that target only
+        // for elevated windows so Explorer uses its legacy file-drop path.
+        if (RequiresShellDrop) RevokeDragDrop(_handle);
         DragAcceptFiles(_handle, true);
     }
     private IntPtr Message(IntPtr hwnd, int message, IntPtr data, IntPtr extra, ref bool handled)
@@ -61,6 +74,7 @@ public sealed class ShellFileDrop
         return IntPtr.Zero;
     }
     [DllImport("user32.dll")] private static extern bool ChangeWindowMessageFilterEx(IntPtr window, uint message, uint action, IntPtr filter);
+    [DllImport("ole32.dll")] private static extern int RevokeDragDrop(IntPtr window);
     [DllImport("shell32.dll")] private static extern void DragAcceptFiles(IntPtr window, bool accept);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern uint DragQueryFile(IntPtr drop, uint index, StringBuilder? file, uint size);
     [DllImport("shell32.dll")] private static extern void DragFinish(IntPtr drop);

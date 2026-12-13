@@ -99,7 +99,7 @@ public static class OpenVpnProfileParser
 		server = new VpnServer
 		{
 			Id = "openvpn-" + host + "-" + port.ToString(CultureInfo.InvariantCulture),
-			Name = $"{host}:{port}",
+			Name = "OpenVPN",
 			Host = host,
 			Port = port,
 			Protocol = VpnProtocol.OpenVPN,
@@ -193,7 +193,7 @@ public static class OpenVpnProfileParser
 					int separator = credential.IndexOf(':', StringComparison.Ordinal);
 					if (separator <= 0 || separator == credential.Length - 1 || credential.IndexOfAny(new[] { '\r', '\n' }) >= 0)
 					{
-						error = "This OpenVPN profile requests a username and password; add credentials to its openvpn:// link before connecting.";
+						error = "This OpenVPN profile requires a username and password. Edit this configuration and fill in Username and Password before connecting.";
 						return false;
 					}
 					authContents = credential.Substring(0, separator) + Environment.NewLine + credential.Substring(separator + 1) + Environment.NewLine;

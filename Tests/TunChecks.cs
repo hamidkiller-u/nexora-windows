@@ -39,6 +39,17 @@ internal static class TunChecks
             check(core.ExitCode==0,"Bundled sing-box accepts the corrected TUN configuration: "+bridge+" "+output);
         }
         check(SingBoxConfigBuilder.TunDnsAddress=="172.19.0.2","The DNS peer is distinct from the adapter's own address");
+        var named = server with { Host = "transport.example.invalid", Protocol = VpnProtocol.VLess,
+            Credential = "22222222-2222-4222-8222-222222222222",
+            Transport = new Dictionary<string,string> { ["security"] = "tls", ["peer"] = "certificate.example.invalid" } };
+        var resolvedOptions = options with { ResolvedServerAddress = "192.0.2.17" };
+        var sing = JsonNode.Parse(SingBoxConfigBuilder.Build(named, resolvedOptions))!;
+        var xray = JsonNode.Parse(XrayConfigBuilder.Build(named, resolvedOptions with { Mode = TunnelMode.SystemProxy }))!;
+        check((string?)sing["outbounds"]![0]!["server"] == "192.0.2.17" &&
+            (string?)sing["outbounds"]![0]!["tls"]!["server_name"] == "certificate.example.invalid" &&
+            (string?)xray["outbounds"]![0]!["settings"]!["vnext"]![0]!["address"] == "192.0.2.17" &&
+            (string?)xray["outbounds"]![0]!["streamSettings"]!["tlsSettings"]!["serverName"] == "certificate.example.invalid",
+            "Both cores use the pre-resolved endpoint without replacing the TLS peer name");
         check(!(AppSettings.Default with {KillSwitch=true,ExclusiveConnection=false}).ToVpnOptions().ExclusiveConnection,
             "Enabling the kill switch does not silently disconnect unrelated Windows VPN sessions");
     }

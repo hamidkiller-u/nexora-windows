@@ -115,15 +115,13 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
                 {
                     var addresses = System.Net.IPAddress.TryParse(host, out var literal) ? new[] { literal }
                         : await System.Net.Dns.GetHostAddressesAsync(host, resolve.Token).ConfigureAwait(false);
-                    options = options with { TunnelRouteExclusions = addresses.Select(ip => ip + (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32")).ToArray() };
-                    if (vpnCoreKind == VpnCoreKind.Xray && !System.Net.IPAddress.TryParse(host, out _))
-                    {
-                        var chosen = addresses.FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork) ?? addresses.First();
-                        var transport = server.Transport.ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
-                        if (!transport.ContainsKey("sni")) transport["sni"] = host;
-                        if (!transport.ContainsKey("host")) transport["host"] = host;
-                        server = server with { Host = chosen.ToString(), Transport = transport };
-                    }
+                    if (addresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
+                    var chosen = addresses.FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork) ?? addresses.First();
+                    options = options with {
+                        TunnelRouteExclusions = options.TunnelRouteExclusions.Concat(addresses.Select(ip => ip +
+                            (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32"))).Distinct().ToArray(),
+                        ResolvedServerAddress = chosen.ToString()
+                    };
                 }
                 catch (Exception exception) when (exception is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 { throw new VpnException(VpnErrorCode.DnsResolutionFailed, "The VPN server address could not be resolved before creating the tunnel.", exception); }
@@ -154,6 +152,9 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			if (server.Protocol == VpnProtocol.Dnstt)
 			{
 				outboundServer = await StartDnsttAsync(server, options, cancellationToken).ConfigureAwait(false);
+                // The outer DNSTT client now owns the remote transport; the inner
+                // SSH/SOCKS outbound must still dial its local listener.
+                options = options with { ResolvedServerAddress = string.Empty };
 			}
 			if (vpnCoreKind == VpnCoreKind.Xray && options.Mode == TunnelMode.Tun)
 			{

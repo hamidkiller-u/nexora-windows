@@ -177,6 +177,8 @@ public sealed class ServerRowViewModel : ObservableObject
     private string? _probeKind;
 
     public bool TrafficVerified { get; private set; }
+    public string LatencyTip => _probeKind == null ? LatencyText
+        : Strings.Format("Ping.EndpointOnly", _probeKind);
 	public string LatencyText
 	{
 		get
@@ -187,7 +189,7 @@ public sealed class ServerRowViewModel : ObservableObject
 				return Strings.Get("Servers.NotTested");
 			}
             if (_probeKind != null && LatencyMilliseconds == null)
-                return _probeKind + " · " + Strings.Get("Ping.NoEndpointReply");
+                return Strings.Get("Ping.NoEndpointReply");
 			if (!IsReachable)
 			{
 				return Strings.Get("Servers.Unreachable");
@@ -197,7 +199,7 @@ public sealed class ServerRowViewModel : ObservableObject
 			{
 				return Strings.Get("Servers.Unreachable");
 			}
-            return (_probeKind == null ? "" : _probeKind + " · ") + Math.Max(1, latencyMilliseconds.GetValueOrDefault()).ToString(CultureInfo.InvariantCulture) + " " + Strings.Get("Servers.PingUnit");
+            return (_probeKind == null ? "" : Strings.Get("Ping.Endpoint") + " · ") + Math.Max(1, latencyMilliseconds.GetValueOrDefault()).ToString(CultureInfo.InvariantCulture) + " " + Strings.Get("Servers.PingUnit");
 		}
 	}
 
@@ -368,6 +370,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		SignalBars = signalBars;
 		OnPropertyChanged("LatencyMilliseconds");
 		OnPropertyChanged("LatencyText");
+		OnPropertyChanged(nameof(LatencyTip));
 		OnPropertyChanged("Quality");
 	}
 
@@ -380,6 +383,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		SignalBars = 0;
 		IsReachable = true;
 		OnPropertyChanged("LatencyText");
+		OnPropertyChanged(nameof(LatencyTip));
 		OnPropertyChanged("Quality");
 	}
 
@@ -388,6 +392,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		OnPropertyChanged("Name");
         OnPropertyChanged(nameof(ConnectionLabel));
 		OnPropertyChanged("LatencyText");
+		OnPropertyChanged(nameof(LatencyTip));
 		OnPropertyChanged("FavouriteTip");
 		OnPropertyChanged("GroupName");
 	}

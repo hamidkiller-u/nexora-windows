@@ -44,6 +44,9 @@ public sealed record VpnOptions
     public bool ExclusiveConnection { get; init; }
     public IReadOnlyList<string> TunnelRouteExclusions { get; init; } = Array.Empty<string>();
     public string LoopbackInterface { get; init; } = string.Empty;
+    // Resolve the transport before Windows DNS is redirected into the tunnel.
+    // Keep VpnServer.Host intact for TLS, HTTP Host and server identity.
+    public string ResolvedServerAddress { get; init; } = string.Empty;
 
 	public IReadOnlyList<string> SplitTunnelBypassSites { get; init; } = Array.Empty<string>();
 

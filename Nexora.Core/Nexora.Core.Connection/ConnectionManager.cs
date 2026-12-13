@@ -57,6 +57,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 	public ConnectionState State => _machine.State;
 
 	public ConnectionSnapshot Snapshot => _snapshot;
+    public bool HasRunningCore => _engine.IsRunning;
 
 	public event EventHandler<IReadOnlyList<AppUsage>>? AppUsageIncreased;
 
@@ -341,6 +342,17 @@ public sealed class ConnectionManager : IAsyncDisposable
             TimeSpan? latency = null;
 			if (options.Mode == TunnelMode.SystemProxy)
 				await _proxy.ApplyAsync(options.HttpPort, options.ProxyBypass, token).ConfigureAwait(false);
+            if (options.Mode == TunnelMode.Tun)
+            {
+                // An adapter alone is not an internet connection. Verify after DNS
+                // and routing have been applied, without using the system proxy.
+                using var verification = CancellationTokenSource.CreateLinkedTokenSource(token);
+                verification.CancelAfter(TimeSpan.FromSeconds(20));
+                try { latency = await _verifier.VerifyAsync(0, verification.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+                if (!latency.HasValue)
+                    throw new VpnException(VpnErrorCode.NoInternet, "The whole-system adapter started, but internet traffic through the tunnel could not be verified.");
+            }
 			if (!_machine.TryTransition(ConnectionState.Connected))
 			{
 				await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
@@ -353,7 +365,8 @@ public sealed class ConnectionManager : IAsyncDisposable
 				Server = server,
 				ConnectedAtUtc = DateTimeOffset.UtcNow,
 				Latency = latency,
-				TrafficVerified = false, IsCheckingTraffic = true,
+				TrafficVerified = latency.HasValue, IsCheckingTraffic = !latency.HasValue,
+				TrafficCheckedAtUtc = latency.HasValue ? DateTimeOffset.UtcNow : null,
 				Error = null
 			});
 			if (_traffic != null && server.Protocol != VpnProtocol.OpenVPN)

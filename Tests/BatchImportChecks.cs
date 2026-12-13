@@ -155,6 +155,33 @@ internal static class BatchImportChecks
         var changed=uiCoordinator.Current.Subscriptions.Single(s=>s.Id==wgSource.Id);
         check(changed.Kind==SubscriptionKind.Manual && changed.Info==null && changed.LastUpdatedUtc==null && changed.ServerCount==1,
             "Changing source contents clears stale subscription usage without losing the correct manual count");
+        var removeMethod = typeof(DashboardViewModel).GetMethod("ReloadImportedGroupAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)removeMethod.Invoke(dashboard, new object[] { wgSource.Id })!;
+        var deleting = dashboard.Servers.First();
+        await manager.ConnectAsync(deleting.Server, default);
+        dashboard.ConfirmSourceRemoval = _ => false;
+        var sourceFilter = dashboard.SourceFilters.Single(f => f.SourceId == wgSource.Id);
+        await dashboard.RemoveSourceCommand.ExecuteAsync(sourceFilter);
+        check(uiSources.Find(wgSource.Id) != null && manager.Snapshot.Server?.Id == deleting.Server.Id &&
+            manager.State == ConnectionState.Connected, "Canceling source deletion preserves the source and its active connection");
+        dashboard.ConfirmSourceRemoval = _ => true;
+        await dashboard.RemoveSourceCommand.ExecuteAsync(sourceFilter);
+        check(uiSources.Find(wgSource.Id) == null && manager.State == ConnectionState.Disconnected,
+            "Confirmed deletion disconnects the active configuration before removing its source");
+        check(dashboard.SelectedSourceId == null && dashboard.SourceFilters.Single(f => f.SourceId == null).IsSelected &&
+            dashboard.Servers.Count > 0 && dashboard.Servers.All(r => r.SourceId != wgSource.Id),
+            "Deleting the selected source immediately shows All and the remaining configurations");
+        var survivor = dashboard.Servers.First();
+        await manager.ConnectAsync(survivor.Server, default);
+        var otherFilter = dashboard.SourceFilters.First(f => f.SourceId != null && f.SourceId != survivor.SourceId);
+        await dashboard.RemoveSourceCommand.ExecuteAsync(otherFilter);
+        check(manager.State == ConnectionState.Connected && manager.Snapshot.Server?.Id == survivor.Server.Id,
+            "Deleting an unrelated source preserves the active connection");
+        await manager.DisconnectAsync(default);
+        foreach (var remaining in dashboard.SourceFilters.Where(f => f.SourceId != null).ToArray())
+            await dashboard.RemoveSourceCommand.ExecuteAsync(remaining);
+        check(dashboard.SelectedSourceId == null && dashboard.Servers.Count == 0 && dashboard.SourceFilters.Single().IsSelected,
+            "Deleting the last source leaves All selected with a valid empty list");
         await manager.DisposeAsync();
     }
 

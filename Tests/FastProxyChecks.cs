@@ -62,19 +62,26 @@ internal static class FastProxyChecks
         tunManager.UseTunnelPrograms(new[] { Environment.ProcessPath ?? "nexora.exe" });
         tunManager.UpdateSettings(AppSettings.Default with { Mode = TunnelMode.Tun, TunnelDns = "9.9.9.9", KillSwitch = true,
             AutoReconnect = false });
-        check(await tunManager.ConnectAsync(server, default).WaitAsync(TimeSpan.FromSeconds(2)),
-            "A ready whole-system tunnel connects while the verification endpoints are offline");
+        var tunConnect = tunManager.ConnectAsync(server, default);
         await tunVerifier.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        check(tunEngine.IsRunning && tunManager.State == ConnectionState.Connected && tunDns.Applied == 1 && tunFirewall.Engaged == 1 &&
+        check(!tunConnect.IsCompleted && tunEngine.IsRunning && tunManager.State == ConnectionState.Connecting && tunDns.Applied == 1 && tunFirewall.Engaged == 1 &&
             !tunManager.Snapshot.TrafficVerified,
-            "TUN preserves tunnel DNS and kill switch while reporting that internet verification is pending");
+            "TUN waits for real internet verification after applying DNS and kill switch");
         tunVerifier.Result.TrySetResult(null);
-        for (int i = 0; i < 100 && tunManager.Snapshot.TrafficCheckedAtUtc == null; i++) await Task.Delay(10);
-        check(tunManager.State == ConnectionState.Connected && tunEngine.IsRunning && tunManager.Snapshot.Error == null && !tunManager.Snapshot.TrafficVerified,
-            "A failed background TUN health check never mistakes a slow endpoint for a broken configuration");
-        await tunManager.DisconnectAsync(default);
+        check(!await tunConnect && tunManager.State == ConnectionState.Faulted && !tunEngine.IsRunning &&
+            tunManager.Snapshot.Error?.Code == Nexora.Core.Errors.VpnErrorCode.NoInternet,
+            "An adapter with no internet never appears connected");
         check(!tunEngine.IsRunning && tunDns.Restored == 1 && tunFirewall.Released == 1,
-            "Disconnect after a failed TUN verification restores DNS, releases the kill switch and stops the core");
+            "Failed TUN verification restores DNS, releases the kill switch and stops the core");
+        var verified = new PendingVerifier();
+        await using var workingTun = new ConnectionManager(new Engine(), new Proxy(), verified, new Logger());
+        workingTun.UpdateSettings(AppSettings.Default with { Mode = TunnelMode.Tun, AutoReconnect = false });
+        var verifiedConnect = workingTun.ConnectAsync(server, default);
+        await verified.Started.Task;
+        verified.Result.SetResult(TimeSpan.FromMilliseconds(25));
+        check(await verifiedConnect && workingTun.State == ConnectionState.Connected && workingTun.Snapshot.TrafficVerified,
+            "TUN reports connected only after internet traffic succeeds");
+        await workingTun.DisconnectAsync(default);
         Strings.Use(AppLanguage.Persian);
         check(Strings.Get("Servers.Ping") == "تست پینگ" && Strings.Get("Servers.Unreachable") == "بدون پاسخ",
             "Persian ping controls stay concise and unverified results are named clearly");

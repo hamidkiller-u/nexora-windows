@@ -112,7 +112,8 @@ internal static class LocalProtocolChecks
                     foreach (bool useXray in protocol is "tuic" or "hysteria2" ? new[] { false } : new[] { false, true })
                     {
                         var options = new VpnOptions { Mode = TunnelMode.SystemProxy, SocksPort = FreePort(), HttpPort = FreePort(), StatsPort = FreePort(),
-                            AllowInsecure = protocol == "vmess" && !useXray, FragmentTls = useXray, StartupTimeout = TimeSpan.FromSeconds(6) };
+                            AllowInsecure = protocol == "vmess" && !useXray, FragmentTls = useXray, StartupTimeout = TimeSpan.FromSeconds(6),
+                            ResolvedServerAddress = "127.0.0.1" };
                         var transport = new Dictionary<string,string>(target!.Transport, StringComparer.OrdinalIgnoreCase);
                         if (useXray) { transport.Remove("allowInsecure"); transport["pcs"] = cert.GetCertHashString(HashAlgorithmName.SHA256); }
                         ServerRowViewModel.Translate = translate;
@@ -120,7 +121,9 @@ internal static class LocalProtocolChecks
                         row.RefreshLanguage();
                         check(row.Server.Host == target.Host && row.Server.Credential == target.Credential && row.Server.Transport == target.Transport,
                             "English translation " + translate + " preserves connection fields: " + protocol);
-                        var clientTarget = row.Server with { Transport = transport };
+                        // An unresolvable hostname proves that the socket uses the
+                        // pre-resolved address while TLS retains the configured SNI.
+                        var clientTarget = row.Server with { Transport = transport, Host = "pre-resolved.example.invalid" };
                         await using var engine = new SingBoxEngine(new Logger());
                         await engine.StartAsync(clientTarget, options, stop.Token);
                         using var http = new HttpClient(new HttpClientHandler { UseProxy = true, Proxy = new WebProxy("http://127.0.0.1:" + options.HttpPort), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) };

@@ -8,12 +8,12 @@
 
 ## دانلود
 
-**نسخهٔ فعلی: ۰.۹.۲۴** · مناسب ویندوز ۱۰ و ۱۱
+**نسخهٔ فعلی: ۰.۹.۲۵** · مناسب ویندوز ۱۰ و ۱۱
 
 | معماری ویندوز | نصب‌کننده |
 | --- | --- |
-| ۶۴ بیتی | [دریافت نسخهٔ ۶۴ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x64.exe) |
-| ۳۲ بیتی | [دریافت نسخهٔ ۳۲ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.24/Nexora-Setup-0.9.24-x86.exe) |
+| ۶۴ بیتی | [دریافت نسخهٔ ۶۴ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
+| ۳۲ بیتی | [دریافت نسخهٔ ۳۲ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
 
 برای استفاده از برنامه، نصب‌کننده را بگیر. فایل‌های بخش کد، سورس برنامه هستند. پیش‌نیاز دات‌نت، کلاینت رسمی OpenVPN و پیش‌نیاز TAP همراه نصب‌کننده ارائه می‌شوند.
 

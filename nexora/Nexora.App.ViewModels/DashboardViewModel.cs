@@ -3793,6 +3793,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		if (!QrImportService.IsSubscriptionUrl(text2))
 		{
 			ExtractedConfigs extracted = ConfigTextExtractor.Extract(text2);
+			if (!string.IsNullOrWhiteSpace(name) && OpenVpnProfileParser.LooksLikeProfile(text2) &&
+                OpenVpnProfileParser.TryParse(text2, out var importedProfile, out _))
+                extracted = new ExtractedConfigs(new[] { ShareLinkBuilder.Build(importedProfile! with { Name = name.Trim() }) }, extracted.Rejected);
 			if (extracted.Links.Count > 0 && (extracted.Links.Count > 1 || text2.Contains('\n') || text2.Contains('\r') ||
                 !ShareLinkParser.TryParse(text2, out VpnServer _, out string _)))
 			{
@@ -4219,19 +4222,39 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
+    public Func<SourceFilterViewModel, bool>? ConfirmSourceRemoval { get; set; }
+
 	[RelayCommand]
 	private async Task RemoveSourceAsync(SourceFilterViewModel? filter)
 	{
-		if (filter?.SourceId != null)
-		{
-			await Subscriptions.RemoveAsync(filter.SourceId).ConfigureAwait(continueOnCapturedContext: true);
-		}
+        if (filter?.SourceId is not string sourceId || Subscriptions.Find(sourceId) == null) return;
+        bool OwnsConnection() => _connection.Snapshot.Server is { } server &&
+            (_servers.SourceByServerId.GetValueOrDefault(server.Id) == sourceId ||
+             server.Id.EndsWith("@" + sourceId, StringComparison.Ordinal));
+        bool accepted;
+        if (ConfirmSourceRemoval != null) accepted = ConfirmSourceRemoval(filter);
+        else
+        {
+            var dialog = new ConfirmWindow("RemoveSource.Title", OwnsConnection() ? "RemoveSource.ActiveBody" : "RemoveSource.Body",
+                "RemoveSource.Yes", "RemoveSource.No", allowDoNotAskAgain: false) { Owner = OwnerWindow() };
+            dialog.ShowDialog();
+            accepted = dialog.Confirmed;
+        }
+        if (!accepted) return;
+        if (OwnsConnection())
+        {
+            await _connection.DisconnectAsync(CancellationToken.None);
+            // Do not delete a configuration while its connection is still active.
+            if (_connection.HasRunningCore || _connection.State is not (ConnectionState.Disconnected or ConnectionState.Faulted)) return;
+        }
+        await Subscriptions.RemoveAsync(sourceId, notify: false);
+        await ReloadImportedGroupAsync(SelectedSourceId == sourceId ? "" : SelectedSourceId ?? "");
 	}
 
 	[RelayCommand]
 	private void SelectSource(string? sourceId)
 	{
-		SelectedSourceId = (string.IsNullOrEmpty(sourceId) ? null : sourceId);
+		SelectedSourceId = string.IsNullOrEmpty(sourceId) || !EditionSources.Any(s => s.Id == sourceId) ? null : sourceId;
 		foreach (SourceFilterViewModel sourceFilter in SourceFilters)
 		{
 			sourceFilter.IsSelected = string.Equals(sourceFilter.SourceId, SelectedSourceId, StringComparison.Ordinal);
@@ -4388,6 +4411,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private void RebuildSourceFilters()
 	{
+        if (SelectedSourceId != null && !EditionSources.Any(s => s.Id == SelectedSourceId))
+            SelectedSourceId = null;
 		OnPropertyChanged("HasSeveralSources");
 		SourceFilters.Clear();
 		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), _allRows.Count(r => r.IsLocation))

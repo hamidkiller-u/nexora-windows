@@ -1,0 +1,102 @@
+{
+  "latestVersionCode": 222,
+  "minimumVersionCode": 216,
+  "versionName": "2.5.12",
+  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.5.12.apk",
+  "sha256": "36573892b0d2ee1aa071d4e7208ae9e403ecbae04a0c6cb07d0070dac64e8dc0",
+  "notesFa": "ترجمهٔ دقیق‌تر نام کشورها، نمایش نام واقعی اشتراک و نام دلخواه، فهرست سریع‌تر و پایدارتر سرورها و اصلاح DNS از مسیر TCP داخلی.",
+  "notesEn": "Improved country names and subscription titles, responsive server lists, and DNS over the internal TCP proxy.",
+  "deltas": [
+    {
+      "fromVersionCode": 208,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-208-222.nxd",
+      "sha256": "4a5872fae1f83f18cf2d59526b7111f88a679d17e8a1ad3e1e20249d25875c17",
+      "size": 1098567,
+      "baseSha256": "80193db2a7d89ebaef8aca7b47e1c399fd0e1863dbc6c492f855504f362fd259"
+    },
+    {
+      "fromVersionCode": 209,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-209-222.nxd",
+      "sha256": "24c0a170dac5af7af9ea5a20920cb1802cd4a529a6d0617106b62f1facded66d",
+      "size": 1098567,
+      "baseSha256": "8595b33004f7723ab5f16a49293bf0dc7741cce64fe961d4a19027f271dc8430"
+    },
+    {
+      "fromVersionCode": 210,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-210-222.nxd",
+      "sha256": "c8352d6c2b3798f56304c0762f26e45609fffca671d83fd168842a807a2af545",
+      "size": 1098566,
+      "baseSha256": "dda872f9c725f7c3771edbf4649e7b48d4f08cdb419aba6a39ce72c57a85ff5f"
+    },
+    {
+      "fromVersionCode": 211,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-211-222.nxd",
+      "sha256": "0833a50ed9091e98bf65e39163a8a9be9a9e574d7137f7580620d33b772aea5e",
+      "size": 1098567,
+      "baseSha256": "20ddb6f011216d23236364567f41431277e77dffce3e18a3fe93f45ef92e1240"
+    },
+    {
+      "fromVersionCode": 213,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-213-222.nxd",
+      "sha256": "8230cff210913a5cd752440c231e102f90f4445993c760377ff201922ad869a5",
+      "size": 1096553,
+      "baseSha256": "c19dbe7de0bbc0e87f41df19529b8e371feb2e309ad901d5db46657a33916119"
+    },
+    {
+      "fromVersionCode": 214,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-214-222.nxd",
+      "sha256": "dfcd6d9d958749b00571ec180398dd3d62db7a6cfd7f782100d193f9d70efded",
+      "size": 1096553,
+      "baseSha256": "96f37b6131c283581375bf37d0257a8a620fa9a20b2189a699b2357203d308d4"
+    },
+    {
+      "fromVersionCode": 215,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-215-222.nxd",
+      "sha256": "93c842e51c46d3e882cffb604971fa0711577e7d7aa23bcd2276685ce64dc39c",
+      "size": 1096554,
+      "baseSha256": "937a915d33a659b543ad71bb8dfa457611a7dec917e0d558cf7acf60aaeb003f"
+    },
+    {
+      "fromVersionCode": 216,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-216-222.nxd",
+      "sha256": "6038706a06406677a1d899ce8bc621ecdc105ed460a5ca53a98b083074546bbd",
+      "size": 1083710,
+      "baseSha256": "66a7be0de2c9e0335cc848df6071990b58f395ad8f74c768bb3e35d3981cdd5c"
+    },
+    {
+      "fromVersionCode": 217,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-217-222.nxd",
+      "sha256": "d30230750fadd3049f9c8be99dc0553c3442a9e5661876d10bb50d66c8dfbf72",
+      "size": 1083599,
+      "baseSha256": "ffe51bd2348448ae9b969a8209f61c10ef5c619c14a057ec7f291789b75cb9d5"
+    },
+    {
+      "fromVersionCode": 218,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-218-222.nxd",
+      "sha256": "737519454c588cbd085c5d7ead9db37138da12b46abf9176f5c218a3384507b4",
+      "size": 1083600,
+      "baseSha256": "2f6ed143db740c6f3f22832a0859795b3f4c94eadf0a3ee322a14adb96281c74"
+    },
+    {
+      "fromVersionCode": 219,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-219-222.nxd",
+      "sha256": "c0dc92d06df8b3da5c6db76768f91d955eb9188d8cd817ce6f60d809c9b2e66d",
+      "size": 1083600,
+      "baseSha256": "c1ab623637a78133753de6aea76bd9fba5788de36b1d1249f8a08cec60bd70fd"
+    },
+    {
+      "fromVersionCode": 220,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-220-222.nxd",
+      "sha256": "feb6b2bb1b1f85f5e1127e030ee16b4fa295324bd908aefdacfcc001c5ab18f0",
+      "size": 1083599,
+      "baseSha256": "6bbb23605915f9e19763209c60f3252eff47eff8106266a4b13cea7364f93baa"
+    },
+    {
+      "fromVersionCode": 221,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-221-222.nxd",
+      "sha256": "304d0c5332dcbaaee220ba9cbc18d7b09e294acc274c86f7e86a2936e1136052",
+      "size": 1083601,
+      "baseSha256": "81b3e8ddf1c25a5f7dbd2fc741374820dfd263b5277414248ee551c93e87a382"
+    }
+  ]
+}
