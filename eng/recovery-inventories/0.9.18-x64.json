@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "version": "0.9.18",
+  "architecture": "x64",
+  "files": [
+    {
+      "path": "nexora.deps.json",
+      "size": 51229,
+      "sha256": "18d92c5665abdb943f29b46a327ee2b224e9a21cba3d928321ba6203ca669d81"
+    },
+    {
+      "path": "nexora.exe",
+      "size": 194048,
+      "sha256": "7e4879eea40e983a79c78a5a4d3877faaf4f037a392dbb335de0fac8e8ea72ee"
+    }
+  ]
+}

@@ -13,7 +13,11 @@ A Windows client for managing proxy configurations and subscriptions, testing la
 | 64-bit Windows | [Nexora-Setup-0.9.25-x64.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
 | 32-bit Windows | [Nexora-Setup-0.9.25-x86.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
 
-Download an installer to use the app. The Code tab contains source code. The .NET desktop runtime and OpenVPN prerequisites are included with setup.
+Download the matching installer for a fresh installation. The .NET desktop runtime and OpenVPN prerequisites are included with setup.
+
+## Small updates
+
+In-app upgrades from 0.9.23 and 0.9.24 use an approximately 3.6 MiB change package. The full installers above are for a fresh installation. Settings and configurations are retained.
 
 ## Features
 
@@ -34,10 +38,6 @@ Download an installer to use the app. The Code tab contains source code. The .NE
 
 Nexora is a client; it does not include a VPN subscription or ready-to-use servers. OpenVPN requires whole-system mode and Windows administrator permission for its prerequisites. WireGuard profiles support one Interface and one Peer.
 
-## Source and documentation
+## Help and changes
 
-[Changes](CHANGELOG.md) · [Protocol support](docs/PROTOCOLS.md) · [Build guide](docs/BUILD.md) · [Report an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new)
-
-Source files and build scripts are provided in this repository. Compiled installers are distributed through Releases. Promotional videos, posters and screenshots are hosted separately on the website.
-
-The project owner has not selected a source-code licence. Third-party components retain their own licences; see [third-party notices](THIRD_PARTY_NOTICES.md).
+[Changes](CHANGELOG.md) · [راهنمای فارسی](README_fa.md) · [Report an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new)

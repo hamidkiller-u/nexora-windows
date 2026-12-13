@@ -1,10 +1,10 @@
-<div dir="rtl">
+<div dir="rtl" lang="fa">
 
 # نکسورا ویندوز
 
 کلاینت ویندوز برای مدیریت کانفیگ‌ها و اشتراک‌ها، تست تأخیر و اتصال در حالت پراکسی سیستم یا تونل کل سیستم.
 
-[دریافت آخرین نسخه](https://github.com/hamidkiller-u/nexora-windows/releases/latest) · [وب‌سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [راهنمای انگلیسی](README.md)
+[دریافت آخرین نسخه](https://github.com/hamidkiller-u/nexora-windows/releases/latest) · [وب‌سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [English](README_en.md)
 
 ## دانلود
 
@@ -15,7 +15,11 @@
 | ۶۴ بیتی | [دریافت نسخهٔ ۶۴ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
 | ۳۲ بیتی | [دریافت نسخهٔ ۳۲ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
 
-برای استفاده از برنامه، نصب‌کننده را بگیر. فایل‌های بخش کد، سورس برنامه هستند. پیش‌نیاز دات‌نت، کلاینت رسمی OpenVPN و پیش‌نیاز TAP همراه نصب‌کننده ارائه می‌شوند.
+برای نصب تازه، نسخهٔ مناسب ویندوزت را دریافت کن. پیش‌نیاز دات‌نت، کلاینت رسمی OpenVPN و پیش‌نیاز TAP همراه نصب‌کننده ارائه می‌شوند.
+
+## بروزرسانی کم‌حجم
+
+ارتقا از نسخه‌های ۰.۹.۲۳ و ۰.۹.۲۴ با بستهٔ حدود ۳٫۶ مگابایتی درون برنامه انجام می‌شود. نصب‌کننده‌های کامل بالا برای نصب تازه هستند. تنظیمات و کانفیگ‌ها هنگام بروزرسانی حفظ می‌شوند.
 
 ## امکانات
 
@@ -38,12 +42,8 @@
 
 نکسورا کلاینت است و اشتراک یا سرور آماده همراه ندارد. اتصال OpenVPN در حالت کل سیستم انجام می‌شود و آماده‌سازی پیش‌نیازهای آن به مجوز مدیر ویندوز نیاز دارد. فایل WireGuard باید یک بخش Interface و یک Peer داشته باشد.
 
-## سورس و راهنما
+## راهنما و تغییرات
 
-[تغییرات نسخهٔ فعلی](CHANGELOG_fa.md) · [سابقهٔ کامل تغییرات](CHANGELOG.md) · [وضعیت پروتکل‌ها](docs/PROTOCOLS.md) · [راهنمای ساخت](docs/BUILD.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-windows/issues/new)
-
-این مخزن شامل سورس و اسکریپت‌های ساخت است. نصب‌کننده‌ها در بخش انتشارها قرار دارند و ویدیو، پوستر و تصاویر معرفی به‌صورت جداگانه در سایت میزبانی می‌شوند.
-
-مالک پروژه هنوز مجوز استفاده از سورس را انتخاب نکرده است. اجزای شخص ثالث مجوزهای خود را دارند؛ [اطلاعیه‌ها](THIRD_PARTY_NOTICES.md).
+[تغییرات نسخه‌ها](CHANGELOG_fa.md) · [English](README_en.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-windows/issues/new)
 
 </div>

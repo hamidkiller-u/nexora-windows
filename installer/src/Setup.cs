@@ -141,6 +141,10 @@ namespace NexoraSetup
 
         public static int Install(Options o, Action<int, string> report)
         {
+            // An update helper can inherit app as its current directory. Windows
+            // will then refuse to rename app even after the client has exited.
+            Directory.CreateDirectory(o.Dir);
+            Directory.SetCurrentDirectory(Path.GetFullPath(o.Dir));
             Log.Write("install target: " + o.Dir);
             try
             {

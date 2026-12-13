@@ -1,6 +1,10 @@
 # Changelog
 
+[تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
+
 ## 0.9.25 — 2026-12-13
+
+- Repair small-update compatibility for published 0.9.18 app hosts retained by managed-only upgrades, avoiding unnecessary full downloads from 0.9.23 and 0.9.24.
 
 - Resolve tunnel endpoints before enabling TUN while preserving TLS/SNI and transport host names; verify internet access after DNS and routing are ready.
 - Fix native file import in Administrator windows and accept copied Explorer files with Ctrl+V.

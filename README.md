@@ -1,43 +1,49 @@
-# Nexora Windows
+<div dir="rtl" lang="fa">
 
-A Windows client for managing proxy configurations and subscriptions, testing latency, and connecting through System Proxy or whole-system TUN.
+# نکسورا ویندوز
 
-[Download the latest release](https://github.com/hamidkiller-u/nexora-windows/releases/latest) · [Website](https://hamidgogoli.ir/?lang=en#windows-download) · [Persian documentation](README_fa.md)
+کلاینت ویندوز برای مدیریت کانفیگ‌ها و اشتراک‌ها، تست تأخیر و اتصال در حالت پراکسی سیستم یا تونل کل سیستم.
 
-## Download
+[دریافت آخرین نسخه](https://github.com/hamidkiller-u/nexora-windows/releases/latest) · [وب‌سایت](https://hamidgogoli.ir/?lang=fa#windows-download) · [English](README_en.md)
 
-**Current version: v0.9.25** · Windows 10 and 11
+## دانلود
 
-| Architecture | Installer |
+**نسخهٔ فعلی: ۰.۹.۲۵** · مناسب ویندوز ۱۰ و ۱۱
+
+| معماری ویندوز | نصب‌کننده |
 | --- | --- |
-| 64-bit Windows | [Nexora-Setup-0.9.25-x64.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
-| 32-bit Windows | [Nexora-Setup-0.9.25-x86.exe](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
+| ۶۴ بیتی | [دریافت نسخهٔ ۶۴ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) |
+| ۳۲ بیتی | [دریافت نسخهٔ ۳۲ بیتی](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe) |
 
-Download an installer to use the app. The Code tab contains source code. The .NET desktop runtime and OpenVPN prerequisites are included with setup.
+برای نصب تازه، نسخهٔ مناسب ویندوزت را دریافت کن. پیش‌نیاز دات‌نت، کلاینت رسمی OpenVPN و پیش‌نیاز TAP همراه نصب‌کننده ارائه می‌شوند.
 
-## Features
+## بروزرسانی کم‌حجم
 
-- Import individual configuration links, subscriptions, WireGuard and OpenVPN profiles, and supported Clash, sing-box and Xray configuration formats.
-- Test individual servers or selected groups, see incremental ping results, cancel queued tests, and retain results across restarts.
-- Sort servers by latency, name or original order. Browsing a different server preserves the active connection.
-- Choose System Proxy or whole-system TUN and configure DNS, routing and application exceptions.
-- Transfer selected configurations, groups or subscription links using QR, a link or a file.
-- View subscription usage, expiry and provider titles when supplied, plus the last confirmed public IP.
-- Choose themes and six server layouts; switch between English and Persian without closing the app.
-- Receive verified in-app updates while retaining personal settings and configurations. Compatible upgrades download changed files.
+ارتقا از نسخه‌های ۰.۹.۲۳ و ۰.۹.۲۴ با بستهٔ حدود ۳٫۶ مگابایتی درون برنامه انجام می‌شود. نصب‌کننده‌های کامل بالا برای نصب تازه هستند. تنظیمات و کانفیگ‌ها هنگام بروزرسانی حفظ می‌شوند.
 
-## Get started
+## امکانات
 
-1. Install the package for your Windows architecture.
-2. Import your own configuration or subscription.
-3. Select a server and press Connect.
+- ورود لینک کانفیگ، اشتراک، فایل‌های WireGuard و OpenVPN و فرمت‌های پشتیبانی‌شدهٔ Clash، sing-box و Xray.
+- تست پینگ تکی یا گروهی، نمایش مرحله‌ای نتیجه‌ها، لغو صف و حفظ نتایج پس از بازشدن دوبارهٔ برنامه.
+- مرتب‌سازی بر اساس پینگ، نام یا ترتیب سرورها؛ انتخاب یک ردیف دیگر، اتصال فعلی را قطع نمی‌کند.
+- اتصال در حالت پراکسی سیستم یا تونل کل سیستم، با تنظیمات دی‌ان‌اس، مسیریابی و برنامه‌های مستثنا.
+- انتقال کانفیگ‌ها، گروه‌ها یا لینک اشتراک با کد QR، لینک یا فایل.
+- نمایش مصرف، زمان انقضا و عنوان اشتراک در صورت ارائهٔ سرویس‌دهنده، همراه با آخرین آی‌پی تأییدشده.
+- تم‌های متنوع، شش چیدمان سرور و تغییر زبان فارسی و انگلیسی بدون بستن برنامه.
+- آپدیت بررسی‌شده درون برنامه با حفظ تنظیمات و کانفیگ‌ها؛ دریافت فایل‌های تغییرکرده برای نسخه‌های سازگار.
 
-Nexora is a client; it does not include a VPN subscription or ready-to-use servers. OpenVPN requires whole-system mode and Windows administrator permission for its prerequisites. WireGuard profiles support one Interface and one Peer.
+## شروع استفاده
 
-## Source and documentation
+۱. نسخهٔ مناسب ویندوزت را نصب کن.
 
-[Changes](CHANGELOG.md) · [Protocol support](docs/PROTOCOLS.md) · [Build guide](docs/BUILD.md) · [Report an issue](https://github.com/hamidkiller-u/nexora-windows/issues/new)
+۲. کانفیگ یا اشتراک خودت را وارد کن.
 
-Source files and build scripts are provided in this repository. Compiled installers are distributed through Releases. Promotional videos, posters and screenshots are hosted separately on the website.
+۳. سرور را انتخاب کن و دکمهٔ اتصال را بزن.
 
-The project owner has not selected a source-code licence. Third-party components retain their own licences; see [third-party notices](THIRD_PARTY_NOTICES.md).
+نکسورا کلاینت است و اشتراک یا سرور آماده همراه ندارد. اتصال OpenVPN در حالت کل سیستم انجام می‌شود و آماده‌سازی پیش‌نیازهای آن به مجوز مدیر ویندوز نیاز دارد. فایل WireGuard باید یک بخش Interface و یک Peer داشته باشد.
+
+## راهنما و تغییرات
+
+[تغییرات نسخه‌ها](CHANGELOG_fa.md) · [English](README_en.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-windows/issues/new)
+
+</div>

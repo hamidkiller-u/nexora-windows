@@ -110,7 +110,16 @@ internal static class DeltaUpdateChecks
         using (var process = Process.Start(start)!) { process.WaitForExit(30000); if (process.ExitCode != 0) throw new Exception(process.StandardOutput.ReadToEnd()+process.StandardError.ReadToEnd()); }
         string install = Path.Combine(root, "نصب سفارشی ' quoted"), app = Path.Combine(install,"app"); Directory.CreateDirectory(app);
         string relaunch=Path.Combine(app,"stub-client.exe"); File.Copy(installer,relaunch);
-        int code=Execute(UpdateService.InstallAfterExitCommand(installer,Path.Combine(root,"install.log"),0,relaunch));
+        int code;
+        string previousDirectory = Environment.CurrentDirectory;
+        try
+        {
+            Environment.CurrentDirectory = app;
+            code=Execute(UpdateService.InstallAfterExitCommand(installer,Path.Combine(root,"install.log"),0,relaunch));
+        }
+        finally { Environment.CurrentDirectory = previousDirectory; }
+        check(File.ReadAllText(installer+".cwd")==install,
+            "Full setup runs outside the app folder even when the update helper inherits it as its current directory");
         for(int i=0;i<200 && !File.Exists(relaunch+".args");i++) Thread.Sleep(10);
         check(code==0 && File.ReadAllLines(installer+".args").SequenceEqual(new[]{"/silent","/nolaunch","/dir:"+install}) && File.Exists(relaunch+".args") && File.ReadAllText(relaunch+".cwd")==app,
             "Full update uses the setup's supported switches, preserves its quoted installation path and relaunches after success");

@@ -174,8 +174,8 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
         string installDirectory = Path.GetDirectoryName(appDirectory)!;
         string arguments = SetupSwitches + " /dir:\"" + installDirectory + "\"";
         string wait = processId > 0 ? $"Wait-Process -Id {processId} -Timeout 120 -ErrorAction SilentlyContinue; " : "";
-        return "$ErrorActionPreference = 'Stop'; " + wait +
-            "$setup = Start-Process -FilePath " + Quote(installer) + " -ArgumentList " + Quote(arguments) + " -Wait -PassThru; " +
+        return "$ErrorActionPreference = 'Stop'; Set-Location -LiteralPath " + Quote(installDirectory) + "; " + wait +
+            "$setup = Start-Process -FilePath " + Quote(installer) + " -ArgumentList " + Quote(arguments) + " -WorkingDirectory " + Quote(installDirectory) + " -Wait -PassThru; " +
             "if ($setup.ExitCode -ne 0) { throw ('Setup failed with exit code ' + $setup.ExitCode) }; " +
             "Start-Process -FilePath " + Quote(relaunch) + " -WorkingDirectory " + Quote(appDirectory) + " -WindowStyle Normal";
 		static string Quote(string value)

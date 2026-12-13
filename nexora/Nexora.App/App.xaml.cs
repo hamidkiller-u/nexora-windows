@@ -567,6 +567,8 @@ public partial class App : Application
 			{
 				Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
                     Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(text)),
+                // The helper must not keep the app directory locked during a folder swap.
+                WorkingDirectory = AppPaths.DataDirectory,
 				UseShellExecute = false,
 				CreateNoWindow = true
 			});

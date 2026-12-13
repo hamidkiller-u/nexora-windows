@@ -37,7 +37,12 @@ foreach ($f in $baseline.files) {
 }
 # Accept only hashes from published inventories, including known mixed managed-only installations.
 $known = @{}
-foreach ($manifestPath in @($BaselineManifest) + $CompatibleManifests) {
+# Managed-only upgrades retain the published 0.9.18 app host and dependency manifest.
+# Include their exact published hashes even if the local inventory archive is incomplete.
+$recovery = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'recovery-inventories') -Filter "*-$Architecture.json" -File | Where-Object {
+    [version](Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json).version -le [version]$baseline.version
+} | Select-Object -ExpandProperty FullName)
+foreach ($manifestPath in @($BaselineManifest) + $CompatibleManifests + $recovery) {
     $inventory = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $legacy = $inventory.version -eq '0.9.3' -and !$inventory.format
     if ((!$legacy -and ($inventory.format -ne 1 -or $inventory.architecture -ne $Architecture)) -or [version]$inventory.version -gt [version]$baseline.version) { throw 'Incompatible recovery inventory.' }
