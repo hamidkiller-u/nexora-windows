@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.9.25",
+  "version": "0.9.26",
   "architecture": "x86",
   "files": [
     {
@@ -980,8 +980,8 @@
     },
     {
       "path": "Nexora.Core.dll",
-      "size": 1185792,
-      "sha256": "bceff4fc8ea8dca70fe0e9889ab76332283735dce030b1d3b77e9ed0565707d6"
+      "size": 1186816,
+      "sha256": "db5cb4da7be20627924d1fff525655ff9f8fb61db49ec29ca7dc346f629edaa6"
     },
     {
       "path": "nexora.deps.json",
@@ -990,8 +990,8 @@
     },
     {
       "path": "nexora.dll",
-      "size": 3267584,
-      "sha256": "0f4092e7d8fff55931a6cbc9a5eb5df485c060ed5904b6241a1291d8bb5ef305"
+      "size": 3268096,
+      "sha256": "c1bc0dcfa4903fb5a916c130374008a3a2cc61a17bc6892959f4a989e6161244"
     },
     {
       "path": "nexora.exe",
@@ -1001,7 +1001,7 @@
     {
       "path": "Nexora.Infrastructure.dll",
       "size": 219136,
-      "sha256": "d89839120956ebf0c2c0c723886a0504443e65fda05a6b53e48dbf268dc38e4a"
+      "sha256": "46e40a97965f3edc13058d85dd2f1f13931d30d633104ab42ef41ba5e866f5f0"
     },
     {
       "path": "nexora.runtimeconfig.json",
@@ -2345,8 +2345,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "size": 1628,
-      "sha256": "7ce6d1457849779ed506d11ec9a62123ac4db7b23b6b8865cd77420bfd0388f0"
+      "size": 1611,
+      "sha256": "db844088c9dd6b9c53abe6627a96162a7c9c7f5f6fa8392f69941c2bdfe88244"
     },
     {
       "path": "tr/Microsoft.VisualBasic.Forms.resources.dll",
