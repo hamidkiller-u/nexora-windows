@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -30,7 +30,7 @@ public sealed record AppSettings
 
 	public bool NavRailPinned { get; init; }
 
-	public CloseBehaviour CloseBehaviour { get; init; } = CloseBehaviour.Quit;
+	public CloseBehaviour CloseBehaviour { get; init; } = CloseBehaviour.MinimiseToTray;
 
 	public bool StartWithWindows { get; init; }
 
@@ -265,16 +265,20 @@ public sealed record AppSettings
 
 	public string NextSubscriptionName(string prefix)
 	{
-		int num = 0;
+		var used = new HashSet<int>();
 		foreach (SubscriptionSource subscription in Subscriptions)
 		{
-			string name = subscription.Name;
-			if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && int.TryParse(name.Substring(prefix.Length).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
-			{
-				num = Math.Max(num, result);
-			}
+			string name = subscription.Name.Trim();
+            if (!name.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase)) continue;
+            string suffix = name.Substring(prefix.Length).Trim();
+            // Accept older Persian/Arabic digit names as occupied slots too.
+            suffix = string.Concat(suffix.Select(c => char.IsDigit(c) ? (char)('0' + (int)char.GetNumericValue(c)) : c));
+            if (int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number > 0)
+                used.Add(number);
 		}
-		return $"{prefix} {num + 1}";
+        int next = 1;
+        while (used.Contains(next)) next++;
+		return prefix + " " + next.ToString(CultureInfo.InvariantCulture);
 	}
 
     private static int NextAvailablePort(int after, params int[] used)

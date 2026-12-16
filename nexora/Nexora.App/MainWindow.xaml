@@ -267,7 +267,10 @@
                               </Style.Triggers>
                             </Style>
                           </FrameworkElement.Style>
-                          <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                          <StackPanel VerticalAlignment="Center" MaxWidth="280" ToolTip="{Binding Detail}">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" FontSize="10" TextTrimming="CharacterEllipsis" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}" />
+                          </StackPanel>
                           <Border Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" MinWidth="26" ToolTip="{Binding CountHint}" FlowDirection="LeftToRight">
                             <TextBlock Style="{StaticResource Text.TechnicalCaption}" Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Center" FontSize="11" Text="{Binding Count}" />
                           </Border>
@@ -324,6 +327,8 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
                           <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                          <TextBlock Text="{Binding Protocols}" Foreground="{DynamicResource Brush.Accent}" Margin="0,5,0,0" TextWrapping="Wrap" Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}"/>
+                          <TextBlock Text="{Binding Countries}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}"/>
                           <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Caption}"/><TextBlock Text="{Binding Updated}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0"/></StackPanel>
                           <Grid Margin="0,14,0,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

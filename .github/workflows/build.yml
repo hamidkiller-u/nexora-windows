@@ -38,12 +38,15 @@ jobs:
       - name: Verify automatic update discovery while the application stays open
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --automatic-update-check "$env:RUNNER_TEMP/nexora-auto-update"
-      - name: Verify ordered ping, subset selection, streaming results and cancellation
+      - name: Verify parallel ping, subset selection, streaming results and cancellation
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --ping-workflow-check "$env:RUNNER_TEMP/nexora-ping-ui"
       - name: Audit settings persistence, labels, presets and grouped protocols
         shell: pwsh
         run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --audit-check "$env:RUNNER_TEMP/nexora-audit"
+      - name: Verify real concurrent ping traffic and isolated core cleanup
+        shell: pwsh
+        run: dotnet run --project Tests/Nexora.RegressionTests.csproj -c Release -r win-${{ matrix.architecture }} -p:PlatformTarget=AnyCPU -p:NuGetAudit=false --no-build -- --parallel-ping-integration-check "$env:RUNNER_TEMP/nexora-parallel-ping"
       - name: Verify isolated English UI and configuration editor
         shell: pwsh
         run: |

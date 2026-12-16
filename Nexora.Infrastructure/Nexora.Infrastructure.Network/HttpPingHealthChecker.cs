@@ -20,16 +20,16 @@ namespace Nexora.Infrastructure.Network;
 // DNS, firewall or TUN changes, and cannot replace the user's active connection.
 public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> settings) : IHealthChecker
 {
-    private const int MaxConcurrency = 4;
+    public const int MaxConcurrency = 16;
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
     {
-        if (server.Protocol == VpnProtocol.OpenVPN)
-            return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
         await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
         string directory = Path.Combine(AppPaths.DataDirectory, "ping", Guid.NewGuid().ToString("N"));
         try
         {
+            if (server.Protocol == VpnProtocol.OpenVPN)
+                return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(directory);
             var ports = new HashSet<int>();
             int Port()
@@ -48,18 +48,20 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
                 SplitTunnelBypassApps = Array.Empty<string>(), SplitTunnelBypassSites = Array.Empty<string>(),
-                StartupTimeout = TimeSpan.FromSeconds(8)
+                StartupTimeout = TimeSpan.FromSeconds(4)
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
             await using var engine = new SingBoxEngine(logger, Path.Combine(directory, "core.json"));
             await engine.StartAsync(server, options, timeout.Token).ConfigureAwait(false);
             using var handler = new HttpClientHandler {
                 UseProxy = true, Proxy = new WebProxy($"http://127.0.0.1:{options.HttpPort}"),
                 AllowAutoRedirect = false, UseCookies = false
             };
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
-            return await MeasureSteadyAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(4) };
+            // Report the actual HTTPS response through this configuration,
+            // including its first connection handshake. No synthetic host RTT.
+            return await MeasureAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)

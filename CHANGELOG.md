@@ -2,6 +2,20 @@
 
 [تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
 
+## 0.9.27 — 2026-12-16
+
+- Run up to sixteen isolated configuration probes concurrently and publish each completed response immediately, with bounded timeouts and cancellation.
+- Measure real HTTPS responses through each configuration, including its initial handshake. OpenVPN host-only checks remain explicitly labelled.
+- Rank failed or unanswered configurations below untested servers in ping order without losing selection.
+- Show actual subscription/group protocols, including WireGuard, and countries declared by its configurations.
+- Reuse the first available subscription number after deletion and allocate names and duplicate checks atomically for concurrent imports and transfers.
+- Require the update while preserving saved settings and subscriptions.
+
+## 0.9.26 — 2026-12-16
+
+- Compare reconnect requirements against effective active-session settings and clear the banner when changes are reverted.
+- Keep the tray icon available; confirm a saved full-exit preference and retain the app when confirmation is dismissed.
+
 ## 0.9.25 — 2026-12-13
 
 - Repair small-update compatibility for published 0.9.18 app hosts retained by managed-only upgrades, avoiding unnecessary full downloads from 0.9.23 and 0.9.24.

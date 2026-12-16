@@ -23,6 +23,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--parallel-ping-integration-check") { Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1])); ParallelPingIntegrationChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--openvpn-workflow-check") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1]); return; }
         if (args.Length == 2 && args[0] == "--file-drop-window") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--openvpn-connection-check") { OpenVpnConnectionChecks.Run(args[1]).GetAwaiter().GetResult(); return; }
@@ -128,6 +129,7 @@ static class Program
         SecurityHardeningChecks.Run(Check);
         ImportProtocolAuditChecks.Run(Check);
         await SubscriptionInfoChecks.Run(Check);
+        await SubscriptionNamingChecks.Run(Check);
 
         Check(Nexora.Infrastructure.Update.UpdateService.RunningVersion == typeof(DashboardViewModel).Assembly.GetName().Version,
             "The updater version matches the installed application version");

@@ -716,6 +716,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
+    internal void RefreshReconnectRequirement()
+    {
+        NeedsReconnect = State is ConnectionState.Connected or ConnectionState.Reconnecting &&
+            _connection.ActiveOptions is { } active && !active.EquivalentForConnection(_settingsCoordinator.Current.ToVpnOptions());
+    }
+
 	public bool CanChangeServer
 	{
 		get
@@ -2961,6 +2967,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			KillSwitch = KillSwitch
 		}).ConfigureAwait(continueOnCapturedContext: true);
 		_connection.UpdateSettings(_settings);
+        RefreshReconnectRequirement();
 	}
 
 	private async Task SaveRoutingThenApplyAsync()
@@ -2971,6 +2978,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	public async Task<bool> ApplyNeedsReconnectAsync(string titleKey = "Apply.Title", string bodyKey = "Apply.Body")
 	{
+        RefreshReconnectRequirement();
+        if (!NeedsReconnect) return true;
 		ConnectionState state = State;
 		if ((uint)(state - 3) > 1u)
 		{
@@ -3218,6 +3227,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         UpdateSubscriptionTimestamp();
         _servers.Sources = EditionSources;
 		_connection.UpdateSettings(_settings);
+        RefreshReconnectRequirement();
 		IsSharingEnabled = _settings.ShareOnLocalNetwork;
 		AutoUpdateEnabled = _settings.AutoUpdateSubscriptions;
 		AutoUpdateHours = _settings.AutoUpdateIntervalHours;
@@ -3433,7 +3443,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 			RebuildSourceFilters();
             foreach (var row in _allRows)
-                if (_healthByServerId.TryGetValue(row.Server.Id, out var cached)) row.ApplyHealth(cached);
+                if (_healthByServerId.TryGetValue(row.Server.Id, out var cached) && Nexora.Infrastructure.Storage.PingCache.Matches(cached, row.Server)) row.ApplyHealth(cached);
             ApplyFilter(); RestoreSelection();
             UpdateSubscriptionTimestamp();
         }
@@ -4422,7 +4432,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		foreach (SubscriptionSource source in EditionSources)
 		{
 			int count = Enumerable.Count(_allRows, (ServerRowViewModel r) => r.IsLocation && string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
-			SourceFilters.Add(new SourceFilterViewModel(source.Id, source.Name, count)
+            var sourceRows = _allRows.Where(r => r.SourceId == source.Id).ToArray();
+            string detail = string.Join(" · ", new[] { SourceSummary.Protocols(source, sourceRows), SourceSummary.Countries(sourceRows) }.Where(s => s.Length > 0));
+			SourceFilters.Add(new SourceFilterViewModel(source.Id, source.Name, count, detail)
 			{
 				IsSelected = string.Equals(source.Id, SelectedSourceId, StringComparison.Ordinal)
 			});
@@ -4476,7 +4488,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             {
                 // Only measured, successful pings participate in numeric ranking.
                 // Favorites and the selected/connected row must not override latency.
-                var measuredFirst = source.OrderBy(r => r.IsLocation && r.IsReachable && r.LatencyMilliseconds.HasValue ? 0 : 1);
+                var measuredFirst = source.OrderBy(r => r.HasBeenTested && (!r.IsReachable || !r.LatencyMilliseconds.HasValue) ? 2 :
+                    !r.IsPinging && r.IsLocation && r.IsReachable && r.LatencyMilliseconds.HasValue ? 0 : 1);
                 source = SortDescending
                     ? measuredFirst.ThenByDescending(r => r.IsReachable ? r.LatencyMilliseconds ?? -1 : -1)
                     : measuredFirst.ThenBy(r => r.IsReachable ? r.LatencyMilliseconds ?? int.MaxValue : int.MaxValue);
@@ -4689,6 +4702,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		Application.Current?.Dispatcher.Invoke(() =>
 		{
 			State = snapshot.State;
+            RefreshReconnectRequirement();
             foreach (var row in _allRows) row.ApplyConnection(snapshot);
             AdoptConnectedLatency(snapshot);
 			string statusText = snapshot.State switch

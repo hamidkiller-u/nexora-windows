@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,7 +62,7 @@ public sealed partial class DashboardViewModel
             if (SubscriptionInfoParser.DecodeProfileTitle(info.AccountName) == null)
                 info = info with { AccountName = SubscriptionInfoParser.Parse(rows.Select(r=>r.Server.Name)).AccountName };
             // A subscription card remains useful when its provider omits usage metadata.
-            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation)));
+            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation),rows));
         }
         OnPropertyChanged(nameof(HasSubscriptionCards));
     }
@@ -91,12 +92,14 @@ public sealed partial class DashboardViewModel
     private readonly System.Collections.Generic.Queue<ServerRowViewModel> _pendingPings = new();
     private readonly System.Collections.Generic.HashSet<string> _queuedPingIds = new(StringComparer.Ordinal);
     private Task _pingRunTask = Task.CompletedTask;
+    private TaskCompletionSource _pingEnqueued = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _pingTotal, _pingCompleted;
     private Task RunPingRowsAsync(ServerRowViewModel[] rows)
     {
         if (_disposed || IsUpdatingSubscriptions) return Task.CompletedTask;
         if (IsRefreshing)
         {
+            if (_refreshCts?.IsCancellationRequested == true) return _pingRunTask;
             EnqueuePings(rows);
             return _pingRunTask;
         }
@@ -113,35 +116,35 @@ public sealed partial class DashboardViewModel
             if (_queuedPingIds.Add(row.Server.Id))
             { _pendingPings.Enqueue(row); row.IsPinging = true; _pingTotal++; }
         BusyMessage = Strings.Format("Ping.Progress", _pingCompleted, _pingTotal);
+        _pingEnqueued.TrySetResult();
     }
     private async Task ProcessPingQueueAsync(CancellationToken token)
     {
+        var active = new Dictionary<Task<ServerHealth>, ServerRowViewModel>();
         try
         {
-            while (_pendingPings.TryDequeue(out var row))
+            while (_pendingPings.Count > 0 || active.Count > 0)
             {
                 token.ThrowIfCancellationRequested();
-                ServerHealth result;
-                try
+                while (active.Count < Nexora.Infrastructure.Network.HttpPingHealthChecker.MaxConcurrency &&
+                    _pendingPings.TryDequeue(out var next))
+                    active.Add(ProbeRowAsync(next, token), next);
+                _pingEnqueued = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                await Task.WhenAny(Task.WhenAny(active.Keys), _pingEnqueued.Task).WaitAsync(token);
+                // Publish every completed response without waiting for a slow peer.
+                foreach (var completed in active.Keys.Where(t => t.IsCompleted).ToArray())
                 {
-                    using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    probe.CancelAfter(TimeSpan.FromSeconds(30));
-                    result = await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
+                    var row = active[completed];
+                    active.Remove(completed);
+                    var result = await completed;
+                    token.ThrowIfCancellationRequested();
+                    result = result with { ConfigurationHash = Nexora.Infrastructure.Storage.PingCache.ConfigurationHash(row.Server) };
+                    _healthByServerId[row.Server.Id] = result;
+                    row.ApplyHealth(result); row.IsPinging = false;
+                    _pingCompleted++;
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception ex)
-                {
-                    _logger.Log(Nexora.Core.Abstractions.LogLevel.Debug, "A server probe failed; continuing the test queue.", ex);
-                    result = new ServerHealth { ServerId = row.Server.Id, Status = ServerHealthStatus.Offline,
-                        PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = ex.GetType().Name };
-                }
-                token.ThrowIfCancellationRequested();
-                result = result with { ConfigurationHash = Nexora.Infrastructure.Storage.PingCache.ConfigurationHash(row.Server) };
-                _healthByServerId[row.Server.Id] = result;
-                row.ApplyHealth(result); row.IsPinging = false;
-                BusyMessage = Strings.Format("Ping.Progress", ++_pingCompleted, _pingTotal);
+                BusyMessage = Strings.Format("Ping.Progress", _pingCompleted, _pingTotal);
                 ApplyFilter();
-                await Nexora.Infrastructure.Storage.PingCache.SaveAsync(_healthByServerId.Values.ToArray(), _logger);
             }
             LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm"));
         }
@@ -149,10 +152,31 @@ public sealed partial class DashboardViewModel
         catch (Exception ex) { _logger.Log(Nexora.Core.Abstractions.LogLevel.Warning, "Latency test failed.", ex); ErrorMessage = Strings.Get("Ping.Failed"); }
         finally
         {
+            // ProbeRowAsync bounds even a checker that ignores cancellation. No
+            // abandoned result may write into a later run or a refreshed list.
+            try { await Task.WhenAll(active.Keys); } catch (OperationCanceledException) { }
             foreach (var row in _allRows.Where(r => _queuedPingIds.Contains(r.Server.Id))) row.IsPinging = false;
             _pendingPings.Clear(); _queuedPingIds.Clear();
+            var snapshot = _healthByServerId.Values.ToArray();
             IsRefreshing = false; IsBusy = false; BusyMessage = "";
             _subscriptionLoadGate.Release();
+            await Nexora.Infrastructure.Storage.PingCache.SaveAsync(snapshot, _logger);
+        }
+    }
+    private async Task<ServerHealth> ProbeRowAsync(ServerRowViewModel row, CancellationToken token)
+    {
+        try
+        {
+            using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
+            probe.CancelAfter(TimeSpan.FromSeconds(10));
+            return await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _logger.Log(Nexora.Core.Abstractions.LogLevel.Debug, "A server probe failed; continuing parallel tests.", ex);
+            return new ServerHealth { ServerId = row.Server.Id, Status = ServerHealthStatus.Offline,
+                PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = ex.GetType().Name };
         }
     }
     private string SubscriptionFailures(System.Collections.Generic.IEnumerable<string> ids) => string.Join(Environment.NewLine,

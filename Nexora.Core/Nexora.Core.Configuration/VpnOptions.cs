@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nexora.Core.Models;
 using Nexora.Core.Vpn;
 
@@ -65,6 +66,20 @@ public sealed record VpnOptions
 			return RuleSetPath;
 		}
 	}
+
+    public bool EquivalentForConnection(VpnOptions other)
+    {
+        VpnOptions Effective(VpnOptions value) => value with
+        {
+            // Disabled features do not affect a live connection.
+            KillSwitch = value.Mode == TunnelMode.Tun && value.KillSwitch,
+            FakeDns = value.Mode == TunnelMode.Tun && value.FakeDns,
+            ProxyBypass = value.ProxyBypass.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+            SplitTunnelBypassApps = value.SplitTunnelBypassApps.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+            SplitTunnelBypassSites = value.SplitTunnelBypassSites.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray()
+        };
+        return System.Text.Json.JsonSerializer.Serialize(Effective(this)) == System.Text.Json.JsonSerializer.Serialize(Effective(other));
+    }
 
 	public string ListenAddress
 	{

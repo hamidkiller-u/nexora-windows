@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexora.App.Localization;
 using Nexora.Core.Configuration;
@@ -6,11 +8,16 @@ using Nexora.Core.Models;
 
 namespace Nexora.App.ViewModels;
 
-public sealed class SubscriptionCardViewModel(SubscriptionSource source, SubscriptionInfo info, int count) : ObservableObject
+public sealed class SubscriptionCardViewModel(SubscriptionSource source, SubscriptionInfo info, int count,
+    IEnumerable<ServerRowViewModel>? rows = null) : ObservableObject
 {
+    private readonly ServerRowViewModel[] _rows = rows?.ToArray() ?? Array.Empty<ServerRowViewModel>();
     public string SourceId => source.Id;
     public string Title => Nexora.Core.Parsing.SubscriptionInfoParser.DecodeProfileTitle(info.AccountName) ?? source.Name;
     public string Subtitle => Strings.Format("SubCard.Servers",count);
+    public string Protocols => SourceSummary.Protocols(source, _rows);
+    public string Countries => SourceSummary.Countries(_rows);
+    public bool HasDetails => _rows.Length > 0;
     public string Updated => source.LastUpdatedUtc is { } time ? Strings.Format("SubCard.Updated",UpdateTime.Format(time, DateTimeOffset.UtcNow)) : "";
     public bool HasUsage => info.TotalBytes.HasValue || info.RemainingBytes.HasValue;
     public bool HasProgress => info.TotalBytes is > 0 && info.UsedBytes.HasValue;

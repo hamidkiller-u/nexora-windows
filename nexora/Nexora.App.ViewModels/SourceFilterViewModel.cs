@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel.__Internals;
 
 namespace Nexora.App.ViewModels;
 
-public sealed class SourceFilterViewModel(string? sourceId, string name, int count) : ObservableObject
+public sealed class SourceFilterViewModel(string? sourceId, string name, int count, string detail = "") : ObservableObject
 {
 	[ObservableProperty]
 	private bool _isSelected;
@@ -18,6 +18,8 @@ public sealed class SourceFilterViewModel(string? sourceId, string name, int cou
 	public string Name { get; } = name;
 
 	public int Count { get; } = count;
+    public string Detail { get; } = detail;
+    public bool HasDetail => Detail.Length > 0;
     public string CountHint => Nexora.App.Localization.Strings.Format("Subs.ConfigCount", Count);
 
 	public bool CanRemove { get; } = sourceId != null;

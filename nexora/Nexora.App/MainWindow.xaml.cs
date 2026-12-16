@@ -151,7 +151,6 @@ public partial class MainWindow : Window, IComponentConnector
 		switch (dashboardViewModel.Settings.CloseBehaviour)
 		{
 		case CloseBehaviour.Quit:
-			return;
 		case CloseBehaviour.Ask:
 		{
 			CloseQuestionWindow closeQuestionWindow = new CloseQuestionWindow
@@ -160,8 +159,8 @@ public partial class MainWindow : Window, IComponentConnector
 			};
 			if (closeQuestionWindow.ShowDialog() != true)
 			{
-				_quitting = true;
-				return;
+                e.Cancel = true;
+                return;
 			}
 			if (closeQuestionWindow.Remember)
 			{

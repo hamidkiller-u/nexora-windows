@@ -1676,6 +1676,14 @@ public sealed class Strings : INotifyPropertyChanged
 
 	static Strings()
     {
+        English["Subs.ProtocolSubscription"] = "{0} subscription";
+        Persian["Subs.ProtocolSubscription"] = "اشتراک {0}";
+        English["Subs.ProtocolGroup"] = "{0} configurations";
+        Persian["Subs.ProtocolGroup"] = "کانفیگ‌های {0}";
+        English["Subs.Countries"] = "Countries: {0}";
+        Persian["Subs.Countries"] = "کشورها: {0}";
+        English["Subs.UnknownCountry"] = "Unknown country";
+        Persian["Subs.UnknownCountry"] = "کشور نامشخص";
         English["Language.ConfirmTitle"] = "Apply change?";
         Persian["Language.ConfirmTitle"] = "تأیید تغییر";
         English["Language.ConfirmBody"] = "Apply the selected language now?";

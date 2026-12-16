@@ -40,6 +40,13 @@ internal static class SelectionUiChecks
             "Accept saves theme, shape, spacing and layout together");
         var healthChecker=new Health();
         using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http,logger), healthChecker, coordinator,logger,settings,subscriptions);
+        var effective = AppSettings.Default with { Mode=TunnelMode.SystemProxy, SplitTunnelEnabled=false };
+        check(effective.ToVpnOptions().EquivalentForConnection((effective with {KillSwitch=!effective.KillSwitch,FakeDns=true,
+            SplitTunnelBypassApps=new[]{"inactive.exe"}}).ToVpnOptions()),
+            "Disabled TUN features and disabled split-tunnel lists do not create a false reconnect warning in proxy mode");
+        check(!(effective with {Mode=TunnelMode.Tun}).ToVpnOptions().EquivalentForConnection((effective with {Mode=TunnelMode.Tun,KillSwitch=!effective.KillSwitch}).ToVpnOptions()),
+            "Disabling an active TUN safety option still requires reconnection");
+        check(AppSettings.Default.CloseBehaviour==CloseBehaviour.MinimiseToTray, "Fresh settings close to the tray by default");
         foreach(var layout in Enum.GetValues<ServerListLayout>())
         {
             settings.ServerLayout=layout;
@@ -117,8 +124,16 @@ internal static class SelectionUiChecks
         ServerRowViewModel.Translate=true;
         dashboard.SelectedServer = new ServerRowViewModel(a);
         check(engine.Started == 0, "Selecting a disconnected server starts no engine");
+        manager.UpdateSettings(coordinator.Current);
         manager.ConnectAsync(a,default).GetAwaiter().GetResult();
         dashboard.State = ConnectionState.Connected;
+        var activeSettings = coordinator.Current;
+        coordinator.UpdateAsync(current=>current with {FragmentTls=!activeSettings.FragmentTls}).GetAwaiter().GetResult();
+        typeof(DashboardViewModel).GetMethod("RefreshReconnectRequirement",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(dashboard,null);
+        check(dashboard.NeedsReconnect,"Changing an active connection option displays the reconnect banner");
+        coordinator.UpdateAsync(current=>current with {FragmentTls=activeSettings.FragmentTls}).GetAwaiter().GetResult();
+        typeof(DashboardViewModel).GetMethod("RefreshReconnectRequirement",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(dashboard,null);
+        check(!dashboard.NeedsReconnect,"Returning an option to the active session value clears the reconnect banner");
         dashboard.SelectedServer = new ServerRowViewModel(b);
         check(engine.Started == 1 && manager.Snapshot.Server?.Id == a.Id && engine.IsRunning, "Selecting a different server preserves the active tunnel");
         check(dashboard.SelectedServer.Server.Id == b.Id && dashboard.ConnectButtonText == Nexora.App.Localization.Strings.Get("Transfer.ConnectSelected"), "Selected server and connected server stay separate with an explicit connection action");

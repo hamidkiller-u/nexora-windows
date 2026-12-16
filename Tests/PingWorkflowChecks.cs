@@ -45,7 +45,7 @@ internal static partial class ProductVisualChecks
         using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http, logger), health, coordinator, logger,
             settings, new SubscriptionsViewModel(coordinator, logger));
         var all = (List<ServerRowViewModel>)typeof(DashboardViewModel).GetField("_allRows", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dashboard)!;
-        var rows = Enumerable.Range(1, 16).Select(i => new ServerRowViewModel(new VpnServer {
+        var rows = Enumerable.Range(1, 40).Select(i => new ServerRowViewModel(new VpnServer {
             Id = "ping-" + i.ToString("00"), Name = "آلمان " + i.ToString("00"), Host = "example.invalid", Port = 443,
             Protocol = VpnProtocol.VLess, Credential = "synthetic", CountryCode = "de" })).ToArray();
         all.AddRange(rows.Reverse());
@@ -66,24 +66,25 @@ internal static partial class ProductVisualChecks
         Assert(window.FindName("PingCountInput") == null && window.FindName("SelectTopPingButton") == null && window.FindName("ClearPingSelectionButton") == null,
             "The toolbar has no numeric, top-selection or all-servers controls");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-ready.png"));
-        SelectRows(10);
-        Assert(list.SelectedItems.Count == 10 && dashboard.PingButtonText.Contains("10"), "Top ten selection shows the exact ping scope");
+        SelectRows(20);
+        Assert(list.SelectedItems.Count == 20 && dashboard.PingButtonText.Contains("20"), "Selection shows the exact ping scope");
         var firstRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
-        Assert(health.Starts.SequenceEqual(new[] { rows[0].Server.Id }) && rows.Count(r => r.IsPinging) == 10 &&
-            rows.Take(10).All(r=>r.LatencyText==Strings.Get("Servers.Pinging")),
-            "All selected rows immediately show testing while probes start in the captured visible order");
-        health.Complete(420);
-        PumpUntil(() => health.Starts.Count == 2);
-        Assert(rows[0].LatencyMilliseconds == 420 && !rows[0].IsPinging && rows.Skip(1).Take(9).All(r=>r.IsPinging) && !firstRun.IsCompleted,
-            "First result appears while the second server is still testing");
-        health.Complete(42);
-        PumpUntil(() => health.Starts.Count == 3);
-        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().First() == rows[1], "Ping ranking updates before the full test completes");
+        Assert(health.Starts.SequenceEqual(rows.Take(16).Select(r => r.Server.Id)) && rows.Count(r => r.IsPinging) == 20 &&
+            rows.Take(20).All(r=>r.LatencyText==Strings.Get("Servers.Pinging")),
+            "Sixteen probes start together and every selected row immediately shows testing");
+        health.Complete(42, rows[1].Server.Id);
+        PumpUntil(() => health.Starts.Count == 17);
+        Assert(rows[1].LatencyMilliseconds == 42 && !rows[1].IsPinging && rows[0].IsPinging && !firstRun.IsCompleted &&
+            dashboard.ServerView.Cast<ServerRowViewModel>().First() == rows[1],
+            "A fast second response is ranked immediately while the first server is still stalled");
+        health.Complete(420, rows[0].Server.Id);
+        PumpUntil(() => health.Starts.Count == 18);
+        Assert(health.MaximumActive == 16, "Completed probes refill available slots without exceeding sixteen active probes");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-progress.png"));
         dashboard.CancelPingCommand.Execute(null);
         PumpUntil(() => firstRun.IsCompleted);
-        Assert(!dashboard.IsRefreshing && !dashboard.IsBusy && rows.All(r => !r.IsPinging) && health.Starts.Count == 3,
-            "Cancel stops the current probe and prevents queued servers from starting");
+        Assert(!dashboard.IsRefreshing && !dashboard.IsBusy && rows.All(r => !r.IsPinging) && health.Starts.Count == 18,
+            "Cancel stops all active probes and prevents queued servers from starting");
         Assert(rows[0].LatencyMilliseconds == 420 && rows[1].LatencyMilliseconds == 42 && !rows[2].HasBeenTested,
             "Cancel preserves completed results and leaves untested rows untested");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-canceled.png"));
@@ -91,13 +92,15 @@ internal static partial class ProductVisualChecks
         var expected = dashboard.ServerView.Cast<ServerRowViewModel>().Take(15).Select(r => r.Server.Id).ToArray();
         int before = health.Starts.Count;
         var secondRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        Assert(health.Starts.Skip(before).SequenceEqual(expected), "The selected fifteen all start together in captured visible order");
         for (int i = 0; i < 15; i++)
         {
-            int target = before + i + 1;
-            PumpUntil(() => health.Starts.Count == target);
-            health.Complete(100 + i);
-            PumpUntil(() => i == 14 ? secondRun.IsCompleted : health.Starts.Count > target);
+            health.Complete(100 + i, expected[i]);
+            int ms = 100 + i;
+            PumpUntil(() => rows.Single(r => r.Server.Id == expected[i]).LatencyMilliseconds == ms);
         }
+        PumpUntil(() => secondRun.IsCompleted);
+        secondRun.GetAwaiter().GetResult();
         Assert(health.Starts.Skip(before).SequenceEqual(expected) && rows.Where(r => !expected.Contains(r.Server.Id)).All(r => !r.HasBeenTested),
             "Selecting fifteen tests exactly those fifteen, in the visible order captured at start");
         Assert(list.SelectedItems.Count == 15, "Multi-selection survives incremental ranking moves");
@@ -108,7 +111,8 @@ internal static partial class ProductVisualChecks
         var manualSecond = dashboard.PingOneCommand.ExecuteAsync(rows[15]);
         Assert(rows[0].IsPinging && rows[15].IsPinging && !manualSecond.IsCompleted,
             "A second manual ping joins the active queue immediately");
-        health.Complete(200); PumpUntil(() => health.Starts.Count == queuedBefore + 2);
+        PumpUntil(() => health.Starts.Count == queuedBefore + 2);
+        health.Complete(200);
         health.Complete(201); PumpUntil(() => manualFirst.IsCompleted && manualSecond.IsCompleted);
         manualFirst.GetAwaiter().GetResult(); manualSecond.GetAwaiter().GetResult();
         Assert(health.Starts.Skip(queuedBefore).SequenceEqual(new[] { rows[0].Server.Id, rows[15].Server.Id }),
@@ -157,16 +161,24 @@ internal static partial class ProductVisualChecks
         var resilient = dashboard.ServerView.Cast<ServerRowViewModel>().Take(3).ToArray();
         before = health.Starts.Count;
         var thirdRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
+        Assert(health.Starts.Count == before + 3, "Independent failure tests start in parallel");
         health.Fail(new IOException("Synthetic probe failure"));
-        PumpUntil(() => health.Starts.Count == before + 2);
+        PumpUntil(() => !resilient[0].IsPinging);
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Last() == resilient[0],
+            "A failed server immediately moves below untested servers while other probes are still running");
         health.Fail(new OperationCanceledException("Synthetic per-server timeout"));
-        PumpUntil(() => health.Starts.Count == before + 3);
+        PumpUntil(() => !resilient[1].IsPinging);
         health.Complete(55);
         PumpUntil(() => thirdRun.IsCompleted);
         thirdRun.GetAwaiter().GetResult();
         Assert(!resilient[0].IsReachable && !resilient[1].IsReachable && resilient[0].HasBeenTested && resilient[1].HasBeenTested &&
             resilient[2].LatencyMilliseconds == 55 && !dashboard.IsRefreshing,
             "A failed probe and a per-server timeout mark only those servers offline and the queue finishes");
+        var unanswered = rows[39];
+        unanswered.ApplyHealth(new ServerHealth { ServerId = unanswered.Server.Id, Status = ServerHealthStatus.Unknown, ProbeKind = "ICMP" });
+        Sort("ping-asc");
+        Assert(dashboard.ServerView.Cast<ServerRowViewModel>().TakeWhile(r => r != unanswered).Any(r => !r.HasBeenTested),
+            "An OpenVPN host with no ICMP reply ranks below untested configurations without claiming it is offline");
         health.IgnoreCancellation = true;
         SelectRows(1);
         var canceledRow = dashboard.ServerView.Cast<ServerRowViewModel>().First();
@@ -198,11 +210,11 @@ internal static partial class ProductVisualChecks
             "Subscription refresh waits without replacing rows or interrupting an active ping");
         for (int i = 0; i < 3; i++)
         {
-            int target = before + i + 1;
-            PumpUntil(() => health.Starts.Count == target);
             health.Complete(70 + i);
-            PumpUntil(() => i == 2 ? protectedPing.IsCompleted && queuedUpdate.IsCompleted : health.Starts.Count > target);
+            int ms = 70 + i;
+            PumpUntil(() => subscriptionRows[i].LatencyMilliseconds == ms);
         }
+        PumpUntil(() => protectedPing.IsCompleted && queuedUpdate.IsCompleted);
         protectedPing.GetAwaiter().GetResult(); queuedUpdate.GetAwaiter().GetResult();
         Assert(subscriptionHttp.Requests == 2 && dashboard.ServerView.Cast<ServerRowViewModel>().All(r => r.HasBeenTested) &&
             !dashboard.IsBusy && !dashboard.IsRefreshing && !dashboard.IsUpdatingSubscriptions,
@@ -294,17 +306,24 @@ internal static partial class ProductVisualChecks
     private sealed class QueueHealth : IHealthChecker
     {
         public readonly List<string> Starts = new();
-        private TaskCompletionSource<int>? _pending;
+        private readonly List<(string Id, TaskCompletionSource<int> Completion)> _pending = new();
+        public int MaximumActive;
         public bool Automatic;
         public bool IgnoreCancellation;
-        public void Complete(int ms) => _pending!.SetResult(ms);
-        public void Fail(Exception error) => _pending!.SetException(error);
+        public void Complete(int ms, string? id = null) => _pending.First(p => !p.Completion.Task.IsCompleted && (id == null || p.Id == id)).Completion.SetResult(ms);
+        public void Fail(Exception error) => _pending.First(p => !p.Completion.Task.IsCompleted).Completion.SetException(error);
         public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken token)
         {
             Starts.Add(server.Id);
             int latency;
             if (Automatic) { await Task.Delay(1500, token); latency = 100 + Starts.Count * 7; }
-            else { _pending = new(TaskCreationOptions.RunContinuationsAsynchronously); latency = await (IgnoreCancellation ? _pending.Task : _pending.Task.WaitAsync(token)); }
+            else {
+                var pending = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _pending.Add((server.Id, pending));
+                MaximumActive = Math.Max(MaximumActive, _pending.Count);
+                try { latency = await (IgnoreCancellation ? pending.Task : pending.Task.WaitAsync(token)); }
+                finally { _pending.RemoveAll(p => p.Id == server.Id); }
+            }
             return new() { ServerId = server.Id, TrafficVerified = true, Status = ServerHealthStatus.Healthy,
                 Latency = TimeSpan.FromMilliseconds(latency), LastCheckedUtc = DateTimeOffset.UtcNow };
         }

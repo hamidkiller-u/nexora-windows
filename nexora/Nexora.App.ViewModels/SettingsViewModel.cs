@@ -1902,7 +1902,8 @@ public sealed class SettingsViewModel : ObservableObject
 		}).ConfigureAwait(continueOnCapturedContext: true);
 		_connection.UpdateSettings(_settings);
 		SettingsChanged?.Invoke(this, _settings);
-		StatusMessage = ((_connection.State == ConnectionState.Connected) ? Strings.Get("Settings.SavedReconnect") : string.Empty);
+		StatusMessage = _connection.State == ConnectionState.Connected && _connection.ActiveOptions is { } active &&
+            !active.EquivalentForConnection(_settings.ToVpnOptions()) ? Strings.Get("Settings.SavedReconnect") : string.Empty;
 		return true;
 		}
 		catch (SettingsPersistenceException)

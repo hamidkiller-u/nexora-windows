@@ -219,6 +219,7 @@ public partial class App : Application
 			window.QuitNow();
 		};
 		window.Tray = _tray;
+        _tray.Show(announce: false);
 		viewModel.Settings.UpdateAvailable += (object? _, UpdateManifest manifest) =>
 		{
 			OfferUpdate(manifest);
@@ -246,7 +247,7 @@ public partial class App : Application
 			window.WindowState = WindowState.Normal;
 		}
 		window.Activate();
-		_tray?.Hide();
+		_tray?.Show(announce: false);
 	}
 
 	internal static void Breadcrumb(string step)

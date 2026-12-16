@@ -107,11 +107,14 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
                 if (entry.IsSubscription)
                 {
                     if (sources.Any(s => s.Kind == SubscriptionKind.Url && s.Value.Trim().Equals(value, StringComparison.Ordinal))) continue;
-                    sources.Add(new SubscriptionSource { Name = entry.Name ?? Strings.Get("Subs.DefaultName"), Value = value, Kind = SubscriptionKind.Url });
+                    string subscriptionName = string.IsNullOrWhiteSpace(entry.Name)
+                        ? (current with { Subscriptions = sources }).NextSubscriptionName(Strings.Get("Subs.DefaultName")) : entry.Name.Trim();
+                    sources.Add(new SubscriptionSource { Name = subscriptionName, Value = value, Kind = SubscriptionKind.Url });
                     added++;
                     continue;
                 }
-                string name = entry.Name ?? Strings.Get("Group.DefaultName");
+                string name = string.IsNullOrWhiteSpace(entry.Name)
+                    ? (current with { Subscriptions = sources }).NextSubscriptionName(Strings.Get("Group.DefaultName")) : entry.Name.Trim();
                 int index = sources.FindIndex(s => s.Kind == SubscriptionKind.Manual && s.Name.Equals(name, StringComparison.Ordinal));
                 var target = index < 0 ? new SubscriptionSource { Name = name, Kind = SubscriptionKind.Manual } : sources[index];
                 var lines = target.Value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToList();
@@ -163,35 +166,22 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
             if (configs.Links.Count == 0 || configs.Rejected.Count > 0) return Strings.Get("Subs.ImportUnknown");
             text = string.Join(Environment.NewLine, configs.Links);
         }
-		string chosenName = (string.IsNullOrWhiteSpace(name) ? _settingsCoordinator.Current.NextSubscriptionName(Strings.Get(kind == SubscriptionKind.Url ? "Subs.DefaultName" : "Group.DefaultName")) : name.Trim());
-		SubscriptionSource source = new SubscriptionSource
-		{
-			Name = chosenName,
-			Value = text,
-			Kind = kind,
-            ServerCount = kind == SubscriptionKind.Manual ? ConfigTextExtractor.Extract(text).Links.Count : 0
-		};
-		await _settingsCoordinator.UpdateAsync((AppSettings current) =>
-		{
-			AppSettings appSettings = current with { };
-			// Continue updating the same immutable settings value.
-			IReadOnlyList<SubscriptionSource> subscriptions = current.Subscriptions;
-			int num = 0;
-			SubscriptionSource[] array = new SubscriptionSource[1 + subscriptions.Count];
-			foreach (SubscriptionSource item in subscriptions)
-			{
-				array[num] = item;
-				num++;
-			}
-			array[num] = source;
-			appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyArray<SubscriptionSource>(array) };
-			return appSettings;
-		}).ConfigureAwait(continueOnCapturedContext: true);
-		Items.Add(new SubscriptionRowViewModel(source));
-		IsEmpty = false;
-		_logger.Log(LogLevel.Information, $"Added a {kind} source named {chosenName}.");
+        SubscriptionSource? source = null;
+        var updated = await _settingsCoordinator.UpdateAsync(current => {
+            if (current.Subscriptions.Any(s => string.Equals(s.Value.Trim(), text, StringComparison.Ordinal))) return current;
+            source = new SubscriptionSource {
+                Name = string.IsNullOrWhiteSpace(name)
+                    ? current.NextSubscriptionName(Strings.Get(kind == SubscriptionKind.Url ? "Subs.DefaultName" : "Group.DefaultName")) : name.Trim(),
+                Value = text, Kind = kind,
+                ServerCount = kind == SubscriptionKind.Manual ? ConfigTextExtractor.Extract(text).Links.Count : 0
+            };
+            return current with { Subscriptions = current.Subscriptions.Append(source).ToArray() };
+        }).ConfigureAwait(true);
+        if (source == null) return Strings.Get("Subs.Duplicate");
+        Load(updated);
+		_logger.Log(LogLevel.Information, $"Added a {kind} source named {source.Name}.");
 		SourcesChanged?.Invoke(this, EventArgs.Empty);
-		return Strings.Format("Subs.Added", chosenName);
+		return Strings.Format("Subs.Added", source.Name);
 	}
 
 	public async Task<string> EditAsync(string sourceId, string value, string name)

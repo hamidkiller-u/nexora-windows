@@ -58,6 +58,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	public ConnectionSnapshot Snapshot => _snapshot;
     public bool HasRunningCore => _engine.IsRunning;
+    public VpnOptions? ActiveOptions { get; private set; }
 
 	public event EventHandler<IReadOnlyList<AppUsage>>? AppUsageIncreased;
 
@@ -302,6 +303,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 		CancellationTokenSource cts = (_operationCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
 		CancellationToken token = cts.Token;
 		VpnOptions options = _settings.ToVpnOptions();
+        ActiveOptions = options;
 		UpdateSnapshot(_snapshot with
 		{
 			State = ConnectionState.Preparing,
@@ -471,6 +473,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private async Task CleanUpAsync(CancellationToken cancellationToken)
 	{
+        ActiveOptions = null;
         var monitor = Interlocked.Exchange(ref _monitorCts, null);
         if (monitor != null)
         {

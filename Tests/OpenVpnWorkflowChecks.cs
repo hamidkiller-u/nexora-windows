@@ -94,6 +94,6 @@ internal static partial class ProductVisualChecks
         var feed = new UpdateManifest { Version = "0.9.25", MinimumVersion = "0.9.24" };
         Assert(feed.ForRunningVersion(new Version(0,9,23)).Mandatory && !feed.ForRunningVersion(new Version(0,9,24)).Mandatory,
             "Minimum supported version requires old clients to upgrade while subsequent releases remain optional");
-        window.Close(); app.Shutdown();
+        window.QuitNow(); app.Shutdown();
     }
 }
