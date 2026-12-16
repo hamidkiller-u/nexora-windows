@@ -3842,18 +3842,24 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
+    private int _importReloadVersion;
     private async Task ReloadImportedGroupAsync(string sourceId)
     {
+        int version = ++_importReloadVersion;
         _settings = _settingsCoordinator.Current;
         _servers.Sources = EditionSources;
-        var saved = ApplyOverrides(await _servers.GetCachedServersAsync(CancellationToken.None));
+        // Concurrent subscription fetches and imports must not replace the
+        // source-id map while this reload is constructing its rows.
+        var provider = _servers.ForSources(EditionSources.ToArray());
+        var saved = ApplyOverrides(await provider.GetCachedServersAsync(CancellationToken.None));
+        if (_disposed || version != _importReloadVersion) return;
         _allRows.Clear();
         foreach (var server in saved)
         {
-            var row = new ServerRowViewModel(server) { SourceId = _servers.SourceByServerId.GetValueOrDefault(server.Id),
+            var row = new ServerRowViewModel(server) { SourceId = provider.SourceByServerId.GetValueOrDefault(server.Id),
                 IsEdited = _settings.ServerOverrides.Any(o => o.ServerId == server.Id) };
             row.ApplyConnection(_connection.Snapshot);
-            if (_healthByServerId.TryGetValue(server.Id, out var health)) row.ApplyHealth(health);
+            if (_healthByServerId.TryGetValue(server.Id, out var health) && Nexora.Infrastructure.Storage.PingCache.Matches(health, server)) row.ApplyHealth(health);
             _allRows.Add(row);
         }
         RebuildSourceFilters();
