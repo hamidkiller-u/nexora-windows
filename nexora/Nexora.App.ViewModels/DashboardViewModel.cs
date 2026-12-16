@@ -494,6 +494,22 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	public ObservableCollection<SessionRowViewModel> Sessions { get; } = new ObservableCollection<SessionRowViewModel>();
 
 	public ObservableCollection<ServerUsageRowViewModel> TopServers { get; } = new ObservableCollection<ServerUsageRowViewModel>();
+    public string UsagePeriodTotal => FormatUsageBytes(UsageBars.Sum(b => b.Downloaded + b.Uploaded));
+    public string UsagePeriodDownloaded => FormatUsageBytes(UsageBars.Sum(b => b.Downloaded));
+    public string UsagePeriodUploaded => FormatUsageBytes(UsageBars.Sum(b => b.Uploaded));
+    public string UsagePeakLabel => Strings.Get(AppUsageDays == 1 ? "Usage.BusiestHour" : "Usage.Busiest");
+    public string UsageAverageLabel => Strings.Get(AppUsageDays == 1 ? "Usage.HourlyAverage" : "Usage.Average");
+    private static string FormatUsageBytes(long bytes) => ByteSize.Number(bytes) + " " + ByteSize.Unit(bytes);
+    private void RefreshUsageSummary()
+    {
+        foreach (var name in new[] { nameof(UsagePeriodTotal), nameof(UsagePeriodDownloaded), nameof(UsagePeriodUploaded), nameof(UsagePeakLabel), nameof(UsageAverageLabel) })
+            OnPropertyChanged(name);
+        if (SelectedBar is { } selected)
+        {
+            var bar = UsageBars.FirstOrDefault(b => b.Date == selected.Key);
+            SelectedBar = bar == null ? null : DescribeBar(bar);
+        }
+    }
 
 	public ObservableCollection<AppUsageRowViewModel> TopApps { get; } = new ObservableCollection<AppUsageRowViewModel>();
 
@@ -2478,13 +2494,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			string b = UsageHistory.HourKey(now);
 			foreach (UsageDay item in list)
 			{
-				UsageBars.Add(new UsageBarViewModel(item, num, string.Equals(item.Date, b, StringComparison.Ordinal), isHour: true));
+				UsageBars.Add(new UsageBarViewModel(item, num, string.Equals(item.Date, b, StringComparison.Ordinal), isHour: true,
+                    showLabel: UsageBars.Count % 4 == 0 || UsageBars.Count == 23));
 			}
 			HasUsage = num > 0;
 			UsageBusiest = Describe(num);
 			List<UsageDay> list2 = list.Where((UsageDay h) => h.Total > 0).ToList();
-			UsageAverage = Describe((list2.Count > 0) ? ((long)list2.Average((UsageDay h) => h.Total)) : 0);
+			UsageAverage = FormatUsageBytes(list.Sum(h => h.Total) / Math.Max(1, now.Hour + 1));
 			ChartSpan = Strings.Get("Usage.SpanToday");
+            RefreshUsageSummary();
 			return;
 		}
 		int appUsageDays = AppUsageDays;
@@ -2497,13 +2515,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		string b2 = UsageHistory.Key(now);
 		foreach (UsageDay item2 in list3)
 		{
-			UsageBars.Add(new UsageBarViewModel(item2, num3, string.Equals(item2.Date, b2, StringComparison.Ordinal)));
+			UsageBars.Add(new UsageBarViewModel(item2, num3, string.Equals(item2.Date, b2, StringComparison.Ordinal),
+                showLabel: appUsageDays <= 7 || UsageBars.Count % 5 == 0 || UsageBars.Count == appUsageDays - 1));
 		}
 		HasUsage = num3 > 0;
 		UsageBusiest = Describe(num3);
 		List<UsageDay> list4 = list3.Where((UsageDay d) => d.Total > 0).ToList();
-		UsageAverage = Describe((list4.Count > 0) ? ((long)list4.Average((UsageDay d) => d.Total)) : 0);
+		UsageAverage = FormatUsageBytes(list3.Sum(d => d.Total) / appUsageDays);
 		ChartSpan = Strings.Format("Usage.SpanDays", appUsageDays.ToString(CultureInfo.CurrentCulture));
+        RefreshUsageSummary();
 		static string Describe(long bytes)
 		{
 			if (bytes > 0)
@@ -2540,7 +2560,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		long periodTotal = UsageBars.Sum((UsageBarViewModel b) => b.Downloaded + b.Uploaded);
 		long busiest = ((UsageBars.Count > 0) ? UsageBars.Max((UsageBarViewModel b) => b.Downloaded + b.Uploaded) : 0);
-		List<ConnectionRecord> sessions = _settings.History.Sessions.Where((ConnectionRecord session) => Covers(bar, session.StartedUtc.ToLocalTime())).ToList();
+		List<ConnectionRecord> sessions = _settings.History.Sessions.Where((ConnectionRecord session) => session.FromSubscription == IsSubscription && Covers(bar, session.StartedUtc.ToLocalTime())).ToList();
 		return new UsageDetailViewModel(bar, periodTotal, busiest, sessions, _settings.Mode);
 		static bool Covers(UsageBarViewModel usageBarViewModel, DateTimeOffset when)
 		{
@@ -2640,17 +2660,19 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				dictionary[key] = (valueOrDefault.Item1 + session.Total, valueOrDefault.Item2 + (session.Duration ?? TimeSpan.Zero), valueOrDefault.Item3 + 1);
 			}
 		}
+        long everything = dictionary.Values.Sum(t => t.Item1);
 		List<KeyValuePair<string, (long, TimeSpan, int)>> list = dictionary.Where((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes > 0 || t.Value.Time > TimeSpan.Zero).OrderByDescending((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes).ThenByDescending((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Time)
 			.Take(12)
 			.ToList();
 		TopServers.Clear();
 		long busiest = ((list.Count > 0) ? list[0].Value.Item1 : 0);
-		long everything = list.Sum((KeyValuePair<string, (long Bytes, TimeSpan Time, int Sessions)> t) => t.Value.Bytes);
 		int num = 1;
 		foreach (KeyValuePair<string, (long, TimeSpan, int)> item in list)
 		{
 			var (name, tuple2) = item;
-			ServerRowViewModel known = _allRows.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Name, name, StringComparison.CurrentCultureIgnoreCase));
+			ServerRowViewModel known = _allRows.FirstOrDefault(r => r.IsLocation &&
+                (string.Equals(r.Name, name, StringComparison.CurrentCultureIgnoreCase) ||
+                 string.Equals(r.Server.Name, name, StringComparison.OrdinalIgnoreCase)));
 			TopServers.Add(new ServerUsageRowViewModel(name, tuple2.Item1, tuple2.Item2, tuple2.Item3, busiest, everything, num++, known));
 		}
 		HasServerUsage = TopServers.Count > 0;
@@ -2661,7 +2683,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
 		if (int.TryParse(days, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
 		{
-			AppUsageDays = result;
+			if (result is 1 or 7 or 30) AppUsageDays = result;
 		}
 	}
 
@@ -2837,7 +2859,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	public TrayMenuState TrayState()
 	{
 		string? activeId = IsConnected ? _connection.Snapshot.Server?.Id : null;
-		TrayServer Entry(ServerRowViewModel r) => new(r.Server.Id, r.Name, r.Server.Id == activeId);
+		TrayServer Entry(ServerRowViewModel r) => new(r.Server.Id, r.Name, r.Server.Id == activeId,
+            r.Protocol, Countries.DisplayName(r.CountryCode), r.CountryCode ?? string.Empty);
 		var sources = EditionSources.Where(s => s.IsEnabled).ToArray();
 		var groups = sources.Select(s => new TrayGroup(s.Name,
 			_allRows.Where(r => r.IsLocation && r.SourceId == s.Id).Select(Entry).ToArray())).ToList();

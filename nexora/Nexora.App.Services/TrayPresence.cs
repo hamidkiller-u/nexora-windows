@@ -9,8 +9,12 @@ using Nexora.Core.Abstractions;
 
 namespace Nexora.App.Services;
 
-public sealed record TrayServer(string Id, string Name, bool Connected);
-public sealed record TrayGroup(string Name, IReadOnlyList<TrayServer> Servers);
+public sealed record TrayServer(string Id, string Name, bool Connected, string Protocol = "", string Country = "", string CountryCode = "");
+public sealed record TrayGroup(string Name, IReadOnlyList<TrayServer> Servers)
+{
+    public string Protocols => string.Join(" / ", Servers.Select(s => s.Protocol).Where(s => s.Length > 0).Distinct().OrderBy(s => s));
+    public string Countries => string.Join(" · ", Servers.Select(s => s.Country).Where(s => s.Length > 0).Distinct().Take(3));
+}
 public sealed record TrayMenuState(bool Connected, string ServerName, bool Busy, bool Tun,
     IReadOnlyList<TrayGroup> Groups);
 
@@ -29,6 +33,7 @@ public sealed class TrayPresence : IDisposable
 	private ToolStripLabel? _stateItem;
 
 	private readonly ToolStripMenuItem _modeItem;
+    private readonly ToolStripItem _showItem, _quitItem;
 	public Func<TrayMenuState>? StateProvider { get; set; }
 
 	public event EventHandler<string>? ModeRequested;
@@ -50,7 +55,7 @@ public sealed class TrayPresence : IDisposable
 			Visible = false,
 			Icon = LoadIcon()
 		};
-		ContextMenuStrip contextMenuStrip = new ContextMenuStrip();
+		ContextMenuStrip contextMenuStrip = new ContextMenuStrip { Renderer = new TagMenuRenderer(), ShowItemToolTips = true };
 		_stateItem = new ToolStripLabel(Strings.Get("Tray.Disconnected"))
 		{
 			Enabled = false
@@ -63,15 +68,17 @@ public sealed class TrayPresence : IDisposable
 		});
 		contextMenuStrip.Items.Add(_toggleItem);
 		_serversItem = new ToolStripMenuItem(Strings.Get("Tray.Servers"));
+        _serversItem.DropDown.Renderer = new TagMenuRenderer();
+        _serversItem.DropDown.MinimumSize = new Size(320, 0);
 		contextMenuStrip.Items.Add(_serversItem);
 		_modeItem = new ToolStripMenuItem(Strings.Get("Settings.Mode"));
 		contextMenuStrip.Items.Add(_modeItem);
 		contextMenuStrip.Items.Add(new ToolStripSeparator());
-		contextMenuStrip.Items.Add(Strings.Get("Tray.Show"), null, (object? _, EventArgs _) =>
+		_showItem = contextMenuStrip.Items.Add(Strings.Get("Tray.Show"), null, (object? _, EventArgs _) =>
 		{
 			ShowRequested?.Invoke(this, EventArgs.Empty);
 		});
-		contextMenuStrip.Items.Add(Strings.Get("Tray.Quit"), null, (object? _, EventArgs _) =>
+		_quitItem = contextMenuStrip.Items.Add(Strings.Get("Tray.Quit"), null, (object? _, EventArgs _) =>
 		{
 			QuitRequested?.Invoke(this, EventArgs.Empty);
 		});
@@ -98,13 +105,22 @@ public sealed class TrayPresence : IDisposable
 			_icon.ContextMenuStrip!.RightToLeft = Strings.Current.Language == Nexora.Core.Configuration.AppLanguage.Persian ? RightToLeft.Yes : RightToLeft.No;
 			_stateItem.Text = state.Connected ? Strings.Format("Tray.Connected", state.ServerName) : Strings.Get("Tray.Disconnected");
 			_toggleItem.Text = Strings.Get(state.Connected ? "Tray.Disconnect" : "Tray.Connect");
+            _toggleItem.Enabled = !state.Busy;
+            _showItem.Text = Strings.Get("Tray.Show");
+            _quitItem.Text = Strings.Get("Tray.Quit");
 			_serversItem.Text = Strings.Get("Tray.Servers");
 			_serversItem.Enabled = !state.Busy;
 			ClearItems(_serversItem);
 			foreach (var group in state.Groups)
 			{
-				var menu = new ToolStripMenuItem(MenuText(group.Name)) { Checked = group.Servers.Any(s => s.Connected) };
+				var menu = new TaggedMenuItem(group.Name, group.Protocols) { Checked = group.Servers.Any(s => s.Connected),
+                    ToolTipText = group.Name + (group.Countries.Length > 0 ? "\n" + group.Countries : "") + "\n" + Strings.Format("Subs.ConfigCount", group.Servers.Count) };
 				FillGroup(menu, group.Servers);
+                if (group.Countries.Length > 0)
+                {
+                    menu.DropDownItems.Insert(0, new ToolStripLabel(group.Countries) { Enabled = false });
+                    menu.DropDownItems.Insert(1, new ToolStripSeparator());
+                }
 				_serversItem.DropDownItems.Add(menu);
 			}
 			if (state.Groups.Count == 0) _serversItem.DropDownItems.Add(new ToolStripMenuItem(Strings.Get("Tray.NoServers")) { Enabled = false });
@@ -134,6 +150,8 @@ public sealed class TrayPresence : IDisposable
 
 	private void FillGroup(ToolStripMenuItem menu, IReadOnlyList<TrayServer> servers)
 	{
+        menu.DropDown.Renderer = new TagMenuRenderer();
+        menu.DropDown.MinimumSize = new Size(320, 0);
 		if (servers.Count == 0) { menu.DropDownItems.Add(new ToolStripMenuItem(Strings.Get("Tray.NoServers")) { Enabled = false }); return; }
 		if (servers.Count > 30)
 		{
@@ -148,11 +166,55 @@ public sealed class TrayPresence : IDisposable
 		}
 		foreach (var server in servers)
 		{
-			var item = new ToolStripMenuItem(MenuText(server.Name)) { Checked = server.Connected };
+			string country = server.CountryCode.Length > 0 ? server.CountryCode.ToUpperInvariant() + " · " : "";
+            var item = new TaggedMenuItem(country + server.Name, server.Protocol) { Checked = server.Connected,
+                ToolTipText = server.Name + "\n" + string.Join(" · ", new[] { server.Protocol, server.Country }.Where(s => s.Length > 0)) };
 			item.Click += (_, _) => ServerRequested?.Invoke(this, server.Id);
 			menu.DropDownItems.Add(item);
 		}
 	}
+
+    private sealed class TaggedMenuItem : ToolStripMenuItem
+    {
+        public string Badge { get; }
+        public TaggedMenuItem(string text, string badge) : base(MenuText(text.Length > 56 ? text[..53] + "…" : text))
+        {
+            Badge = badge;
+        }
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            var size = base.GetPreferredSize(proposedSize);
+            if (Badge.Length > 0) size.Width += TextRenderer.MeasureText(Badge, Font).Width + 22;
+            size.Height = Math.Max(size.Height, 29);
+            return size;
+        }
+    }
+
+    private sealed class TagMenuRenderer : ToolStripProfessionalRenderer
+    {
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            if (e.Item is not TaggedMenuItem { Badge.Length: > 0 } item) { base.OnRenderItemText(e); return; }
+            int width = Math.Min(140, TextRenderer.MeasureText(item.Badge, e.TextFont).Width + 10);
+            bool rtl = item.RightToLeft == RightToLeft.Yes;
+            var text = new Rectangle(30, 0, Math.Max(0, item.Width - 60), item.Height);
+            var badge = new Rectangle(rtl ? text.Left : text.Right - width, (item.Height - 20) / 2, width, 20);
+            if (rtl) text.X += width + 10;
+            text.Width = Math.Max(0, text.Width - width - 10);
+            Color fill = SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(231, 238, 251);
+            Color ink = SystemInformation.HighContrast ? SystemColors.HighlightText : Color.FromArgb(41, 77, 140);
+            using var brush = new SolidBrush(fill);
+            using var shape = new System.Drawing.Drawing2D.GraphicsPath();
+            shape.AddArc(badge.X, badge.Y, 8, 8, 180, 90);
+            shape.AddArc(badge.Right - 8, badge.Y, 8, 8, 270, 90);
+            shape.AddArc(badge.Right - 8, badge.Bottom - 8, 8, 8, 0, 90);
+            shape.AddArc(badge.X, badge.Bottom - 8, 8, 8, 90, 90);
+            shape.CloseFigure();
+            e.Graphics.FillPath(brush, shape);
+            TextRenderer.DrawText(e.Graphics, item.Badge, e.TextFont, badge, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, text, e.TextColor, e.TextFormat | TextFormatFlags.EndEllipsis);
+        }
+    }
 
 	public void Show(bool announce)
 	{

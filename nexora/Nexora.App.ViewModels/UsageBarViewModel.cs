@@ -23,6 +23,13 @@ public sealed class UsageBarViewModel : ObservableObject
 	public long Uploaded { get; }
 
 	public bool IsToday { get; }
+    public bool ShowLabel { get; }
+    public string DownloadedText => Format(Downloaded);
+    public string UploadedText => Format(Uploaded);
+    public string TotalText => Format(Downloaded + Uploaded);
+    public double DownloadHeight => Downloaded + Uploaded > 0 ? Height * Downloaded / (Downloaded + Uploaded) : 0;
+    public double UploadHeight => Downloaded + Uploaded > 0 ? Height * Uploaded / (Downloaded + Uploaded) : 0;
+    private static string Format(long bytes) => ByteSize.Number(bytes) + " " + ByteSize.Unit(bytes);
 
 	public string Summary
 	{
@@ -37,8 +44,9 @@ public sealed class UsageBarViewModel : ObservableObject
 		}
 	}
 
-	public UsageBarViewModel(UsageDay day, long busiest, bool isToday, bool isHour = false)
+	public UsageBarViewModel(UsageDay day, long busiest, bool isToday, bool isHour = false, bool showLabel = true)
 	{
+		ShowLabel = showLabel;
 		IsHour = isHour;
 		Date = day.Date;
 		Downloaded = day.Downloaded;

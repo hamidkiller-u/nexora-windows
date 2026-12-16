@@ -77,10 +77,10 @@ public sealed class AppUsageRowViewModel : ObservableObject
 		Glyph = KnownPrograms.GlyphOf(Kind);
 		KindLabel = Strings.Get(KnownPrograms.LabelKeyOf(Kind));
 		FileName = (string.Equals(Name, usage.Process, StringComparison.OrdinalIgnoreCase) ? string.Empty : usage.Process);
-		Share = ((busiest > 0) ? Math.Max((double)usage.Total / (double)busiest, 0.012) : 0.0);
+		Share = busiest > 0 && usage.Total > 0 ? Math.Clamp((double)usage.Total / busiest, 0, 1) : 0;
 		TimeText = ServerUsageRowViewModel.Describe(TimeSpan.FromSeconds(usage.Seconds));
 		double num = ((everything > 0) ? ((double)usage.Total * 100.0 / (double)everything) : 0.0);
-		PercentText = ((num >= 1.0) ? Strings.Format("Usage.Percent", Math.Round(num).ToString("F0", CultureInfo.CurrentCulture)) : Strings.Get("Usage.PercentTiny"));
+		PercentText = num <= 0 ? Strings.Format("Usage.Percent", "0") : num >= 1 ? Strings.Format("Usage.Percent", Math.Round(num).ToString("F0", CultureInfo.CurrentCulture)) : Strings.Get("Usage.PercentTiny");
 	}
 
 	private static string Describe(long bytes)

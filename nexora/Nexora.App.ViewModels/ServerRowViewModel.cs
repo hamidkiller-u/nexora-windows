@@ -150,7 +150,7 @@ public sealed class ServerRowViewModel : ObservableObject
 	{
 		get
 		{
-			string name = Server.Protocol.ToString().ToUpperInvariant();
+			string name = ProtocolLabels.Short(Server.Protocol);
 			if (name.StartsWith("WIREGUARD", StringComparison.Ordinal))
 			{
 				return "WG";

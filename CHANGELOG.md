@@ -2,14 +2,15 @@
 
 [تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
 
-## 0.9.27 — 2026-12-16
+## 0.9.28 — 2026-12-16
 
 - Run up to sixteen isolated configuration probes concurrently and publish each completed response immediately, with bounded timeouts and cancellation.
 - Measure real HTTPS responses through each configuration, including its initial handshake. OpenVPN host-only checks remain explicitly labelled.
 - Rank failed or unanswered configurations below untested servers in ping order without losing selection.
-- Show actual subscription/group protocols, including WireGuard, and countries declared by its configurations.
+- Show protocol badges in the Windows tray menu, including WG for WireGuard, and countries inside each group's submenu. Retain the original subscription layout.
+- Redesign usage with period totals, separate download/upload, hourly or daily stacked charts and readable configuration and application cards.
+- Repair missing chart details, hourly average labels, server percentages across all recorded configurations, and zero-byte session presentation.
 - Reuse the first available subscription number after deletion and allocate names and duplicate checks atomically for concurrent imports and transfers.
-- Require the update while preserving saved settings and subscriptions.
 
 ## 0.9.26 — 2026-12-16
 

@@ -2024,6 +2024,17 @@ public sealed class Strings : INotifyPropertyChanged
 
         English["Subs.RefreshThis"] = "Update {0}"; Persian["Subs.RefreshThis"] = "به‌روزرسانی {0}";
 
+        English["Usage.PeriodTotal"] = "Total in this period"; Persian["Usage.PeriodTotal"] = "مصرف این بازه";
+        English["Usage.Trend"] = "Usage over time"; Persian["Usage.Trend"] = "روند مصرف";
+        English["Usage.BusiestHour"] = "Busiest hour"; Persian["Usage.BusiestHour"] = "پرمصرف‌ترین ساعت";
+        English["Usage.HourlyAverage"] = "Hourly average"; Persian["Usage.HourlyAverage"] = "میانگین ساعتی";
+        English["Usage.Configurations"] = "Configuration usage"; Persian["Usage.Configurations"] = "مصرف کانفیگ‌ها";
+        English["Usage.ConfigurationsHint"] = "Recorded connections in the selected period"; Persian["Usage.ConfigurationsHint"] = "اتصال‌های ثبت‌شده در بازهٔ انتخاب‌شده";
+        English["Usage.ChartHint"] = "Select a bar for details. Select today to see each hour.";
+        Persian["Usage.ChartHint"] = "برای جزئیات روی ستون بزنید؛ با انتخاب امروز، مصرف ساعتی را ببینید.";
+        English["Usage.About"] = "How usage is measured"; Persian["Usage.About"] = "مصرف چگونه محاسبه می‌شود؟";
+        English["Usage.Intro"] = "Traffic recorded by Nexora, with download and upload shown separately.";
+        Persian["Usage.Intro"] = "ترافیک ثبت‌شدهٔ نکسورا، با نمایش جداگانهٔ دانلود و آپلود.";
         English["AppUpdate.FullSetupFallback"] = "Downloading the full verified installer for this installation…";
         English["Status.TunReady"] = "Tunnel ready";
         Persian["Status.TunReady"] = "تونل آماده است";

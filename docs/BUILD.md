@@ -1,12 +1,12 @@
-> Windows 0.9.27: verified changed-file update. The clean installer remains 0.9.25, with bundled OpenVPN prerequisites.
+> Windows 0.9.27: verified changed-file update. The clean installer remains 0.9.28, with bundled OpenVPN prerequisites.
 
 # Nexora for Windows
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Clean installer 0.9.25
+## Clean installer 0.9.28
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe). Installed clients receive the required 0.9.27 update through the existing feed. GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.28/Nexora-Setup-0.9.28-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.28/Nexora-Setup-0.9.28-x86.exe). Installed clients receive the required 0.9.27 update through the existing feed. GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 
 ## Build
 
@@ -68,3 +68,7 @@ System Proxy starts as soon as its local core listener is ready; internet checks
 ## Small in-app updates
 
 See [UPDATES.md](UPDATES.md) for base-version file inventories, changed-file ZIP generation, rollback and publication. Normal compatible updates carry changed files, rather than re-downloading the complete runtime and cores.
+
+## Usage and tray preview
+
+Run the regression executable with `--usage-design-check <isolated-directory>` to check period totals, zero-byte sessions, protocol tags, menu click identifiers and responsive Persian/English layouts. The check renders previews using synthetic fixtures, leaves the installed application untouched and keeps its notification icon hidden.
