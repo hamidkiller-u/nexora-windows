@@ -25,6 +25,8 @@ static class Program
     {
         if (args.Length == 2 && args[0] == "--usage-design-check") { ProductVisualChecks.CheckUsageDesign(args[1]); return; }
         if (args.Length == 2 && args[0] == "--parallel-ping-integration-check") { Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1])); ParallelPingIntegrationChecks.Run(Check).GetAwaiter().GetResult(); return; }
+        if (args.Length == 2 && args[0] == "--wireguard-tun-check") { Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));WireGuardTrafficChecks.Run(Check,true).GetAwaiter().GetResult();return; }
+        if (args.Length == 2 && args[0] == "--wireguard-traffic-check") { Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));WireGuardTrafficChecks.Run(Check).GetAwaiter().GetResult();return; }
         if (args.Length == 2 && args[0] == "--openvpn-workflow-check") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1]); return; }
         if (args.Length == 2 && args[0] == "--file-drop-window") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1], true); return; }
         if (args.Length == 2 && args[0] == "--openvpn-connection-check") { OpenVpnConnectionChecks.Run(args[1]).GetAwaiter().GetResult(); return; }

@@ -17,7 +17,7 @@ internal static class NetworkSafetyChecks
             if (fail && command.Contains("firewallpolicy")) throw new IOException("Synthetic access denied");
             return "Ok";
         }
-        using (var firewall = new WindowsKillSwitch(logger) { ExecuteCommand=Execute }) {
+        using (var firewall = new WindowsKillSwitch(logger) { ExecuteCommand=Execute, TunnelInterfaces=()=>new[]{"Synthetic Nexora"}, ExecutePowerShell=(c,t)=> {commands.Add(c);return Task.CompletedTask;} }) {
             bool failed=false;
             try { await firewall.EngageAsync(new[] {Environment.ProcessPath!},default); } catch(IOException) {failed=true;}
             check(failed && firewall.HasOrphanedBackup,"Kill switch propagates a failed apply and retains the original policy backup");
@@ -29,7 +29,11 @@ internal static class NetworkSafetyChecks
             check(!firewall.HasOrphanedBackup && commands.Any(c=>c.Contains("blockinboundalways,allowoutbound")),"Firewall retry preserves the original block-all inbound policy instead of weakening it");
             commands.Clear();
             await firewall.EngageAsync(new[] {Environment.ProcessPath!},default);
+            check(commands.Any(c=>c.Contains("New-NetFirewallRule") && c.Contains("-InterfaceAlias 'Synthetic Nexora'") && !c.Contains("-Program")),
+                "Kill switch allows application packets only on the named VPN interface before blocking physical egress");
             await firewall.ReleaseAsync(default);
+            check(commands.Any(c=>c.Contains("delete rule name=\"nexora-killswitch-interface\"")),
+                "Disconnect removes the VPN-interface exception as well as core exceptions");
             check(commands.Any(c=>c.Contains("add rule name=\"nexora-killswitch-tunnel\"")) && commands.Any(c=>c.Contains("delete rule name=\"nexora-killswitch-tunnel\"")),"Every tunnel executable uses a rule name that cleanup actually removes");
             await File.WriteAllTextAsync(AppPaths.FirewallBackupFile,"not json"); commands.Clear(); failed=false;
             try { await firewall.ReleaseAsync(default); } catch(IOException) {failed=true;}
@@ -50,6 +54,14 @@ internal static class NetworkSafetyChecks
                 File.Delete(AppPaths.DnsBackupFile);
             }
         }
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        bool cancelled = false;
+        try { await WindowsNetworkCommand.RunAsync("-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 30\"", false, cancellation.Token,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe")); }
+        catch(OperationCanceledException) { cancelled = true; }
+        check(cancelled && clock.Elapsed < TimeSpan.FromSeconds(4), "Cancel interrupts a pending network command and kills its child process promptly");
+
     }
     private sealed class Logger:IAppLogger {public void Log(LogLevel level,string message,Exception? exception=null){}}
 }

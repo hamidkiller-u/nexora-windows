@@ -9,11 +9,11 @@ using Nexora.Core.Models;
 namespace Nexora.App.ViewModels;
 
 public sealed class SubscriptionCardViewModel(SubscriptionSource source, SubscriptionInfo info, int count,
-    IEnumerable<ServerRowViewModel>? rows = null) : ObservableObject
+    IEnumerable<ServerRowViewModel>? rows = null, string? tag = null) : ObservableObject
 {
     private readonly ServerRowViewModel[] _rows = rows?.ToArray() ?? Array.Empty<ServerRowViewModel>();
     public string SourceId => source.Id;
-    public string Title => Nexora.Core.Parsing.SubscriptionInfoParser.DecodeProfileTitle(info.AccountName) ?? source.Name;
+    public string Tag => tag ?? Strings.Get("Subs.DefaultName");
     public string Subtitle => Strings.Format("SubCard.Servers",count);
     public string Protocols => SourceSummary.Protocols(source, _rows);
     public string Countries => SourceSummary.Countries(_rows);
@@ -28,7 +28,7 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
     public string UsedUnit => info.UsedBytes is {} used ? ByteSize.Unit(used) : "";
     public string TotalNumber => info.TotalBytes is {} total ? ByteSize.Number(total) : "—";
     public string TotalUnit => info.TotalBytes is {} total ? ByteSize.Unit(total) : "";
-    public string RefreshHint => Strings.Format("Subs.RefreshThis", Title);
+    public string RefreshHint => Strings.Format("Subs.RefreshThis", Tag);
     public string PercentLabel => HasProgress ? Strings.Format("SubCard.Percent", UsedPercent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)) : "";
     public string RemainingLabel => info.RemainingBytes is {} remaining ? Strings.Format("SubCard.Remaining", Size(remaining)) : Volume;
     public string Volume => info.TotalBytes is > 0 && info.UsedBytes.HasValue

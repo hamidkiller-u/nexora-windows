@@ -51,8 +51,17 @@ internal static class UpdateDownloadFallbackChecks
         check(Hash(await File.ReadAllBytesAsync(installed)) == before,
             "Downloading a fallback never modifies installed program files");
 
+        handler.Paths.Clear();
+        result = await service.DownloadAsync(Feed() with { DeltaOnly = true, Mandatory = true }, null, default);
+        check(result is null && handler.Paths.SequenceEqual(new[] { "/patch.zip" }),
+            "An incompatible mandatory changed-file package never triggers an installer download");
+        handler.Paths.Clear();
+        result = await service.DownloadAsync(Feed() with { DeltaOnly = true, Deltas = new[] { Feed().Deltas[0] with { FromVersion = "0.0.1" } } }, null, default);
+        check(result is null && handler.Paths.Count == 0,
+            "A changed-file release without a matching base downloads nothing");
+
         handler.Paths.Clear(); handler.Patch = Patch(before);
-        result = await service.DownloadAsync(Feed(), null, default);
+        result = await service.DownloadAsync(Feed() with { DeltaOnly = true, Mandatory = true }, null, default);
         check(result is not null && result.EndsWith(".zip") && handler.Paths.SequenceEqual(new[] { "/patch.zip" }),
             "A matching installed base retains the small verified update");
 

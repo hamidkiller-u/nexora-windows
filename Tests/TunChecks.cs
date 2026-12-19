@@ -42,14 +42,15 @@ internal static class TunChecks
         var named = server with { Host = "transport.example.invalid", Protocol = VpnProtocol.VLess,
             Credential = "22222222-2222-4222-8222-222222222222",
             Transport = new Dictionary<string,string> { ["security"] = "tls", ["peer"] = "certificate.example.invalid" } };
-        var resolvedOptions = options with { ResolvedServerAddress = "192.0.2.17" };
+        var resolvedOptions = options with { ResolvedServerAddress = "192.0.2.17", TransportInterface = "Ethernet" };
         var sing = JsonNode.Parse(SingBoxConfigBuilder.Build(named, resolvedOptions))!;
         var xray = JsonNode.Parse(XrayConfigBuilder.Build(named, resolvedOptions with { Mode = TunnelMode.SystemProxy }))!;
         check((string?)sing["outbounds"]![0]!["server"] == "192.0.2.17" &&
+            (string?)sing["outbounds"]![0]!["bind_interface"] == "Ethernet" &&
             (string?)sing["outbounds"]![0]!["tls"]!["server_name"] == "certificate.example.invalid" &&
             (string?)xray["outbounds"]![0]!["settings"]!["vnext"]![0]!["address"] == "192.0.2.17" &&
             (string?)xray["outbounds"]![0]!["streamSettings"]!["tlsSettings"]!["serverName"] == "certificate.example.invalid",
-            "Both cores use the pre-resolved endpoint without replacing the TLS peer name");
+            "Both cores keep the TLS peer name, and native TUN binds to the transport interface");
         check(!(AppSettings.Default with {KillSwitch=true,ExclusiveConnection=false}).ToVpnOptions().ExclusiveConnection,
             "Enabling the kill switch does not silently disconnect unrelated Windows VPN sessions");
     }
@@ -63,7 +64,7 @@ internal static class TunChecks
         var settings=JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(Path.Combine(source,"settings.json")))!;
         var servers=JsonSerializer.Deserialize<VpnServer[]>(await File.ReadAllTextAsync(Path.Combine(source,"servers.cache.json")))!
             .Where(s=>Nexora.App.Localization.ServerLabel.Classify(s.Name)==Nexora.App.Localization.ServerRowKind.Location && s.Protocol!=VpnProtocol.OpenVPN).ToArray();
-        var candidates=servers.GroupBy(s=>CoreSelector.SelectFor(s,settings.ToVpnOptions())).Take(2).ToArray();
+        var candidates=servers.Where(s=>s.Protocol!=VpnProtocol.WireGuard).GroupBy(s=>CoreSelector.SelectFor(s,settings.ToVpnOptions())).Take(2).ToArray();
         var results=new List<object>();
         await File.WriteAllTextAsync(Path.Combine(directory,"started.json"),"{\"administrator\":true}");
         foreach(var group in candidates)
@@ -93,16 +94,18 @@ internal static class TunChecks
                 await File.WriteAllTextAsync(Path.Combine(directory,"dns-preflight-results.json"),JsonSerializer.Serialize(preflight));
             }
             using var dns=new WindowsDnsManager(logger);
+            using var firewall=new WindowsKillSwitch(logger);
             using var verifier=new HttpConnectivityVerifier(logger);
-            await using var manager=new ConnectionManager(new SingBoxEngine(logger),new Proxy(),verifier,logger,dns:dns);
-            manager.UpdateSettings(settings with {Mode=TunnelMode.Tun,ExclusiveConnection=false,KillSwitch=false,AutoReconnect=false,
+            await using var manager=new ConnectionManager(new SingBoxEngine(logger),new Proxy(),verifier,logger,dns:dns,killSwitch:firewall);
+            manager.UseTunnelPrograms(new[]{AppPaths.CoreExecutable,AppPaths.XrayExecutable,AppPaths.DnsttClientExecutable});
+            manager.UpdateSettings(settings with {Mode=TunnelMode.Tun,ExclusiveConnection=false,KillSwitch=true,AutoReconnect=false,
                 SocksPort=21808,HttpPort=21809});
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(90));
             bool connected=false;string? error=null;
             try { connected=await manager.ConnectAsync(server,timeout.Token);error=manager.Snapshot.Error?.Code.ToString(); }
             catch(Exception e) {error=e.GetType().Name;}
             finally { await manager.DisconnectAsync(default); }
-            results.Add(new { core=CoreSelector.SelectFor(server,settings.ToVpnOptions()).ToString(),connected,error,dnsBackupCleared=!dns.HasOrphanedBackup });
+            results.Add(new { core=CoreSelector.SelectFor(server,settings.ToVpnOptions()).ToString(),connected,error,dnsBackupCleared=!dns.HasOrphanedBackup,firewallBackupCleared=!firewall.HasOrphanedBackup });
             await File.WriteAllTextAsync(resultPath,JsonSerializer.Serialize(results));
         }
     }

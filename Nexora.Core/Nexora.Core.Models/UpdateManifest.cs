@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Collections.Generic;
@@ -10,6 +10,9 @@ public sealed record UpdateManifest
 {
     [JsonPropertyName("deltas")]
     public IReadOnlyList<UpdateDelta> Deltas { get; init; } = Array.Empty<UpdateDelta>();
+
+    [JsonPropertyName("deltaOnly")]
+    public bool DeltaOnly { get; init; }
 
     public UpdateDelta? SelectDelta(Version running, bool is64Bit) => Deltas?.FirstOrDefault(p =>
         p != null && p.IsUsable() && System.Version.TryParse(p.FromVersion, out var from) && Normalise(from) == Normalise(running) &&
@@ -107,6 +110,7 @@ public sealed record UpdateManifest
 
 	public bool IsUsable()
 	{
+        if (DeltaOnly) return ParsedVersion != null && Deltas?.Any(p => p != null && p.IsUsable()) == true;
 		if ((object)ParsedVersion != null && Sha256 is { Length: 64 } && Sha256.All(Uri.IsHexDigit) && Uri.TryCreate(Url, UriKind.Absolute, out Uri result))
 		{
 			return result.Scheme == Uri.UriSchemeHttps;

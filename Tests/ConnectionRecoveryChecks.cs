@@ -8,6 +8,7 @@ internal static class ConnectionRecoveryChecks
 {
     internal static async Task Run(Action<bool,string> check)
     {
+        await CancelPending(check);
         var engine = new Engine();
         await using var manager = new ConnectionManager(engine, new Proxy(), new Verifier(), new Logger());
         manager.UpdateSettings(AppSettings.Default with { Mode=TunnelMode.SystemProxy, AutoReconnect=true, MaxReconnectAttempts=3 });
@@ -29,6 +30,29 @@ internal static class ConnectionRecoveryChecks
             "Canceling delayed reconnect never stops or replaces the next user connection");
         await manager.DisconnectAsync(default);
     }
+    internal static async Task CancelPending(Action<bool,string> check)
+    {
+        var engine=new PendingEngine();
+        await using var manager=new ConnectionManager(engine,new Proxy(),new Verifier(),new Logger());
+        manager.UpdateSettings(AppSettings.Default with {AutoReconnect=true});
+        var connection=manager.ConnectAsync(new VpnServer {Id="cancel",Name="cancel",Host="example.invalid",Port=443,Protocol=VpnProtocol.Trojan},default);
+        await engine.Started.Task;
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        await manager.DisconnectAsync(default).WaitAsync(TimeSpan.FromSeconds(2));
+        await connection.WaitAsync(TimeSpan.FromSeconds(2));
+        check(manager.State==ConnectionState.Disconnected && !engine.IsRunning && manager.Snapshot.Error==null && clock.Elapsed<TimeSpan.FromSeconds(2),
+            "Cancel during pending core startup stops the core without a fault or automatic retry");
+    }
+    private sealed class PendingEngine:IVpnEngine
+    {
+        public TaskCompletionSource Started=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool IsRunning{get;private set;}
+        public event EventHandler<string>? Crashed {add{} remove{}}
+        public async Task StartAsync(VpnServer server,VpnOptions options,CancellationToken token) {IsRunning=true;Started.SetResult();await Task.Delay(Timeout.Infinite,token);}
+        public Task StopAsync(CancellationToken token){IsRunning=false;return Task.CompletedTask;}
+        public ValueTask DisposeAsync()=>ValueTask.CompletedTask;
+    }
+
     private static async Task Until(Func<bool> condition, TimeSpan timeout)
     {
         var end=DateTime.UtcNow+timeout;

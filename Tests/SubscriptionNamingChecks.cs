@@ -44,8 +44,8 @@ internal static class SubscriptionNamingChecks
             var wireguard = new ServerRowViewModel(new VpnServer { Id = "wg", Name = "Germany", CountryCode = "de", Host = "example.invalid", Port = 51820, Protocol = VpnProtocol.WireGuard });
             var other = new ServerRowViewModel(wireguard.Server with { Id = "vless", Name = "France", CountryCode = "fr", Protocol = VpnProtocol.VLess });
             var card = new SubscriptionCardViewModel(original[0], new SubscriptionInfo(), 3, new[] { wireguard, wireguard, other });
-            check(card.Protocols.Contains("WireGuard") && card.Protocols.Contains("VLESS") && card.Countries.Contains("آلمان") && card.Countries.Contains("فرانسه") && card.Title == original[0].Name,
-                "Subscription details show all actual protocols and countries while retaining the chosen name");
+            check(card.Protocols.Contains("WireGuard") && card.Protocols.Contains("VLESS") && card.Countries.Contains("آلمان") && card.Countries.Contains("فرانسه") && card.Tag == Strings.Get("Subs.DefaultName"),
+                "Subscription details show all actual protocols and countries with a generic subscription tag");
             check(SourceSummary.Protocols(original[0], new[] { wireguard }) == "اشتراک WireGuard" &&
                 SourceSummary.Protocols(original[0] with { Kind = SubscriptionKind.Manual }, new[] { wireguard }).Contains("کانفیگ"),
                 "A WireGuard subscription is labelled explicitly and manual configurations have their own label");

@@ -1,6 +1,6 @@
 # Windows changed-file updates
 
-The application checks `https://hamidgogoli.ir/windows-update.json` at startup and through Settings > Updates > Check now. The user accepts the download and restart. The manifest retains architecture-specific full installers for clean installs or versions without a compatible patch.
+The application checks `https://hamidgogoli.ir/windows-update.json` at startup and through Settings > Updates > Check now. The user accepts the download and restart. Windows update feeds use `mandatory: true` and `deltaOnly: true`. The app downloads only a matching changed-file package. If validation fails, it reports the failure and leaves user data intact. Clean installers are offered separately on the website.
 
 ## Release files
 
@@ -25,7 +25,7 @@ A compatible installed client needs only its changed-file ZIP and updated HTTPS 
 
 The current public-release policy in `RELEASING.md` still requires two full installers for a normal GitHub release. A small-update-only publication should use the service-data branch and website feed, and avoid creating a misleading installer release. No server-side build or publication was performed by the local 0.9.19 recovery work. Its 0.9.18-to-0.9.19 package is about 3.54 MiB per architecture.
 
-1. Run regression checks for x64 and x86, build/inspect both installers, and generate file inventories.
+1. Run regression checks for x64 and x86, publish the app outputs locally, and generate file inventories. Build and inspect both installers when publishing a separate clean-install release.
 2. Generate and test the changes ZIP against the previous installed payload, including rejection and rollback tests.
 3. Publish verified updater data on the `windows-update-data` service branch. Upload only the two architecture-specific installers to the matching GitHub release; see `RELEASING.md`.
 4. Publish the HTTPS feed only after the referenced assets are available and hashes match.

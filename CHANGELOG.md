@@ -2,6 +2,14 @@
 
 [تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
 
+## 0.9.29
+
+- Allow more time for core startup and HTTPS responses in group ping tests.
+- Use the virtual adapter DNS in whole-system mode and verify traffic before reporting a connection.
+- Reconnect the active server after settings changes while retaining the separately selected server.
+- Show numbered subscription tags, countries and protocols in the dashboard and tray.
+- Require the compatible changed-file package for in-app updates and retain user settings, subscriptions and credentials.
+
 ## 0.9.28 — 2026-12-16
 
 - Run up to sixteen isolated configuration probes concurrently and publish each completed response immediately, with bounded timeouts and cancellation.

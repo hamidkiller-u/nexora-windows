@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -27,7 +27,7 @@ public sealed class WindowsDnsManager(IAppLogger logger) : IDnsManager, IDisposa
 
 	private bool _disposed;
 
-    internal Func<string, bool, string> ExecuteCommand { get; init; } = WindowsNetworkCommand.Run;
+    internal Func<string, bool, string>? ExecuteCommand { get; init; }
     internal Action FlushResolverCache { get; init; } = () => { if (!DnsFlushResolverCache()) throw new IOException("The Windows DNS cache could not be flushed."); };
     [DllImport("dnsapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -62,7 +62,7 @@ public sealed class WindowsDnsManager(IAppLogger logger) : IDnsManager, IDisposa
 			await File.WriteAllTextAsync(AppPaths.DnsBackupFile, JsonSerializer.Serialize(entries, Format), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			foreach (DnsBackupEntry item2 in entries)
 			{
-				RunNetsh($"interface ipv4 set dnsservers name=\"{item2.Name}\" static {tunnelDns} primary no");
+				await RunNetshAsync($"interface ipv4 set dnsservers name=\"{item2.Name}\" static {tunnelDns} primary no", cancellationToken).ConfigureAwait(false);
 			}
 			FlushCache();
 			_logger.Log(LogLevel.Information, $"Name resolution pointed at the tunnel on {entries.Count} adapter(s).");
@@ -97,7 +97,7 @@ public sealed class WindowsDnsManager(IAppLogger logger) : IDnsManager, IDisposa
 			}
 			if (entries == null || entries.Any(e => e == null || string.IsNullOrWhiteSpace(e.Name) || e.Name.IndexOfAny(new[] {'"', '\r', '\n'}) >= 0 || e.Servers == null || e.Servers.Any(ip => !IPAddress.TryParse(ip, out _))))
                 throw new IOException("Invalid DNS backup; refusing to overwrite the original configuration.");
-            foreach (DnsBackupEntry entry in entries) Restore(entry);
+            foreach (DnsBackupEntry entry in entries) await RestoreAsync(entry, cancellationToken).ConfigureAwait(false);
 
 			FlushCache();
 			try
@@ -116,17 +116,17 @@ public sealed class WindowsDnsManager(IAppLogger logger) : IDnsManager, IDisposa
 		}
 	}
 
-	private void Restore(DnsBackupEntry entry)
+	private async Task RestoreAsync(DnsBackupEntry entry, CancellationToken cancellationToken)
 	{
 		if (entry.Servers.Count == 0)
 		{
-			RunNetsh("interface ipv4 set dnsservers name=\"" + entry.Name + "\" dhcp");
+			await RunNetshAsync("interface ipv4 set dnsservers name=\"" + entry.Name + "\" dhcp", cancellationToken).ConfigureAwait(false);
 			return;
 		}
-		RunNetsh($"interface ipv4 set dnsservers name=\"{entry.Name}\" static {entry.Servers[0]} primary no");
+		await RunNetshAsync($"interface ipv4 set dnsservers name=\"{entry.Name}\" static {entry.Servers[0]} primary no", cancellationToken).ConfigureAwait(false);
 		for (int i = 1; i < entry.Servers.Count; i++)
 		{
-			RunNetsh($"interface ipv4 add dnsservers name=\"{entry.Name}\" address={entry.Servers[i]} index={i + 1} no");
+			await RunNetshAsync($"interface ipv4 add dnsservers name=\"{entry.Name}\" address={entry.Servers[i]} index={i + 1} no", cancellationToken).ConfigureAwait(false);
 		}
 	}
 
@@ -177,9 +177,13 @@ public sealed class WindowsDnsManager(IAppLogger logger) : IDnsManager, IDisposa
 		return Array.Empty<string>();
 	}
 
-    private void RunNetsh(string arguments)
+    private async Task RunNetshAsync(string arguments, CancellationToken cancellationToken)
     {
-        try { ExecuteCommand(arguments, false); }
+        try {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ExecuteCommand != null) ExecuteCommand(arguments, false);
+            else await WindowsNetworkCommand.RunAsync(arguments, false, cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception exception) {
             _logger.Log(LogLevel.Warning, "Changing name servers failed.", exception);
             throw;

@@ -58,8 +58,8 @@ internal static class SubscriptionInfoChecks
         check(servers.Count==2 && provider.LastInfo[source.Id].UsedBytes==3221225472 && provider.LastInfo[source.Id].AccountName=="hamid2" &&
             provider.SourceByServerId.Values.All(v=>v==source.Id),"Subscription fetch retains configurations, account name and usage per source");
         var card = new Nexora.App.ViewModels.SubscriptionCardViewModel(source with { Name="اشتراک 5" }, provider.LastInfo[source.Id], 2);
-        check(card.Title=="hamid2" && card.UsedAmount=="3.0 GB",
-            "The usage card title prefers the real panel account name over the locally entered subscription label");
+        check(card.Tag==Nexora.App.Localization.Strings.Get("Subs.DefaultName") && card.UsedAmount=="3.0 GB",
+            "The usage card displays a subscription tag with the reported volume");
         using var namedHttp=new HttpClient(new Handler(sample,header,"base64:U3Vic2NyaXB0aW9u","attachment; filename*=UTF-8''hamidand"));
         var namedProvider=new SubscriptionServerProvider(namedHttp,new Logger()){Sources=new[]{source}};
         await namedProvider.GetServersAsync(default);

@@ -1,0 +1,10 @@
+# Nexora project instructions
+
+- Windows in-app releases are mandatory and changed-file only. Set both `mandatory` and `deltaOnly` in the feed, publish matching patches for each verified base version and both architectures, and keep standalone installer URLs on the website. Never put a full installer behind the in-app fallback URL for a changed-file release. Verify that upgrades retain settings, subscriptions and credentials.
+- All work files, builds, caches, test data and temporary files must remain on drive D. Never install or overwrite the owner's installed app as part of development.
+- Treat whole-system connection, cancellation, DNS/firewall cleanup, upgrade compatibility and retained user settings as release-critical paths. Verify both x64 and x86.
+- GitHub landing text must be informative, Persian first, with an actual product image. Keep English in a separate document or clearly separated section. Never mix Persian and English headings in one title.
+- Release notes describe user-visible changes in detail. Do not put download links, download instructions, package sizes, filenames or source promotion in release-note text. GitHub provides release assets below the notes. Persian notes come first; English belongs in a separate collapsible section.
+- Public Android and Windows website copy must not promote source archives. Preserve other agents' work: read fresh live site modules and settings immediately before preparing a deployment; reject deployment if the live state changed. Never deploy an older backup over concurrent Android work.
+- Keep the tray icon available while the app runs. Closing the window normally hides it to the tray. A saved full-exit preference must still ask before exiting; dismissal of the question must never terminate the app. Explicit Exit in the tray is the complete-exit action.
+- The reconnect banner represents differences from the effective settings of the active session. Reverting settings to that session's values must clear the banner; changes to inactive feature suboptions must not create a false warning.

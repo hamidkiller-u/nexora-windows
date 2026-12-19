@@ -1,5 +1,7 @@
 # Windows publication policy
 
+Every in-app release is mandatory and changed-file only. Publish the code and verified update packages to GitHub before activating the website feed. A delta-only publication does not create a public installer release. Keep the existing clean-install download explicitly labeled with its actual version.
+
 Public GitHub Releases must contain exactly two uploaded assets:
 
 - `Nexora-Setup-VERSION-x64.exe`

@@ -73,15 +73,15 @@ internal static class SelectionUiChecks
         var notice = new ServerRowViewModel(a with { Id="disabled", Name="سرویس شما غیرفعال شده است، به پشتیبانی پیام دهید." }) {SourceId=source.Id};
         rows.Add(notice);
         dashboard.SelectSourceCommand.Execute(source.Id);
-        check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Title=="demo-account" && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card shows account metadata while retaining only real configs in the server list");
+        check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Tag==Nexora.App.Localization.Strings.Format("Subs.SubscriptionTag",1) && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card shows a numbered tag while retaining only real configs in the server list");
         check(dashboard.Servers.Contains(notice) && !notice.IsLocation, "Disabled-service configuration stays visible without being treated as a usable location");
         check(dashboard.SourceFilters.Single(f => f.SourceId == source.Id).Count == 1,
             "Subscription chips count usable configs and exclude account counters and service notices");
         dashboard.SelectSourceCommand.Execute(manual.Id);
         check(!dashboard.HasSubscriptionCards,"Manual configuration groups hide the subscription card");
         var tray = dashboard.TrayState();
-        check(tray.Groups.Any(g => g.Name == source.Name && g.Servers.Any(s => s.Id == subRow.Server.Id)) &&
-            tray.Groups.Any(g => g.Name == manual.Name) && tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == a.Id),
+        check(tray.Groups.Any(g => g.Name == Nexora.App.Localization.Strings.Format("Subs.SubscriptionTag", 1) && g.Servers.Any(s => s.Id == subRow.Server.Id)) &&
+            tray.Groups.Any(g => g.Name == Nexora.App.Localization.Strings.Format("Subs.GroupTag", 1)) && tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == a.Id),
             "Tray includes every subscription and personal configs regardless of the visible source filter");
         check(!tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == notice.Server.Id || s.Id == summary.Server.Id),
             "Tray excludes subscription metadata and service notices from connectable servers");
@@ -94,9 +94,12 @@ internal static class SelectionUiChecks
             presence.ModeRequested += (_, mode) => requestedMode = mode;
             typeof(TrayPresence).GetMethod("Populate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(presence, null);
             var menu = (System.Windows.Forms.ToolStripMenuItem)typeof(TrayPresence).GetField("_serversItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(presence)!;
-            var group = menu.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == manual.Name);
+            var group = menu.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == Nexora.App.Localization.Strings.Format("Subs.GroupTag", 1));
             var pages = group.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
-            pages[2].DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Last().PerformClick();
+            var last = pages[2].DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Last();
+            check(last.Text.StartsWith(Nexora.App.Localization.Strings.Format("Tray.ConfigTag", 65)) &&
+                !last.ToolTipText.Contains("Server 65"), "Tray entries show a numbered tag and keep the provider name out of the tooltip");
+            last.PerformClick();
             check(pages.Length == 3 && requestedServer == "tray-page-65", "Tray pages preserve access to configurations beyond the first thirty");
             var modes = (System.Windows.Forms.ToolStripMenuItem)typeof(TrayPresence).GetField("_modeItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(presence)!;
             var choices = modes.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
@@ -148,6 +151,11 @@ internal static class SelectionUiChecks
         dashboard.State = ConnectionState.Connected;
         dashboard.ConnectFromTrayAsync(subRow.Server.Id).GetAwaiter().GetResult();
         check(engine.Started == beforeTrayConnect, "Choosing the already connected tray server does not reconnect");
+        dashboard.SelectedServer = new ServerRowViewModel(b);
+        dashboard.ReconnectCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        check(engine.Started == beforeTrayConnect + 1 && manager.Snapshot.Server?.Id == subRow.Server.Id &&
+            dashboard.SelectedServer.Server.Id == b.Id,
+            "Applying settings reconnects the active server and preserves the pending server selection");
         manager.DisconnectAsync(default).GetAwaiter().GetResult();
         manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }

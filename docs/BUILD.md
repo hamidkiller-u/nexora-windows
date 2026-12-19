@@ -1,12 +1,12 @@
-> Windows 0.9.27: verified changed-file update. The clean installer remains 0.9.28, with bundled OpenVPN prerequisites.
+> Windows 0.9.29: mandatory changed-file update. The 0.9.25 clean installer upgrades through the app.
 
 # Nexora for Windows
 
 Windows client for subscription and configuration management, with system proxy and whole-system TUN modes. This source tree targets .NET 10 on Windows x64 and x86. Use a supported Windows 10/11 installation; the historical `windows7.0` target-framework suffix is not a Windows 7 support guarantee.
 
-## Clean installer 0.9.28
+## Clean installer 0.9.25
 
-Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.28/Nexora-Setup-0.9.28-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.28/Nexora-Setup-0.9.28-x86.exe). Installed clients receive the required 0.9.27 update through the existing feed. GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
+Download the [Windows x64 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x64.exe) or [Windows x86 setup](https://github.com/hamidkiller-u/nexora-windows/releases/download/v0.9.25/Nexora-Setup-0.9.25-x86.exe). GitHub displays the SHA-256 digest beside each installer download. Updater service files are separate from public release downloads.
 
 ## Build
 
@@ -63,7 +63,7 @@ The project owner has not selected a source-code licence in this preview. Third-
 
 See [the Android handoff](ANDROID-SYNC-fa.md) for the exact GZIP + base64url contract, 16 MiB decompression limit, 1,800-byte QR budget, source selection and import confirmation. A single selected server/subscription uses its original link. Custom Nexora links are accepted inside Windows; registering an OS URL handler is not part of this preview. Legacy LAN transfer remains internal compatibility code and is not used by the primary transfer button.
 
-System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping tests launch isolated loopback proxies, race two empty HTTPS 204 endpoints and report the first valid response time, including the initial connection handshake. They perform no speed downloads. Tests run on demand with at most sixteen cores at once, an eight-second probe budget and incremental results; unanswered configurations sort below untested ones in ping order. OpenVPN endpoint-only responses retain their explicit host label and do not claim verified VPN traffic. Best reuses pings measured within two minutes, ranks verified response time and verifies the selected connection, trying up to three candidates. Windows updates are checked at startup; the published release manifest marks required versions mandatory. A failed internet probe does not tear down a manually activated proxy.
+System Proxy starts as soon as its local core listener is ready; internet checks run in the background. Ping tests launch isolated loopback proxies, race two empty HTTPS 204 endpoints and report the first valid response time, including the initial connection handshake. They perform no speed downloads. Tests run on demand with at most sixteen cores at once, an eight-second HTTPS request budget after core startup and incremental results; unanswered configurations sort below untested ones in ping order. OpenVPN endpoint-only responses retain their explicit host label and do not claim verified VPN traffic. Best reuses pings measured within two minutes, ranks verified response time and verifies the selected connection, trying up to three candidates. Windows updates are checked at startup; the published release manifest marks required versions mandatory. A failed internet probe does not tear down a manually activated proxy.
 
 ## Small in-app updates
 

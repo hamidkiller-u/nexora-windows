@@ -64,9 +64,9 @@ internal static class FastProxyChecks
             AutoReconnect = false });
         var tunConnect = tunManager.ConnectAsync(server, default);
         await tunVerifier.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        check(!tunConnect.IsCompleted && tunEngine.IsRunning && tunManager.State == ConnectionState.Connecting && tunDns.Applied == 1 && tunFirewall.Engaged == 1 &&
+        check(!tunConnect.IsCompleted && tunEngine.IsRunning && tunManager.State == ConnectionState.Connecting && tunDns.Applied == 0 && tunFirewall.Engaged == 1 &&
             !tunManager.Snapshot.TrafficVerified,
-            "TUN waits for real internet verification after applying DNS and kill switch");
+            "TUN waits for real internet verification and leaves DNS on physical interfaces intact");
         tunVerifier.Result.TrySetResult(null);
         check(!await tunConnect && tunManager.State == ConnectionState.Faulted && !tunEngine.IsRunning &&
             tunManager.Snapshot.Error?.Code == Nexora.Core.Errors.VpnErrorCode.NoInternet,

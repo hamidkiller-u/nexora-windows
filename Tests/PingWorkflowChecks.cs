@@ -200,8 +200,8 @@ internal static partial class ProductVisualChecks
         dashboard.SelectSourceCommand.Execute(source.Id);
         list.UnselectAll(); dashboard.SetPingSelection(Array.Empty<ServerRowViewModel>());
         var subscriptionRows = dashboard.ServerView.Cast<ServerRowViewModel>().ToArray();
-        Assert(subscriptionRows.Length == 3 && dashboard.SubscriptionCards.Single().Title == "hamid2",
-            "A refreshed subscription shows the provider name on its usage card");
+        Assert(subscriptionRows.Length == 3 && dashboard.SubscriptionCards.Single().Tag == Strings.Format("Subs.SubscriptionTag", 1),
+            "A refreshed subscription shows a numbered tag on its usage card");
         before = health.Starts.Count;
         var protectedPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
         var queuedUpdate = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
@@ -248,10 +248,10 @@ internal static partial class ProductVisualChecks
         PumpUntil(() => failedPing.IsCompleted && failedUpdate.IsCompleted);
         failedPing.GetAwaiter().GetResult(); failedUpdate.GetAwaiter().GetResult();
         Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Count() == 3 && !dashboard.IsBusy &&
-            dashboard.SubscriptionCards.Single().Title == "hamid2" && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
+            dashboard.SubscriptionCards.Single().Tag == Strings.Format("Subs.SubscriptionTag", 1) && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
             coordinator.Current.Subscriptions.Single().LastUpdatedUtc == lastSuccessfulRefresh,
-            "Failed queued refresh retains saved servers, usage name and the independent local group name");
-        Assert(dashboard.ErrorMessage != null && dashboard.ErrorMessage.Contains("Local group") && !dashboard.ErrorMessage.Contains("source(s)"),
+            "Failed queued refresh retains saved servers, the visible tag and the saved group name");
+        Assert(dashboard.ErrorMessage != null && dashboard.ErrorMessage.Contains(Strings.Format("Subs.SubscriptionTag", 1)) && !dashboard.ErrorMessage.Contains("Local group"),
             "Subscription failure names the subscription that was not updated");
         var now = DateTimeOffset.UtcNow;
         Assert(UpdateTime.Format(now.AddHours(-2), now).Contains("2") && UpdateTime.Format(now.AddDays(-2), now).Contains("2") &&

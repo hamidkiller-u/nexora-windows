@@ -28,7 +28,8 @@ public sealed class Strings : INotifyPropertyChanged
 		["Connect"] = "CONNECT",
 		["Disconnect"] = "DISCONNECT",
 		["Connecting"] = "CONNECTING…",
-		["Connect.CancelHint"] = "Press again to call it off.",
+		["Connect.Cancel"] = "Cancel connection",
+        ["Connect.CancelHint"] = "Press again to call it off.",
 		["Reconnecting"] = "RECONNECTING…",
 		["Disconnecting"] = "DISCONNECTING…",
 		["BestLocation"] = "Best Location",
@@ -861,7 +862,8 @@ public sealed class Strings : INotifyPropertyChanged
 		["Connect"] = "اتصال",
 		["Disconnect"] = "قطع اتصال",
 		["Connecting"] = "در حال اتصال…",
-		["Connect.CancelHint"] = "برای لغو کردن، دوباره بزنید.",
+		["Connect.Cancel"] = "لغو اتصال",
+        ["Connect.CancelHint"] = "برای لغو کردن، دوباره بزنید.",
 		["Reconnecting"] = "اتصال مجدد…",
 		["Disconnecting"] = "در حال قطع…",
 		["BestLocation"] = "بهترین سرور",
@@ -1816,6 +1818,14 @@ public sealed class Strings : INotifyPropertyChanged
         Persian["Transfer.ConnectSelected"] = "اتصال به انتخاب‌شده";
         English["Error.Timeout"] = "The connection timed out. Check this server’s address, port and transport.";
         Persian["Error.Timeout"] = "مهلت اتصال تمام شد؛ آدرس، پورت و نوع اتصال این سرور را بررسی کنید.";
+        English["Error.TunNoInternet"] = "The whole-system adapter started, but internet traffic could not be verified.";
+        Persian["Error.TunNoInternet"] = "آداپتور حالت کل سیستم راه افتاد، اما عبور ترافیک اینترنت تأیید نشد.";
+        English["Subs.SubscriptionTag"] = "Subscription {0}";
+        Persian["Subs.SubscriptionTag"] = "اشتراک {0}";
+        English["Subs.GroupTag"] = "Group {0}";
+        Persian["Subs.GroupTag"] = "گروه {0}";
+        English["Tray.ConfigTag"] = "Config {0}";
+        Persian["Tray.ConfigTag"] = "کانفیگ {0}";
         English["Error.TrafficVerification"] = "The core started, but traffic checks did not pass through the tunnel. Check the config and network.";
         Persian["Error.TrafficVerification"] = "هسته اجرا شد اما بررسی عبور ترافیک از تونل موفق نبود؛ کانفیگ و شبکه را بررسی کنید.";
         English["Error.Tls"] = "TLS negotiation or certificate validation failed. Check SNI, certificate and device time.";

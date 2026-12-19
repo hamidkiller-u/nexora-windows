@@ -719,18 +719,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
-	public bool CanCancelConnecting
-	{
-		get
-		{
-			ConnectionState state = State;
-			if ((uint)(state - 1) <= 1u)
-			{
-				return true;
-			}
-			return false;
-		}
-	}
+    public bool CanCancelConnecting => State is ConnectionState.Preparing or ConnectionState.Connecting or ConnectionState.Reconnecting;
+
+    public IAsyncRelayCommand CancelConnectionCommand => cancelConnectionCommand ??= new AsyncRelayCommand(async () =>
+    {
+        await _connection.DisconnectAsync(CancellationToken.None);
+    });
+    private AsyncRelayCommand? cancelConnectionCommand;
 
     internal void RefreshReconnectRequirement()
     {
@@ -770,9 +765,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                 return Strings.Get(SelectedServer != null && SelectedServer.Server.Id != _connection.Snapshot.Server?.Id ? "Transfer.ConnectSelected" : "Disconnect");
 			case ConnectionState.Preparing:
 			case ConnectionState.Connecting:
-				return Strings.Get("Connecting");
+				return Strings.Get("Connect.Cancel");
 			case ConnectionState.Reconnecting:
-				return Strings.Get("Reconnecting");
+				return Strings.Get("Connect.Cancel");
 			case ConnectionState.Disconnecting:
 				return Strings.Get("Disconnecting");
 			default:
@@ -2856,18 +2851,37 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         finally { _exitNetworkRefreshPending = false; }
     }
 
+    private string SourceTag(SubscriptionSource source)
+    {
+        int position = 1;
+        foreach (var other in EditionSources.Where(s => s.Kind == source.Kind))
+        {
+            if (other.Id == source.Id) break;
+            position++;
+        }
+        return Strings.Format(source.Kind == SubscriptionKind.Url ? "Subs.SubscriptionTag" : "Subs.GroupTag", position);
+    }
+
 	public TrayMenuState TrayState()
 	{
 		string? activeId = IsConnected ? _connection.Snapshot.Server?.Id : null;
-		TrayServer Entry(ServerRowViewModel r) => new(r.Server.Id, r.Name, r.Server.Id == activeId,
-            r.Protocol, Countries.DisplayName(r.CountryCode), r.CountryCode ?? string.Empty);
+		TrayServer Entry(ServerRowViewModel r) => new(r.Server.Id, r.Server.Id == activeId,
+            r.Protocol, Countries.DisplayName(r.CountryCode));
 		var sources = EditionSources.Where(s => s.IsEnabled).ToArray();
-		var groups = sources.Select(s => new TrayGroup(s.Name,
+		var groups = sources.Select(s => new TrayGroup(SourceTag(s),
 			_allRows.Where(r => r.IsLocation && r.SourceId == s.Id).Select(Entry).ToArray())).ToList();
 		var sourceIds = EditionSources.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
 		var personal = _allRows.Where(r => r.IsLocation && (r.SourceId == null || !sourceIds.Contains(r.SourceId))).Select(Entry).ToArray();
 		if (personal.Length > 0) groups.Add(new TrayGroup(Strings.Get("Tray.Personal"), personal));
-		return new(IsConnected, CurrentServerText, IsBusyConnecting || State == ConnectionState.Disconnecting, Settings.IsTunMode, groups);
+        string activeLabel = CurrentServerText;
+        var connectedGroup = groups.FirstOrDefault(group => group.Servers.Any(server => server.Connected));
+        if (connectedGroup != null)
+        {
+            var active = connectedGroup.Servers.Select((server, index) => (server, index)).First(entry => entry.server.Connected);
+            activeLabel = connectedGroup.Name + " · " + active.server.Label(active.index + 1);
+        }
+        return new(IsConnected, activeLabel,
+            IsBusyConnecting || State == ConnectionState.Disconnecting, Settings.IsTunMode, groups);
 	}
 
 	public async Task ConnectFromTrayAsync(string serverId)
@@ -3003,44 +3017,36 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	{
         RefreshReconnectRequirement();
         if (!NeedsReconnect) return true;
-		ConnectionState state = State;
-		if ((uint)(state - 3) > 1u)
-		{
-			return true;
-		}
 		ApplyQuestionWindow applyQuestionWindow = new ApplyQuestionWindow(titleKey, bodyKey);
 		applyQuestionWindow.Owner = OwnerWindow();
 		applyQuestionWindow.ShowDialog();
 		if (!applyQuestionWindow.ReconnectNow)
 		{
-			NeedsReconnect = true;
+            RefreshReconnectRequirement();
 			return false;
 		}
-		await ReconnectAsync().ConfigureAwait(continueOnCapturedContext: true);
-		return true;
+        return await ReconnectAsync().ConfigureAwait(true);
 	}
 
 	[RelayCommand]
-	private async Task ReconnectAsync()
+	private async Task<bool> ReconnectAsync()
 	{
-		ServerRowViewModel server = SelectedServer;
-        if (server != null && !await PrepareConnectionModeAsync(server.Server)) return;
+        var server = _connection.Snapshot.Server ?? SelectedServer?.Server;
+        if (server == null || !await PrepareConnectionModeAsync(server)) return false;
 		BusyMessage = Strings.Get("Apply.Working");
 		IsBusy = true;
 		try
 		{
 			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-			if (server != null)
-			{
-				SelectedServer = server;
-				await _connection.ConnectAsync(server.Server, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-			}
-			NeedsReconnect = false;
+            bool connected = await _connection.ConnectAsync(server, CancellationToken.None).ConfigureAwait(true);
+            RefreshReconnectRequirement();
+            return connected;
 		}
 		catch (Exception ex)
 		{
 			_logger.Log(LogLevel.Error, "Reconnecting to apply a change failed.", ex);
 			ErrorMessage = Describe(ex);
+            return false;
 		}
 		finally
 		{
@@ -3250,7 +3256,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         UpdateSubscriptionTimestamp();
         _servers.Sources = EditionSources;
 		_connection.UpdateSettings(_settings);
-        RefreshReconnectRequirement();
 		IsSharingEnabled = _settings.ShareOnLocalNetwork;
 		AutoUpdateEnabled = _settings.AutoUpdateSubscriptions;
 		AutoUpdateHours = _settings.AutoUpdateIntervalHours;
@@ -3594,6 +3599,11 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		ErrorMessage = null;
 		try
 		{
+            if (CanCancelConnecting)
+            {
+                await _connection.DisconnectAsync(CancellationToken.None);
+                return;
+            }
             if (State == ConnectionState.Connected && SelectedServer != null && SelectedServer.Server.Id != _connection.Snapshot.Server?.Id)
             {
                 if (ConfirmSwitching()) await MoveToSelectedAsync();
@@ -4463,7 +4473,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			int count = Enumerable.Count(_allRows, (ServerRowViewModel r) => r.IsLocation && string.Equals(r.SourceId, source.Id, StringComparison.Ordinal));
             var sourceRows = _allRows.Where(r => r.SourceId == source.Id).ToArray();
             string detail = string.Join(" · ", new[] { SourceSummary.Protocols(source, sourceRows), SourceSummary.Countries(sourceRows) }.Where(s => s.Length > 0));
-			SourceFilters.Add(new SourceFilterViewModel(source.Id, source.Name, count, detail)
+			SourceFilters.Add(new SourceFilterViewModel(source.Id, SourceTag(source), count, detail)
 			{
 				IsSelected = string.Equals(source.Id, SelectedSourceId, StringComparison.Ordinal)
 			});
@@ -4855,6 +4865,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			return Strings.Get("Error.Timeout");
 		case VpnErrorCode.HandshakeFailed:
 			return Strings.Get("Error.TrafficVerification");
+        case VpnErrorCode.NoInternet:
+            return Strings.Get("Error.TunNoInternet");
 		case VpnErrorCode.TlsHandshakeFailed:
 			return Strings.Get("Error.Tls");
         case VpnErrorCode.CertificatePinRequired:

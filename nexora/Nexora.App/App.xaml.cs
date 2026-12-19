@@ -158,8 +158,9 @@ public partial class App : Application
 		AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 		_services = BuildServices();
 		_connection = _services.GetRequiredService<ConnectionManager>();
-		_connection.UseTunnelPrograms(new _003C_003Ez__ReadOnlyArray<string>(new string[3]
+		_connection.UseTunnelPrograms(new _003C_003Ez__ReadOnlyArray<string>(new string[4]
 		{
+			AppPaths.DnsttClientExecutable,
 			AppPaths.CoreExecutable,
 			AppPaths.XrayExecutable,
 			AppPaths.OpenVpnExecutable

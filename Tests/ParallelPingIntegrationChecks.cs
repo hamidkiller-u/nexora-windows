@@ -35,8 +35,9 @@ internal static class ParallelPingIntegrationChecks
                         {
                             var stream = connection.GetStream();
                             var buffer = new byte[8192];
-                            _ = await stream.ReadAsync(buffer, stop.Token);
-                            await Task.Delay(100, stop.Token);
+                            int received = await stream.ReadAsync(buffer, stop.Token);
+                            string request = Encoding.ASCII.GetString(buffer, 0, received);
+                            await Task.Delay(request.StartsWith("GET /slow ", StringComparison.Ordinal) ? 4500 : 100, stop.Token);
                             Interlocked.Increment(ref replies);
                             await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"), stop.Token);
                         }
@@ -87,6 +88,11 @@ internal static class ParallelPingIntegrationChecks
             Console.WriteLine($"Verified={results.Count(r => r.TrafficVerified)}, minimum latency={results.Min(r => r.Latency?.TotalMilliseconds)}, replies={replies}, progress={progress.Count}");
             check(results.Count == 20 && results.All(r => r.TrafficVerified && r.Latency >= TimeSpan.FromMilliseconds(80)) && replies >= 20 && progress.Count == 20,
                 "Twenty production probes verify real 204 responses through isolated cores, preserving measured delay and streaming every result");
+            for (int i = 0; i < HttpPingHealthChecker.ProbeEndpoints.Length; i++)
+                HttpPingHealthChecker.ProbeEndpoints[i] = new Uri($"http://127.0.0.1:{port}/slow");
+            var slow = await checker.CheckAsync(servers[0], stop.Token);
+            check(slow.TrafficVerified && slow.Latency >= TimeSpan.FromSeconds(4),
+                "A verified response after the old four-second limit still reports a ping");
             check(!Directory.EnumerateDirectories(Path.Combine(AppPaths.DataDirectory, "ping")).Any(),
                 "Parallel production probes remove their private core configurations after completing");
             Console.WriteLine($"Production parallel ping: {results.Count} verified, {timer.Elapsed.TotalSeconds:F2} seconds");

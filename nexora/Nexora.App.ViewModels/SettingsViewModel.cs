@@ -1829,7 +1829,9 @@ public sealed class SettingsViewModel : ObservableObject
 		DashboardViewModel dashboard = Dashboard;
 		if (dashboard != null)
 		{
-			await dashboard.ApplyNeedsReconnectAsync(titleKey, bodyKey).ConfigureAwait(continueOnCapturedContext: true);
+            bool applied = await dashboard.ApplyNeedsReconnectAsync(titleKey, bodyKey).ConfigureAwait(true);
+            if (applied && StatusMessage == Strings.Get("Settings.SavedReconnect") && !dashboard.NeedsReconnect)
+                StatusMessage = string.Empty;
 		}
 	}
 

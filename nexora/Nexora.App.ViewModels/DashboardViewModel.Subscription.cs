@@ -59,10 +59,8 @@ public sealed partial class DashboardViewModel
         {
             var rows=_allRows.Where(r=>r.SourceId==source.Id).ToArray();
             var info=source.Info ?? SubscriptionInfoParser.Parse(rows.Select(r=>r.Server.Name));
-            if (SubscriptionInfoParser.DecodeProfileTitle(info.AccountName) == null)
-                info = info with { AccountName = SubscriptionInfoParser.Parse(rows.Select(r=>r.Server.Name)).AccountName };
             // A subscription card remains useful when its provider omits usage metadata.
-            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation),rows));
+            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation),rows,SourceTag(source)));
         }
         OnPropertyChanged(nameof(HasSubscriptionCards));
     }
@@ -168,7 +166,7 @@ public sealed partial class DashboardViewModel
         try
         {
             using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
-            probe.CancelAfter(TimeSpan.FromSeconds(10));
+            probe.CancelAfter(TimeSpan.FromSeconds(20));
             return await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -180,8 +178,11 @@ public sealed partial class DashboardViewModel
         }
     }
     private string SubscriptionFailures(System.Collections.Generic.IEnumerable<string> ids) => string.Join(Environment.NewLine,
-        ids.Distinct().Select(id => Strings.Format("Subs.RefreshFailedName",
-            _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == id)?.Name ?? Strings.Get("Subs.DefaultName"))));
+        ids.Distinct().Select(id =>
+        {
+            var source = _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == id);
+            return Strings.Format("Subs.RefreshFailedName", source == null ? Strings.Get("Subs.DefaultName") : SourceTag(source));
+        }));
     private void UpdateSubscriptionTimestamp()
     {
         var sources = _settingsCoordinator.Current.Subscriptions.Where(s => s.IsEnabled && s.Kind == SubscriptionKind.Url &&

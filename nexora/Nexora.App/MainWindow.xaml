@@ -84,7 +84,7 @@
                 <TextBlock Style="{StaticResource Text.Caption}" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="280" Margin="0,5,0,14" Text="{Binding StatusDetail}" />
                 <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Center" Margin="0,0,0,12" Content="{loc:Str BestLocation}" Command="{Binding ConnectBestCommand}" Visibility="{Binding BestServerOnTop, Converter={StaticResource BoolToVisibility}}" />
                 <Button x:Name="ConnectPowerButton" Style="{StaticResource Button.Power}" HorizontalAlignment="Center" Content="{Binding ConnectButtonText}" Command="{Binding ToggleConnectionCommand}" Width="{Binding ConnectSize}" Height="{Binding ConnectSize}" />
-                <TextBlock Style="{StaticResource Text.Caption}" TextAlignment="Center" Margin="0,10,0,0" Text="{loc:Str Connect.CancelHint}" Visibility="{Binding CanCancelConnecting, Converter={StaticResource BoolToVisibility}}" />
+                <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Center" Margin="0,10,0,0" Content="{loc:Str Connect.Cancel}" Command="{Binding CancelConnectionCommand}" Visibility="{Binding CanCancelConnecting, Converter={StaticResource BoolToVisibility}}" />
                 <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Center" Margin="0,12,0,0" Content="{loc:Str BestLocation}" Command="{Binding ConnectBestCommand}" Visibility="{Binding BestServerOnTop, Converter={StaticResource InverseBoolToVisibility}}" />
                 <Button Style="{StaticResource Button.CopyValue}" HorizontalAlignment="Center" Margin="0,12,0,0" Command="{Binding ConnectToLastCommand}" Visibility="{Binding HasLastServer, Converter={StaticResource BoolToVisibility}}">
                   <StackPanel Orientation="Horizontal">
@@ -254,7 +254,7 @@
                           <ColumnDefinition Width="*" />
                           <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Button.Chip}" Padding="0" Command="{Binding DataContext.SelectSourceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding CommandParameter}" />
+                        <Button Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Button.Chip}" Padding="0" Command="{Binding DataContext.SelectSourceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding CommandParameter}" ToolTip="{Binding Detail}" ToolTipService.ShowOnDisabled="True" />
                         <StackPanel Grid.Column="0" Orientation="Horizontal" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,10,0">
                           <FrameworkElement.Style>
                             <Style TargetType="{x:Type StackPanel}">
@@ -323,7 +323,13 @@
                       <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                          <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                          <WrapPanel>
+                            <Border Background="{DynamicResource Surface.Raised}" CornerRadius="8" Padding="8,3" Margin="0,0,8,0">
+                              <TextBlock Text="{Binding Tag}" Foreground="{DynamicResource Brush.Accent}" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBlock Text="{Binding Protocols}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
+                          </WrapPanel>
+                          <TextBlock Text="{Binding Countries}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                           <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Caption}"/><TextBlock Text="{Binding Updated}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0"/></StackPanel>
                           <Grid Margin="0,14,0,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

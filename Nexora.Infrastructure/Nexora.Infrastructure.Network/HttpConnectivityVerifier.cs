@@ -17,9 +17,16 @@ public sealed class HttpConnectivityVerifier(IAppLogger logger) : IConnectivityV
             Proxy = httpPort > 0 ? new WebProxy($"http://127.0.0.1:{httpPort}") : null,
             AllowAutoRedirect = false, UseCookies = false };
         using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
-        var result = await HttpPingHealthChecker.MeasureSteadyAsync("connected", client,
+        if (httpPort > 0)
+            return (await HttpPingHealthChecker.MeasureSteadyAsync("connected", client,
+                HttpPingHealthChecker.ProbeEndpoints, cancellationToken).ConfigureAwait(false)).Latency;
+
+        // The adapter and its routes may settle after the core announces startup.
+        // Accept a verified response on either pass through the OS routing table.
+        var result = await HttpPingHealthChecker.MeasureAsync("connected", client,
             HttpPingHealthChecker.ProbeEndpoints, cancellationToken).ConfigureAwait(false);
-        return result.Latency;
+        return result.Latency ?? (await HttpPingHealthChecker.MeasureAsync("connected", client,
+            HttpPingHealthChecker.ProbeEndpoints, cancellationToken).ConfigureAwait(false)).Latency;
     }
     public void Dispose() { }
 }

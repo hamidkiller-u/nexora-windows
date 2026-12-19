@@ -555,6 +555,9 @@ public static partial class SingBoxConfigBuilder
 			["server"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 			["server_port"] = server.Port
 		};
+        if (options.Mode == TunnelMode.Tun && !string.IsNullOrEmpty(options.TransportInterface))
+            jsonObject["bind_interface"] = options.TransportInterface;
+
 		switch (server.Protocol)
 		{
 		case VpnProtocol.VLess:
@@ -661,6 +664,10 @@ public static partial class SingBoxConfigBuilder
 			["private_key"] = FirstNonEmpty(Transport(server, "private_key", string.Empty), Transport(server, "privatekey", string.Empty), server.Credential),
 			["peers"] = new JsonArray((JsonNode)peer)
 		};
+        string effectiveHost = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress;
+        string bind = IPAddress.TryParse(effectiveHost, out var endpointAddress) && IPAddress.IsLoopback(endpointAddress)
+            ? options.LoopbackInterface : options.TransportInterface;
+        if (!string.IsNullOrWhiteSpace(bind)) endpoint["bind_interface"] = bind;
 		int mtu = ParseInt(Transport(server, "mtu", string.Empty));
 		endpoint["mtu"] = ((mtu >= 576 && mtu <= 9000) ? mtu : 1408);
         if (int.TryParse(Transport(server, "listen_port", string.Empty), out int listenPort)) endpoint["listen_port"] = listenPort;

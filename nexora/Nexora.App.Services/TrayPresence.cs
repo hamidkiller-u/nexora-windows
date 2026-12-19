@@ -9,7 +9,14 @@ using Nexora.Core.Abstractions;
 
 namespace Nexora.App.Services;
 
-public sealed record TrayServer(string Id, string Name, bool Connected, string Protocol = "", string Country = "", string CountryCode = "");
+public sealed record TrayServer(string Id, bool Connected, string Protocol, string Country)
+{
+    public string Label(int number)
+    {
+        string tag = Strings.Format("Tray.ConfigTag", number);
+        return string.IsNullOrEmpty(Country) ? tag : tag + " · " + Country;
+    }
+}
 public sealed record TrayGroup(string Name, IReadOnlyList<TrayServer> Servers)
 {
     public string Protocols => string.Join(" / ", Servers.Select(s => s.Protocol).Where(s => s.Length > 0).Distinct().OrderBy(s => s));
@@ -148,7 +155,7 @@ public sealed class TrayPresence : IDisposable
 
 	private static string MenuText(string text) => text.Replace("&", "&&", StringComparison.Ordinal);
 
-	private void FillGroup(ToolStripMenuItem menu, IReadOnlyList<TrayServer> servers)
+	private void FillGroup(ToolStripMenuItem menu, IReadOnlyList<TrayServer> servers, int firstNumber = 1)
 	{
         menu.DropDown.Renderer = new TagMenuRenderer();
         menu.DropDown.MinimumSize = new Size(320, 0);
@@ -159,16 +166,16 @@ public sealed class TrayPresence : IDisposable
 			{
 				var page = servers.Skip(offset).Take(30).ToArray();
 				var item = new ToolStripMenuItem($"{offset + 1} – {offset + page.Length}") { Checked = page.Any(s => s.Connected) };
-				FillGroup(item, page);
+				FillGroup(item, page, firstNumber + offset);
 				menu.DropDownItems.Add(item);
 			}
 			return;
 		}
 		foreach (var server in servers)
 		{
-			string country = server.CountryCode.Length > 0 ? server.CountryCode.ToUpperInvariant() + " · " : "";
-            var item = new TaggedMenuItem(country + server.Name, server.Protocol) { Checked = server.Connected,
-                ToolTipText = server.Name + "\n" + string.Join(" · ", new[] { server.Protocol, server.Country }.Where(s => s.Length > 0)) };
+            string label = server.Label(firstNumber++);
+            var item = new TaggedMenuItem(label, server.Protocol) { Checked = server.Connected,
+                ToolTipText = string.IsNullOrEmpty(server.Protocol) ? label : label + " · " + server.Protocol };
 			item.Click += (_, _) => ServerRequested?.Invoke(this, server.Id);
 			menu.DropDownItems.Add(item);
 		}

@@ -120,7 +120,8 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
                     options = options with {
                         TunnelRouteExclusions = options.TunnelRouteExclusions.Concat(addresses.Select(ip => ip +
                             (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32"))).Distinct().ToArray(),
-                        ResolvedServerAddress = chosen.ToString()
+                        ResolvedServerAddress = chosen.ToString(),
+                        TransportInterface = InterfaceFor(chosen)
                     };
                 }
                 catch (Exception exception) when (exception is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
@@ -154,7 +155,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				outboundServer = await StartDnsttAsync(server, options, cancellationToken).ConfigureAwait(false);
                 // The outer DNSTT client now owns the remote transport; the inner
                 // SSH/SOCKS outbound must still dial its local listener.
-                options = options with { ResolvedServerAddress = string.Empty };
+                options = options with { ResolvedServerAddress = string.Empty, TransportInterface = options.LoopbackInterface };
 			}
 			if (vpnCoreKind == VpnCoreKind.Xray && options.Mode == TunnelMode.Tun)
 			{
@@ -187,6 +188,11 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			}
 			_logger.Log(LogLevel.Information, $"Tunnel core running as PID {process.Id} for {server}.");
 		}
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await StopCoreAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
 		catch (VpnException)
 		{
 			await StopCoreAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
@@ -202,6 +208,19 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			_gate.Release();
 		}
 	}
+
+    private static string InterfaceFor(System.Net.IPAddress remote)
+    {
+        try
+        {
+            using var socket = new Socket(remote.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+            socket.Connect(new System.Net.IPEndPoint(remote, 9));
+            var local = ((System.Net.IPEndPoint)socket.LocalEndPoint!).Address;
+            return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
+                n.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(local)))?.Name ?? string.Empty;
+        }
+        catch (SocketException) { return string.Empty; }
+    }
 
 	private async Task StartBridgedAsync(VpnServer server, VpnOptions options, CancellationToken cancellationToken)
 	{

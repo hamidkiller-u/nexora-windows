@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexora.Core.Abstractions;
@@ -52,7 +50,6 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private bool _disposed;
 
-	private const string TunnelResolver = SingBoxConfigBuilder.TunDnsAddress;
 
 	public ConnectionState State => _machine.State;
 
@@ -336,11 +333,8 @@ public sealed class ConnectionManager : IAsyncDisposable
 			{
 				await _killSwitch.EngageAsync(_tunnelPrograms, token).ConfigureAwait(continueOnCapturedContext: false);
 			}
-			if (options.Mode == TunnelMode.Tun && _dns != null && server.Protocol != VpnProtocol.OpenVPN)
-			{
-				await _dns.ApplyAsync(TunnelResolver, token).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			int httpPort = ((options.Mode != TunnelMode.Tun) ? options.HttpPort : 0);
+            // sing-tun assigns the resolver to its own Windows adapter. Strict
+            // routing blocks port 53 on other interfaces, so their DNS must stay intact.
             TimeSpan? latency = null;
 			if (options.Mode == TunnelMode.SystemProxy)
 				await _proxy.ApplyAsync(options.HttpPort, options.ProxyBypass, token).ConfigureAwait(false);
@@ -430,45 +424,6 @@ public sealed class ConnectionManager : IAsyncDisposable
 			BytesDownloaded = 0L,
 			BytesUploaded = 0L
 		});
-	}
-
-	private async Task<bool> ResolverAnswersAsync(CancellationToken cancellationToken)
-	{
-		for (int attempt = 0; attempt < 3; attempt++)
-		{
-			if (await AskResolverAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
-			{
-				return true;
-			}
-			await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		return false;
-	}
-
-	private async Task<bool> AskResolverAsync(CancellationToken cancellationToken)
-	{
-		_ = 1;
-		try
-		{
-			using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-			timeout.CancelAfter(TimeSpan.FromSeconds(3L));
-			using UdpClient client = new UdpClient();
-			client.Connect(IPAddress.Parse(TunnelResolver), 53);
-			byte[] array = new byte[29]
-			{
-				18, 52, 1, 0, 0, 1, 0, 0, 0, 0,
-				0, 0, 7, 101, 120, 97, 109, 112, 108, 101,
-				3, 99, 111, 109, 0, 0, 1, 0, 1
-			};
-			await client.SendAsync(array, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
-			UdpReceiveResult udpReceiveResult = await client.ReceiveAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
-			return udpReceiveResult.Buffer.Length > 7 && ((udpReceiveResult.Buffer[6] << 8) | udpReceiveResult.Buffer[7]) > 0;
-		}
-		catch (Exception ex)
-		{
-			_logger.Log(LogLevel.Debug, "The tunnel's resolver did not answer: " + ex.GetType().Name + ".");
-			return false;
-		}
 	}
 
 	private async Task CleanUpAsync(CancellationToken cancellationToken)

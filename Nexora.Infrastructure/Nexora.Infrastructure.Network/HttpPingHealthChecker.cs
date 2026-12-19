@@ -48,17 +48,17 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
                 SplitTunnelBypassApps = Array.Empty<string>(), SplitTunnelBypassSites = Array.Empty<string>(),
-                StartupTimeout = TimeSpan.FromSeconds(4)
+                StartupTimeout = TimeSpan.FromSeconds(8)
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            timeout.CancelAfter(TimeSpan.FromSeconds(18));
             await using var engine = new SingBoxEngine(logger, Path.Combine(directory, "core.json"));
             await engine.StartAsync(server, options, timeout.Token).ConfigureAwait(false);
             using var handler = new HttpClientHandler {
                 UseProxy = true, Proxy = new WebProxy($"http://127.0.0.1:{options.HttpPort}"),
                 AllowAutoRedirect = false, UseCookies = false
             };
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(4) };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
             // Report the actual HTTPS response through this configuration,
             // including its first connection handshake. No synthetic host RTT.
             return await MeasureAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);

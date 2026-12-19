@@ -38,6 +38,7 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
         manifest = manifest.ForArchitecture(Environment.Is64BitProcess);
         var delta = manifest.SelectDelta(RunningVersion, Environment.Is64BitProcess);
         if (delta != null) return delta.Size;
+        if (manifest.DeltaOnly) return 0;
         return UseLegacyLightPackage(manifest) ? manifest.AppSize : manifest.Size;
     }
 
@@ -62,6 +63,8 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
 				_logger.Log(LogLevel.Debug, "The update manifest was missing or not usable.");
 				return null;
 			}
+            if (updateManifest.DeltaOnly && updateManifest.SelectDelta(RunningVersion, Environment.Is64BitProcess) == null)
+                return null;
 			return updateManifest.ForRunningVersion(RunningVersion);
 		}
 		catch (Exception ex) when ((ex is HttpRequestException || ex is TaskCanceledException || ex is JsonException || ex is UriFormatException) ? true : false)
@@ -77,13 +80,14 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
         ArgumentNullException.ThrowIfNull(manifest);
         manifest = manifest.ForArchitecture(Environment.Is64BitProcess);
         if (!manifest.IsUsable()) return null;
+        var delta = manifest.SelectDelta(RunningVersion, Environment.Is64BitProcess);
+        if (manifest.DeltaOnly && delta == null) return null;
         string directory = Path.Combine(AppPaths.DataDirectory, "update");
         string? path = null;
         try
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
             Directory.CreateDirectory(directory);
-            var delta = manifest.SelectDelta(RunningVersion, Environment.Is64BitProcess);
             bool light = delta != null || UseLegacyLightPackage(manifest);
             while (true)
             {
@@ -101,6 +105,13 @@ public sealed class UpdateService(HttpClient client, IAppLogger logger)
                     try { UpdatePatch.Validate(path, AppContext.BaseDirectory, RunningVersion, manifest.Version); }
                     catch (InvalidDataException exception)
                     {
+                        if (manifest.DeltaOnly)
+                        {
+                            _logger.Log(LogLevel.Warning, "The changed-file update does not match the installed base.", exception);
+                            TryDelete(path);
+                            return null;
+                        }
+
                         // Never relax the installed-base or archive validation. A full
                         // setup has an independent published digest and repairs older builds.
                         _logger.Log(LogLevel.Information, "The small update is not applicable; downloading the full verified setup.", exception);
