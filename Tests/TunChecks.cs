@@ -95,8 +95,9 @@ internal static class TunChecks
             }
             using var dns=new WindowsDnsManager(logger);
             using var firewall=new WindowsKillSwitch(logger);
-            using var verifier=new HttpConnectivityVerifier(logger);
-            await using var manager=new ConnectionManager(new SingBoxEngine(logger),new Proxy(),verifier,logger,dns:dns,killSwitch:firewall);
+            var tunnelEngine = new SingBoxEngine(logger);
+            using var verifier = new HttpConnectivityVerifier(logger, tunnelEngine);
+            await using var manager=new ConnectionManager(tunnelEngine,new Proxy(),verifier,logger,dns:dns,killSwitch:firewall);
             manager.UseTunnelPrograms(new[]{AppPaths.CoreExecutable,AppPaths.XrayExecutable,AppPaths.DnsttClientExecutable});
             manager.UpdateSettings(settings with {Mode=TunnelMode.Tun,ExclusiveConnection=false,KillSwitch=true,AutoReconnect=false,
                 SocksPort=21808,HttpPort=21809});
@@ -118,6 +119,6 @@ internal static class TunChecks
     private sealed class Logger(string directory):IAppLogger
     {
         private readonly object gate=new();
-        public void Log(LogLevel level,string message,Exception? exception=null) {lock(gate)File.AppendAllText(Path.Combine(directory,"private.log"),level+" "+message+" "+exception?.GetType().Name+Environment.NewLine);}
+        public void Log(LogLevel level,string message,Exception? exception=null) {lock(gate)File.AppendAllText(Path.Combine(directory,"private.log"),level+" "+message+" "+exception?.ToString()+Environment.NewLine);}
     }
 }

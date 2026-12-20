@@ -34,6 +34,12 @@ public sealed class ThemeOptionViewModel(ThemeDefinition definition) : Observabl
 
 	public CornerRadius RowRadius { get; } = new CornerRadius(Math.Round(3.0 * definition.CornerScale, 1));
 
+    internal void RefreshLanguage()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(Family));
+    }
+
 	public bool IsLight { get; } = definition.IsLight;
 
 	public string Family => Strings.Get(definition.IsLight ? "Theme.LightGroup" : "Theme.DarkGroup");

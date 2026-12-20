@@ -371,7 +371,8 @@ public partial class App : Application
 		services.AddSingleton<ISecureStorage, DpapiSecureStorage>();
 		services.AddSingleton<ISystemProxyManager, WindowsSystemProxyManager>();
 		services.AddSingleton<IHealthChecker>(sp => new HttpPingHealthChecker(sp.GetRequiredService<IAppLogger>(), () => sp.GetRequiredService<SettingsCoordinator>().Current.ToVpnOptions()));
-		services.AddSingleton<IConnectivityVerifier, HttpConnectivityVerifier>();
+		services.AddSingleton<IConnectivityVerifier>(sp => new HttpConnectivityVerifier(
+            sp.GetRequiredService<IAppLogger>(), (SingBoxEngine)sp.GetRequiredService<IVpnEngine>()));
 		services.AddSingleton<IVpnEngine, SingBoxEngine>();
 		services.AddSingleton<ServerScorer>();
 		services.AddSingleton<ITrafficMeter, CoreTrafficMeter>();

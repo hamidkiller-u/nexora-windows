@@ -170,7 +170,7 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
         if (ExecutePowerShell != null) { await ExecutePowerShell(command, token).ConfigureAwait(false); return; }
         string encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("$ErrorActionPreference='Stop'; " + command));
         await WindowsNetworkCommand.RunAsync("-NoProfile -NonInteractive -EncodedCommand " + encoded, false, token,
-            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe")).ConfigureAwait(false);
+            WindowsNetworkCommand.NativePowerShell).ConfigureAwait(false);
     }
 
 	public void Dispose()

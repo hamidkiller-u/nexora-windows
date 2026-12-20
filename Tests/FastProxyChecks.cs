@@ -81,7 +81,13 @@ internal static class FastProxyChecks
         verified.Result.SetResult(TimeSpan.FromMilliseconds(25));
         check(await verifiedConnect && workingTun.State == ConnectionState.Connected && workingTun.Snapshot.TrafficVerified,
             "TUN reports connected only after internet traffic succeeds");
+        var liveSample = await workingTun.CheckConnectedLatencyAsync(server, default);
+        check(liveSample is { TrafficVerified: true } && liveSample.Latency == workingTun.Snapshot.Latency,
+            "Manual latency for the active server comes from its live tunnel and matches the panel");
         await workingTun.DisconnectAsync(default);
+        using var unbound = new HttpConnectivityVerifier(new Logger());
+        check(await unbound.VerifyAsync(0, default) is null,
+            "A whole-system probe cannot fall back to the physical connection without a session adapter");
         Strings.Use(AppLanguage.Persian);
         check(Strings.Get("Servers.Ping") == "تست پینگ" && Strings.Get("Servers.Unreachable") == "بدون پاسخ",
             "Persian ping controls stay concise and unverified results are named clearly");

@@ -54,6 +54,14 @@ internal static class NetworkSafetyChecks
                 File.Delete(AppPaths.DnsBackupFile);
             }
         }
+        using (var probe = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+        {
+            string architecture = await WindowsNetworkCommand.RunAsync(
+                "-NoProfile -NonInteractive -Command [Environment]::Is64BitProcess",
+                false, probe.Token, WindowsNetworkCommand.NativePowerShell);
+            check(bool.TryParse(architecture.Trim(), out var is64Bit) && is64Bit == Environment.Is64BitOperatingSystem,
+                "Firewall commands use the native Windows PowerShell, including from the x86 build");
+        }
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         bool cancelled = false;

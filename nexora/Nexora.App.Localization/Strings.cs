@@ -1686,6 +1686,8 @@ public sealed class Strings : INotifyPropertyChanged
         Persian["Subs.Countries"] = "کشورها: {0}";
         English["Subs.UnknownCountry"] = "Unknown country";
         Persian["Subs.UnknownCountry"] = "کشور نامشخص";
+        English["Language.Apply"] = "Apply";
+        Persian["Language.Apply"] = "اعمال";
         English["Language.ConfirmTitle"] = "Apply change?";
         Persian["Language.ConfirmTitle"] = "تأیید تغییر";
         English["Language.ConfirmBody"] = "Apply the selected language now?";

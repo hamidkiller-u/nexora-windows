@@ -137,6 +137,10 @@ public sealed partial class DashboardViewModel
                     var result = await completed;
                     token.ThrowIfCancellationRequested();
                     result = result with { ConfigurationHash = Nexora.Infrastructure.Storage.PingCache.ConfigurationHash(row.Server) };
+                    if (_healthByServerId.TryGetValue(row.Server.Id, out var newer) &&
+                        newer.LastCheckedUtc > result.LastCheckedUtc &&
+                        Nexora.Infrastructure.Storage.PingCache.Matches(newer, row.Server))
+                        result = newer;
                     _healthByServerId[row.Server.Id] = result;
                     row.ApplyHealth(result); row.IsPinging = false;
                     _pingCompleted++;
@@ -167,7 +171,8 @@ public sealed partial class DashboardViewModel
         {
             using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
             probe.CancelAfter(TimeSpan.FromSeconds(20));
-            return await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
+            return await _connection.CheckConnectedLatencyAsync(row.Server, probe.Token).WaitAsync(probe.Token)
+                ?? await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)

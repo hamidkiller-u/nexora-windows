@@ -136,6 +136,30 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 	}
 
+    public async Task<ServerHealth?> CheckConnectedLatencyAsync(VpnServer server, CancellationToken token)
+    {
+        var session = _snapshot;
+        var options = ActiveOptions;
+        if (session.State != ConnectionState.Connected || session.Server?.Id != server.Id || options is null)
+            return null;
+
+        var latency = await _verifier.VerifyAsync(options.Mode == TunnelMode.Tun ? 0 : options.HttpPort, token)
+            .ConfigureAwait(false);
+        var current = _snapshot;
+        if (current.State != ConnectionState.Connected || current.ConnectedAtUtc != session.ConnectedAtUtc ||
+            !ReferenceEquals(options, ActiveOptions))
+            return null;
+
+        var checkedAt = DateTimeOffset.UtcNow;
+        UpdateSnapshot(current with { Latency = latency, TrafficVerified = latency.HasValue,
+            IsCheckingTraffic = false, TrafficCheckedAtUtc = checkedAt });
+        return new ServerHealth { ServerId = server.Id, Latency = latency, TrafficVerified = latency.HasValue,
+            LastCheckedUtc = checkedAt, LastSuccessUtc = latency.HasValue ? checkedAt : null,
+            Status = latency is null ? ServerHealthStatus.Offline :
+                latency.Value.TotalMilliseconds > 2500 ? ServerHealthStatus.Degraded :
+                latency.Value.TotalMilliseconds > 800 ? ServerHealthStatus.Warning : ServerHealthStatus.Healthy };
+    }
+
     public bool ConfirmInternetAccess(string serverId, TunnelMode mode)
     {
         var snapshot = _snapshot;
@@ -267,11 +291,12 @@ public sealed class ConnectionManager : IAsyncDisposable
 	{
 		ObjectDisposedException.ThrowIf(_disposed, this);
 		cancellationToken.ThrowIfCancellationRequested();
-		await CancelCurrentOperationAsync().ConfigureAwait(continueOnCapturedContext: false);
 		if (!_machine.TryBeginDisconnect())
 		{
 			return false;
 		}
+        UpdateSnapshot(_snapshot with { State = ConnectionState.Disconnecting, IsCheckingTraffic = false });
+		await CancelCurrentOperationAsync().ConfigureAwait(continueOnCapturedContext: false);
 		await _operationGate.WaitAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
@@ -349,11 +374,9 @@ public sealed class ConnectionManager : IAsyncDisposable
                 if (!latency.HasValue)
                     throw new VpnException(VpnErrorCode.NoInternet, "The whole-system adapter started, but internet traffic through the tunnel could not be verified.");
             }
+            token.ThrowIfCancellationRequested();
 			if (!_machine.TryTransition(ConnectionState.Connected))
-			{
-				await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 				return;
-			}
 			_reconnectAttempt = 0;
 			UpdateSnapshot(_snapshot with
 			{
@@ -379,15 +402,19 @@ public sealed class ConnectionManager : IAsyncDisposable
 				}
 			}
             _logger.Log(LogLevel.Information, latency.HasValue ? $"Connected to {server}, verified round trip {latency.Value.TotalMilliseconds:F0} ms." : "Local proxy is ready; checking traffic in the background.");
-            StartTrafficMonitor(server, options.Mode == TunnelMode.SystemProxy ? options.HttpPort : 0);
+            if (options.Mode == TunnelMode.SystemProxy)
+                StartTrafficMonitor(server, options.HttpPort);
 		}
 		catch (OperationCanceledException)
 		{
 			_logger.Log(LogLevel.Information, "Connection attempt cancelled.");
-			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			_machine.TryTransition(ConnectionState.Disconnecting);
-			_machine.TryTransition(ConnectionState.Disconnected);
-			UpdateSnapshot(ConnectionSnapshot.Disconnected);
+            // DisconnectAsync owns cleanup while it is waiting for this operation.
+            if (_machine.TryBeginDisconnect())
+            {
+                await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                _machine.TryTransition(ConnectionState.Disconnected);
+                UpdateSnapshot(ConnectionSnapshot.Disconnected);
+            }
 		}
 		catch (VpnException ex2)
 		{
@@ -413,7 +440,8 @@ public sealed class ConnectionManager : IAsyncDisposable
 
 	private void Fault(VpnError error)
 	{
-		_machine.TryTransition(ConnectionState.Faulted, error);
+		if (!_machine.TryTransition(ConnectionState.Faulted, error))
+            return;
 		UpdateSnapshot(_snapshot with
 		{
 			State = ConnectionState.Faulted,

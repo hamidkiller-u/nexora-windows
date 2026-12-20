@@ -1784,7 +1784,8 @@ public sealed class SettingsViewModel : ObservableObject
             Strings.Use(updated.Language);
             if (Application.Current != null)
                 foreach (Window window in Application.Current.Windows) Nexora.App.App.ApplyFlowDirection(window, updated.Language);
-            LanguageChangePending = false;
+            if (language)
+                foreach (var theme in Themes) theme.RefreshLanguage();
             SettingsChanged?.Invoke(this, updated);
             RaiseDerived();
         }
@@ -1795,8 +1796,10 @@ public sealed class SettingsViewModel : ObservableObject
     {
         var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
         if (owner == null || !owner.IsVisible) return true;
-        return MessageBox.Show(owner, Strings.Get(key), Strings.Get("Language.ConfirmTitle"),
-            MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        var dialog = new ConfirmWindow("Language.ConfirmTitle", key, "Language.Apply", "Common.Cancel",
+            allowDoNotAskAgain: false) { Owner = owner };
+        dialog.ShowDialog();
+        return dialog.Confirmed;
     }
     private void RestorePresentation(AppSettings previous)
     {

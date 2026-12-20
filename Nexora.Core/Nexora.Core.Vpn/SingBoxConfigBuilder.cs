@@ -128,13 +128,15 @@ public static partial class SingBoxConfigBuilder
 		return jsonObject;
 	}
 
+    public const string TunInterfaceName = "Nexora";
+
 	private static JsonObject BuildTunInbound(VpnOptions options)
 	{
 		return new JsonObject
 		{
 			["type"] = "tun",
 			["tag"] = "tun-in",
-			["interface_name"] = "Nexora",
+			["interface_name"] = TunInterfaceName,
 			["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
             ["mtu"] = 1400,
 			["auto_route"] = true,
@@ -379,7 +381,7 @@ public static partial class SingBoxConfigBuilder
 				{
 					["type"] = "tun",
 					["tag"] = "tun-in",
-					["interface_name"] = "Nexora",
+					["interface_name"] = TunInterfaceName,
 					["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
             ["mtu"] = 1400,
 					["auto_route"] = true,

@@ -2,6 +2,14 @@
 
 [تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
 
+## 0.9.30
+
+- Use the active theme for the language confirmation dialog and refresh theme labels immediately when the language changes.
+- Verify whole-system HTTPS traffic using the adapter created by the active Xray or sing-box session.
+- Use native Windows PowerShell for the kill switch when the x86 app runs on 64-bit Windows.
+- Show the disconnecting state immediately and wait only for the session's own adapter to release.
+- Measure an active server through its live connection and display that measurement in the list and connection panel.
+
 ## 0.9.29
 
 - Allow more time for core startup and HTTPS responses in group ping tests.

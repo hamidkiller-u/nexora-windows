@@ -33,7 +33,11 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 	private volatile bool _stopping;
 
 	private bool _disposed;
-    private bool _ownsTun;
+    private string? _activeTunAdapterId;
+    internal string? ActiveTunAdapterId => Volatile.Read(ref _activeTunAdapterId);
+
+    private static bool IsNexoraAdapter(NetworkInterface adapter) =>
+        string.Equals(adapter.Name, SingBoxConfigBuilder.TunInterfaceName, StringComparison.OrdinalIgnoreCase);
 
 	private string? _lastFatal;
 	private VpnError? _lastFailure;
@@ -81,7 +85,6 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		{
 			await StopCoreAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 			Volatile.Write(ref _lastFailure, null);
-            _ownsTun = options.Mode == TunnelMode.Tun;
 			options = options with
 			{
 				RuleSetPath = Path.Combine(AppPaths.DataDirectory, "blocklist.rules.json")
@@ -168,24 +171,14 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				await WriteRuleSetIfChangedAsync(options, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 			}
 			await File.WriteAllTextAsync(_configPath, configJson, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			HashSet<string> before = options.Mode == TunnelMode.Tun ? TunAdapterIds(mustBeUp: true) : new HashSet<string>();
-			Process process = StartCore(executable, _configPath);
-			if (options.Mode != TunnelMode.Tun)
-			{
-				await WaitForListenerAsync(outboundServer, options, process, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			else
-			{
-				if (await AdapterDiedHoldingAsync(process, options, before, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
-				{
-					_logger.Log(LogLevel.Warning, "The network adapter was still held, so the tunnel program is being started again.");
-					await WaitForAdapterReleaseAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-					before = TunAdapterIds(mustBeUp: true);
-					Interlocked.Exchange(ref _lastFatal, null);
-					process = StartCore(executable, _configPath);
-				}
-				await WaitForTunAdapterAsync(process, options, before, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
+			Process process;
+			if (options.Mode == TunnelMode.Tun)
+                process = await StartTunAdapterAsync(executable, options, cancellationToken).ConfigureAwait(false);
+            else
+            {
+                process = StartCore(executable, _configPath);
+                await WaitForListenerAsync(outboundServer, options, process, cancellationToken).ConfigureAwait(false);
+            }
 			_logger.Log(LogLevel.Information, $"Tunnel core running as PID {process.Id} for {server}.");
 		}
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -246,74 +239,47 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			await WriteRuleSetIfChangedAsync(options, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		await File.WriteAllTextAsync(_configPath, SingBoxConfigBuilder.BuildTunBridge(server, options), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-		HashSet<string> before = TunAdapterIds(mustBeUp: true);
-		Process adapter = StartCore(singBox, _configPath);
-		if (await AdapterDiedHoldingAsync(adapter, options, before, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
-		{
-			_logger.Log(LogLevel.Warning, "The network adapter was still held, so the tunnel program is being started again.");
-			await WaitForAdapterReleaseAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			before = TunAdapterIds(mustBeUp: true);
-			Interlocked.Exchange(ref _lastFatal, null);
-			adapter = StartCore(singBox, _configPath);
-		}
-		await WaitForTunAdapterAsync(adapter, options, before, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+        Process adapter = await StartTunAdapterAsync(singBox, options, cancellationToken).ConfigureAwait(false);
 		_logger.Log(LogLevel.Information, $"Whole-system tunnel running: Xray PID {transport.Id}, sing-box PID {adapter.Id}.");
 	}
 
-	private async Task<bool> AdapterDiedHoldingAsync(Process adapter, VpnOptions options, HashSet<string> before, CancellationToken cancellationToken)
-	{
-		DateTimeOffset deadline = DateTimeOffset.UtcNow + options.StartupTimeout + TimeSpan.FromSeconds(15L);
-		while (DateTimeOffset.UtcNow < deadline)
-		{
-			if (adapter.HasExited)
-			{
-				return (Volatile.Read(in _lastFatal) ?? string.Empty).Contains("already exists", StringComparison.OrdinalIgnoreCase);
-			}
-			if (TunAdapterIds(mustBeUp: true).Any((string id) => !before.Contains(id)))
-			{
-				return false;
-			}
-			try
-			{
-				await Task.Delay(400, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			catch (OperationCanceledException)
-			{
-				return false;
-			}
-		}
-		return false;
-	}
-
-	private async Task WaitForTunAdapterAsync(Process adapter, VpnOptions options, HashSet<string> before, CancellationToken cancellationToken)
-	{
-		using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-		timeout.CancelAfter(options.StartupTimeout + TimeSpan.FromSeconds(15L));
-		try
-		{
-			while (!timeout.Token.IsCancellationRequested)
-			{
-				if (adapter.HasExited)
-				{
-					throw new VpnException(VpnErrorCode.CoreStartFailed, DescribeAdapterFailure());
-				}
-				if (TunAdapterIds(mustBeUp: true).Any((string id) => !before.Contains(id)))
-				{
-					return;
-				}
-				await Task.Delay(500, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
-			}
-		}
-		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-		{
-			throw;
-		}
-		catch (OperationCanceledException)
-		{
-			throw new VpnException(VpnErrorCode.ConnectionTimeout, "The network adapter did not appear in time.");
-		}
-		throw new VpnException(VpnErrorCode.ConnectionTimeout, "The network adapter did not appear in time.");
-	}
+    private async Task<Process> StartTunAdapterAsync(string executable, VpnOptions options, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.StartupTimeout + TimeSpan.FromSeconds(15));
+        var before = TunAdapterIds(mustBeUp: true);
+        Process adapter = StartCore(executable, _configPath);
+        bool retried = false;
+        try
+        {
+            while (true)
+            {
+                timeout.Token.ThrowIfCancellationRequested();
+                if (adapter.HasExited)
+                {
+                    if (retried || !(Volatile.Read(ref _lastFatal) ?? "").Contains("already exists", StringComparison.OrdinalIgnoreCase))
+                        throw new VpnException(VpnErrorCode.CoreStartFailed, DescribeAdapterFailure());
+                    retried = true;
+                    _logger.Log(LogLevel.Warning, "Waiting for the previous Nexora adapter to release.");
+                    while (NetworkInterface.GetAllNetworkInterfaces().Any(IsNexoraAdapter))
+                        await Task.Delay(200, timeout.Token).ConfigureAwait(false);
+                    before = TunAdapterIds(mustBeUp: true);
+                    Interlocked.Exchange(ref _lastFatal, null);
+                    adapter = StartCore(executable, _configPath);
+                }
+                else if (FindNewAdapter(before, IsNexoraAdapter) is { } tunnel)
+                {
+                    Volatile.Write(ref _activeTunAdapterId, tunnel.Id);
+                    return adapter;
+                }
+                await Task.Delay(200, timeout.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new VpnException(VpnErrorCode.ConnectionTimeout, "The network adapter did not appear in time.");
+        }
+    }
 
 	private string DescribeAdapterFailure()
 	{
@@ -331,22 +297,6 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			return "The tunnel program rejected its own settings. Turning the content filter off and reconnecting will say whether the filter list is the cause.";
 		}
 		return "The network adapter could not be created, and the tunnel program stopped without saying why. Switching to proxy mode will connect without an adapter.";
-	}
-
-	private static async Task WaitForAdapterReleaseAsync(CancellationToken cancellationToken)
-	{
-		DateTimeOffset deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30L);
-		while (DateTimeOffset.UtcNow < deadline && TunAdapterPresent())
-		{
-			try
-			{
-				await Task.Delay(500, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			catch (OperationCanceledException)
-			{
-				break;
-			}
-		}
 	}
 
 	private static HashSet<string> TunAdapterIds(bool mustBeUp)
@@ -369,35 +319,15 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		return hashSet;
 	}
 
-	private static bool TunAdapterExists()
-	{
-		return AnyTunAdapter(mustBeUp: true);
-	}
+    private static NetworkInterface? FindNewAdapter(HashSet<string> before, Func<NetworkInterface, bool> matches)
+    {
+        return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(adapter =>
+            adapter.OperationalStatus == OperationalStatus.Up && !before.Contains(adapter.Id) && matches(adapter));
+    }
 
-	private static bool TunAdapterPresent()
-	{
-		return AnyTunAdapter(mustBeUp: false);
-	}
-
-	private static bool AnyTunAdapter(bool mustBeUp)
-	{
-		try
-		{
-			NetworkInterface[] allNetworkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
-			foreach (NetworkInterface networkInterface in allNetworkInterfaces)
-			{
-				if (IsTunAdapter(networkInterface) && (!mustBeUp || networkInterface.OperationalStatus == OperationalStatus.Up))
-				{
-					return true;
-				}
-			}
-			return false;
-		}
-		catch (Exception)
-		{
-			return false;
-		}
-	}
+    private static bool IsAdapterUp(string adapterId) =>
+        NetworkInterface.GetAllNetworkInterfaces().Any(adapter =>
+            adapter.Id == adapterId && adapter.OperationalStatus == OperationalStatus.Up);
 
 	private static bool IsTunAdapter(NetworkInterface adapter)
 	{
@@ -487,9 +417,19 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		startInfo.ArgumentList.Add(configPath);
 		Process process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
 		var initialized = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tapName = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 		DataReceivedEventHandler ready = (_, args) =>
 		{
-			if (args.Data?.Contains("Initialization Sequence Completed", StringComparison.Ordinal) == true) initialized.TrySetResult(true);
+            if (args.Data is not { } line) return;
+            const string opening = "TAP-WIN32 device [";
+            int start = line.IndexOf(opening, StringComparison.Ordinal);
+            if (start >= 0)
+            {
+                start += opening.Length;
+                int end = line.IndexOf("] opened", start, StringComparison.Ordinal);
+                if (end > start) tapName.TrySetResult(line[start..end]);
+            }
+			if (line.Contains("Initialization Sequence Completed", StringComparison.Ordinal)) initialized.TrySetResult(true);
 		};
 		process.OutputDataReceived += ready;
 		process.ErrorDataReceived += ready;
@@ -511,6 +451,15 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				if (process.HasExited) throw new VpnException(VpnErrorCode.CoreStartFailed, DescribeAdapterFailure());
 				await Task.Delay(100, timeout.Token).ConfigureAwait(false);
 			}
+            var taps = NetworkInterface.GetAllNetworkInterfaces().Where(adapter =>
+                adapter.Description.Contains("tap-windows", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var tap = tapName.Task.IsCompletedSuccessfully
+                ? taps.FirstOrDefault(adapter => adapter.Name == tapName.Task.Result)
+                : taps.Where(adapter => adapter.OperationalStatus == OperationalStatus.Up && !before.Contains(adapter.Id))
+                    .Take(2).ToArray() is [var newTap] ? newTap : null;
+            if (tap is null)
+                throw new VpnException(VpnErrorCode.CoreStartFailed, "Could not identify the OpenVPN session adapter.");
+            Volatile.Write(ref _activeTunAdapterId, tap.Id);
 		}
 		catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
 		{ throw new VpnException(VpnErrorCode.ConnectionTimeout, "OpenVPN did not complete authentication and tunnel initialization in time."); }
@@ -688,6 +637,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 
 	private async Task StopCoreAsync(CancellationToken cancellationToken)
 	{
+        string? activeAdapterId = Interlocked.Exchange(ref _activeTunAdapterId, null);
 		List<Process> list;
 		lock (_processes)
 		{
@@ -732,8 +682,8 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		_openVpnManagementPort = 0;
 		_openVpnManagementPassword = null;
 		_openVpnProcess = null;
-        if (_ownsTun) await WaitForTunAdapterGoneAsync(cancellationToken).ConfigureAwait(false);
-        _ownsTun = false;
+        if (activeAdapterId != null)
+            await WaitForTunAdapterGoneAsync(activeAdapterId, cancellationToken).ConfigureAwait(false);
 	}
 
 	private async Task RequestOpenVpnShutdownAsync(CancellationToken cancellationToken)
@@ -801,9 +751,9 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		}
 	}
 
-	private async Task WaitForTunAdapterGoneAsync(CancellationToken cancellationToken)
+	private async Task WaitForTunAdapterGoneAsync(string adapterId, CancellationToken cancellationToken)
 	{
-		if (!TunAdapterPresent())
+		if (!IsAdapterUp(adapterId))
 		{
 			return;
 		}
@@ -818,7 +768,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 			{
 				return;
 			}
-			if (!TunAdapterPresent())
+			if (!IsAdapterUp(adapterId))
 			{
 				return;
 			}
