@@ -153,6 +153,7 @@ static class Program
         await ReleaseRegressionChecks.Run(Check);
         await QualityChecks.Run(Check);
         TunChecks.Run(Check);
+        await NetworkSafetyChecks.Run(Check);
 
         foreach (var theme in AppTheme.All)
         {
