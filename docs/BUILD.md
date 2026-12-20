@@ -1,4 +1,4 @@
-> Windows 0.9.29: mandatory changed-file update. The 0.9.25 clean installer upgrades through the app.
+> Windows 0.9.30: mandatory changed-file update. The 0.9.25 clean installer upgrades through the app.
 
 # Nexora for Windows
 

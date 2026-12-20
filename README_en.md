@@ -6,7 +6,7 @@ A Windows client for managing proxy configurations and subscriptions, testing la
 
 ## Download
 
-**Latest in-app update 0.9.29** · clean installer 0.9.25 · Windows 10 and 11
+**Latest in-app update 0.9.30** · clean installer 0.9.25 · Windows 10 and 11
 
 | Architecture | Installer |
 | --- | --- |
