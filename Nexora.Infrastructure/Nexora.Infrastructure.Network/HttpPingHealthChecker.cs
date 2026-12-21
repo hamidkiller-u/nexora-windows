@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -21,29 +22,34 @@ namespace Nexora.Infrastructure.Network;
 public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> settings) : IHealthChecker
 {
     public const int MaxConcurrency = 16;
+    private static readonly ConcurrentDictionary<int, byte> ProbePorts = new();
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
     {
         await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
         string directory = Path.Combine(AppPaths.DataDirectory, "ping", Guid.NewGuid().ToString("N"));
+        var ports = new List<int>(4);
         try
         {
             if (server.Protocol == VpnProtocol.OpenVPN)
                 return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(directory);
-            var ports = new HashSet<int>();
+            var configured = settings();
+            var appPorts = new[] { configured.SocksPort, configured.HttpPort, configured.StatsPort, configured.BridgeStatsPort };
             int Port()
             {
-                while (true)
+                for (int attempt = 0; attempt < 32; attempt++)
                 {
-                    var listener = new TcpListener(IPAddress.Loopback, 0);
+                    using var listener = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
                     listener.Start();
                     int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                    listener.Stop();
-                    if (ports.Add(port)) return port;
+                    if (appPorts.Contains(port) || !ProbePorts.TryAdd(port, 0)) continue;
+                    ports.Add(port);
+                    return port;
                 }
+                throw new IOException("Unable to allocate a unique local port for this probe.");
             }
-            var options = settings() with {
+            var options = configured with {
                 Mode = TunnelMode.SystemProxy, SocksPort = Port(), HttpPort = Port(), StatsPort = Port(), BridgeStatsPort = Port(),
                 ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
@@ -75,6 +81,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
             try { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            foreach (int port in ports) ProbePorts.TryRemove(port, out _);
             _workers.Release();
         }
     }

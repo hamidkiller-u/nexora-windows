@@ -10,6 +10,8 @@ public static class CoreFailureClassifier
         if (string.IsNullOrWhiteSpace(line)) return null;
         bool Has(string text) => line.Contains(text, StringComparison.OrdinalIgnoreCase);
         VpnErrorCode? code =
+            Has("bind:") && (Has("address already in use") || Has("only one usage of each socket address") ||
+                Has("forbidden by its access permissions")) ? VpnErrorCode.LocalPortUnavailable :
             Has("certificate") || Has("x509") || Has("tls handshake") || Has("tls:") ? VpnErrorCode.TlsHandshakeFailed :
             Has("authentication failed") || Has("invalid password") || Has("invalid user") ? VpnErrorCode.AuthenticationFailed :
             Has("no such host") || Has("name resolution") || Has("dns exchange failed") ? VpnErrorCode.DnsResolutionFailed :

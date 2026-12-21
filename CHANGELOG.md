@@ -9,6 +9,7 @@
 - Use native Windows PowerShell for the kill switch when the x86 app runs on 64-bit Windows.
 - Show the disconnecting state immediately and wait only for the session's own adapter to release.
 - Measure an active server through its live connection and display that measurement in the list and connection panel.
+- Resolve named sing-box proxy endpoints through Windows DNS with the default resolver settings. Keep parallel ping listeners on separate local ports and identify binding failures specifically.
 
 ## 0.9.29
 

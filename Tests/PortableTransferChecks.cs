@@ -63,6 +63,8 @@ internal static class PortableTransferChecks
             ("tls: failed to verify certificate", VpnErrorCode.TlsHandshakeFailed),
             ("dial tcp: i/o timeout", VpnErrorCode.ConnectionTimeout),
             ("lookup example.invalid: no such host", VpnErrorCode.DnsResolutionFailed),
+            ("listen tcp 127.0.0.1:10809: bind: Only one usage of each socket address is normally permitted.", VpnErrorCode.LocalPortUnavailable),
+            ("listen tcp 127.0.0.1:10809: bind: address already in use", VpnErrorCode.LocalPortUnavailable),
             ("connection refused", VpnErrorCode.ServerUnreachable),
             ("authentication failed", VpnErrorCode.AuthenticationFailed),
             ("decode config: unknown field", VpnErrorCode.InvalidConfiguration) })

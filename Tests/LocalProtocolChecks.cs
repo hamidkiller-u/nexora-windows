@@ -121,9 +121,11 @@ internal static class LocalProtocolChecks
                         row.RefreshLanguage();
                         check(row.Server.Host == target.Host && row.Server.Credential == target.Credential && row.Server.Transport == target.Transport,
                             "English translation " + translate + " preserves connection fields: " + protocol);
-                        // An unresolvable hostname proves that the socket uses the
-                        // pre-resolved address while TLS retains the configured SNI.
-                        var clientTarget = row.Server with { Transport = transport, Host = "pre-resolved.example.invalid" };
+                        // Exercise actual Windows DNS for a named proxy endpoint as well as an explicit address override.
+                        bool useDomain = protocol == "trojan" && !translate;
+                        if (useDomain) options = options with { ResolvedServerAddress = "" };
+                        var clientTarget = row.Server with { Transport = transport,
+                            Host = useDomain ? "localhost" : "pre-resolved.example.invalid" };
                         await using var engine = new SingBoxEngine(new Logger());
                         await engine.StartAsync(clientTarget, options, stop.Token);
                         using var http = new HttpClient(new HttpClientHandler { UseProxy = true, Proxy = new WebProxy("http://127.0.0.1:" + options.HttpPort), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(8) };

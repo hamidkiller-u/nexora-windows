@@ -143,9 +143,16 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
                 : options.Mode == TunnelMode.Tun
                     ? new[] { options.SocksPort, options.HttpPort, options.StatsPort, options.BridgeStatsPort }
                     : new[] { options.SocksPort, options.HttpPort, options.StatsPort };
-            foreach (int port in requiredPorts.Distinct())
+            if (requiredPorts.Any(port => port is < 1 or > 65535) ||
+                requiredPorts.Distinct().Count() != requiredPorts.Length)
+                throw new VpnException(VpnErrorCode.LocalPortUnavailable, "The local listeners need distinct ports.");
+
+            foreach (int port in requiredPorts)
             {
-                var probe = new TcpListener(System.Net.IPAddress.Loopback, port);
+                var address = options.Mode == TunnelMode.SystemProxy && options.ShareOnLocalNetwork &&
+                    (port == options.HttpPort || port == options.SocksPort)
+                    ? System.Net.IPAddress.Any : System.Net.IPAddress.Loopback;
+                var probe = new TcpListener(address, port);
                 try { probe.Server.ExclusiveAddressUse = true; probe.Start(); }
                 catch (SocketException e) { throw new VpnException(VpnErrorCode.LocalPortUnavailable, $"Local port {port} is already in use or unavailable.", e); }
                 finally { probe.Stop(); }

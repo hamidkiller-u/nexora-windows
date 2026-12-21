@@ -310,11 +310,17 @@ public static partial class SingBoxConfigBuilder
 			["type"] = "udp",
 			["server"] = options.DirectDns
 		};
-		jsonObject["servers"] = new JsonArray(buffer);
+        var servers = new JsonArray(buffer);
+        if (UseSystemBootstrapDns(options))
+            servers.Add(new JsonObject { ["type"] = "local", ["tag"] = "bootstrap" });
+		jsonObject["servers"] = servers;
 		jsonObject["final"] = "remote";
 		jsonObject["strategy"] = StrategyFor(options);
 		return jsonObject;
 	}
+
+    private static bool UseSystemBootstrapDns(VpnOptions options) =>
+        options.Mode == TunnelMode.SystemProxy && options.DirectDns == VpnOptions.Default.DirectDns;
 
 	private static string StrategyFor(VpnOptions options)
 	{
@@ -557,6 +563,8 @@ public static partial class SingBoxConfigBuilder
 			["server"] = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress,
 			["server_port"] = server.Port
 		};
+        if (UseSystemBootstrapDns(options))
+            jsonObject["domain_resolver"] = "bootstrap";
         if (options.Mode == TunnelMode.Tun && !string.IsNullOrEmpty(options.TransportInterface))
             jsonObject["bind_interface"] = options.TransportInterface;
 
@@ -666,6 +674,8 @@ public static partial class SingBoxConfigBuilder
 			["private_key"] = FirstNonEmpty(Transport(server, "private_key", string.Empty), Transport(server, "privatekey", string.Empty), server.Credential),
 			["peers"] = new JsonArray((JsonNode)peer)
 		};
+        if (UseSystemBootstrapDns(options))
+            endpoint["domain_resolver"] = "bootstrap";
         string effectiveHost = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress;
         string bind = IPAddress.TryParse(effectiveHost, out var endpointAddress) && IPAddress.IsLoopback(endpointAddress)
             ? options.LoopbackInterface : options.TransportInterface;
