@@ -62,7 +62,8 @@ internal static class LocalProtocolChecks
         {
             foreach (string protocol in new[] { "trojan", "vmess", "vless", "hysteria2", "tuic", "vless-reality" })
             {
-                int serverPort = FreePort();
+                bool usesQuic = protocol is "hysteria2" or "tuic";
+                int serverPort = usesQuic ? FreeUdpPort() : FreePort();
                 const string uuid = "22222222-2222-4222-8222-222222222222";
                 JsonNode users = protocol is "trojan" or "hysteria2"
                     ? new JsonArray(new JsonObject { ["password"] = "SyntheticMiXeD+Password" })
@@ -97,7 +98,11 @@ internal static class LocalProtocolChecks
                 Task<string> serverOutput = serverProcess.StandardOutput.ReadToEndAsync();
                 try
                 {
-                    if (protocol is "tuic" or "hysteria2") { await Task.Delay(400, stop.Token); check(!serverProcess.HasExited, "Local QUIC server starts: " + protocol); }
+                    if (usesQuic)
+                    {
+                        await WaitUdpPortAsync(serverPort, serverProcess, stop.Token);
+                        check(!serverProcess.HasExited, "Local QUIC server starts: " + protocol);
+                    }
                     else await WaitPort(serverPort, serverProcess, stop.Token);
                     string link = protocol switch {
                         "hysteria2" => $"hysteria2://SyntheticMiXeD%2BPassword@127.0.0.1:{serverPort}?sni=localhost&insecure=1&alpn=h3#local-hys2",
@@ -147,6 +152,26 @@ internal static class LocalProtocolChecks
     }
 
     internal static int FreePort() { var socket = new TcpListener(IPAddress.Loopback, 0); socket.Start(); int port = ((IPEndPoint)socket.LocalEndpoint).Port; socket.Stop(); return port; }
+    private static int FreeUdpPort()
+    {
+        using var socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
+    }
+
+    private static async Task WaitUdpPortAsync(int port, Process process, CancellationToken token)
+    {
+        var address = new IPEndPoint(IPAddress.Loopback, port);
+        var properties = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
+        for (int attempt = 0; attempt < 50; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (process.HasExited) throw new InvalidOperationException("The local QUIC server exited before binding UDP.");
+            if (properties.GetActiveUdpListeners().Contains(address)) return;
+            await Task.Delay(100, token);
+        }
+        throw new TimeoutException("The local QUIC server did not bind its UDP port.");
+    }
+
     private static async Task WaitPort(int port, Process process, CancellationToken ct)
     {
         for (int i = 0; i < 40; i++)
