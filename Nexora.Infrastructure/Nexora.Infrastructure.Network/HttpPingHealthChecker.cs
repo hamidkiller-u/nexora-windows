@@ -24,8 +24,8 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
 {
     // Each worker starts a native core. Limit simultaneous process startup on x86 and smaller machines.
     public static int MaxConcurrency { get; } = Math.Min(Environment.Is64BitProcess ? 16 : 8,
-        Math.Max(2, Environment.ProcessorCount * 2));
-    public static TimeSpan ProbeTimeout { get; } = TimeSpan.FromSeconds(24);
+        Math.Max(2, Environment.ProcessorCount));
+    public static TimeSpan ProbeTimeout { get; } = TimeSpan.FromSeconds(30);
     private static readonly ConcurrentDictionary<int, byte> ProbePorts = new();
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
@@ -71,7 +71,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
             // Report the actual HTTPS response through this configuration,
             // including its first connection handshake. No synthetic host RTT.
-            return await MeasureAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
+            return await MeasureWithRetryAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
@@ -98,6 +98,15 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
 
     internal static readonly Uri[] ProbeEndpoints = { new("https://www.gstatic.com/generate_204"),
         new("https://cp.cloudflare.com/generate_204") };
+
+    internal static async Task<ServerHealth> MeasureWithRetryAsync(string id, HttpClient client,
+        IReadOnlyList<Uri> endpoints, CancellationToken token)
+    {
+        var result = await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
+        if (result.TrafficVerified) return result;
+        await Task.Delay(TimeSpan.FromMilliseconds(250), token).ConfigureAwait(false);
+        return await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
+    }
 
     // Exclude cold DNS/TCP/TLS setup from the displayed latency. Both list and
     // connected checks use this policy and the same empty HTTPS endpoints.
@@ -143,7 +152,8 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
         return new ServerHealth { ServerId = id, TrafficVerified = latency.HasValue, Latency = latency,
             Status = latency is null ? ServerHealthStatus.Offline : latency.Value.TotalMilliseconds > 2500 ? ServerHealthStatus.Degraded
                 : latency.Value.TotalMilliseconds > 800 ? ServerHealthStatus.Warning : ServerHealthStatus.Healthy,
-            LastCheckedUtc = now, LastSuccessUtc = latency.HasValue ? now : null };
+            LastCheckedUtc = now, LastSuccessUtc = latency.HasValue ? now : null,
+            FailureReason = latency.HasValue ? null : "NoVerifiedHttpResponse" };
     }
 
     public Task<IReadOnlyList<ServerHealth>> CheckManyAsync(IEnumerable<VpnServer> servers, int maxConcurrency, CancellationToken cancellationToken)

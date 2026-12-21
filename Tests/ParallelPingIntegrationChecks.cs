@@ -38,12 +38,15 @@ internal static class ParallelPingIntegrationChecks
                         using (connection)
                         {
                             var stream = connection.GetStream();
-                            var buffer = new byte[8192];
-                            int received = await stream.ReadAsync(buffer, stop.Token);
-                            string request = Encoding.ASCII.GetString(buffer, 0, received);
+                            using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+                            string? request = await reader.ReadLineAsync(stop.Token);
+                            if (string.IsNullOrEmpty(request)) return;
+                            string? header;
+                            do { header = await reader.ReadLineAsync(stop.Token); } while (!string.IsNullOrEmpty(header));
+                            if (header is null) return;
                             await Task.Delay(request.StartsWith("GET /slow ", StringComparison.Ordinal) ? 4500 : 100, stop.Token);
-                            Interlocked.Increment(ref replies);
                             await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"), stop.Token);
+                            Interlocked.Increment(ref replies);
                         }
                         }
                         // Losing endpoint requests are canceled as soon as their

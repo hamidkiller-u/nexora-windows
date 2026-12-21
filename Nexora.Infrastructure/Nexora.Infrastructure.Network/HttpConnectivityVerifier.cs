@@ -31,14 +31,11 @@ public sealed class HttpConnectivityVerifier(IAppLogger logger, SingBoxEngine? e
             handler.ConnectCallback = (context, token) => ConnectThroughTunnelAsync(context.DnsEndPoint, adapterId, token);
         using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
 
-        var result = await HttpPingHealthChecker.MeasureAsync("connected", client,
+        var result = await HttpPingHealthChecker.MeasureWithRetryAsync("connected", client,
             HttpPingHealthChecker.ProbeEndpoints, cancellationToken).ConfigureAwait(false);
-        if (result.Latency.HasValue || httpPort > 0) return result.Latency;
-
-        logger.Log(LogLevel.Debug, "Retrying the HTTPS check while whole-system routes settle.");
-        await Task.Delay(TimeSpan.FromMilliseconds(350), cancellationToken).ConfigureAwait(false);
-        return (await HttpPingHealthChecker.MeasureAsync("connected", client,
-            HttpPingHealthChecker.ProbeEndpoints, cancellationToken).ConfigureAwait(false)).Latency;
+        if (!result.TrafficVerified)
+            logger.Log(LogLevel.Debug, "The active route did not return a verified HTTPS response.");
+        return result.Latency;
     }
 
     private static async ValueTask<Stream> ConnectThroughTunnelAsync(DnsEndPoint destination, string adapterId, CancellationToken token)

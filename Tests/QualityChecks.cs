@@ -23,6 +23,11 @@ internal static class QualityChecks
         var healthy = await HttpPingHealthChecker.MeasureAsync("healthy", client, urls, default);
         check(healthy.TrafficVerified && healthy.Latency.HasValue && handler.Calls == 1 && healthy.DownloadBytesPerSecond == null,
             "HTTP ping verifies an empty response without a speed download or repeated sampling");
+        var transient = new Handler { FailFirst = true };
+        using var transientClient = new HttpClient(transient);
+        var recovered = await HttpPingHealthChecker.MeasureWithRetryAsync("retry", transientClient, urls, default);
+        check(recovered.TrafficVerified && recovered.Latency.HasValue && transient.Calls == 2,
+            "A transient response is retried once and only a valid second response produces a ping");
         handler.Portal = true;
         var portal = await HttpPingHealthChecker.MeasureAsync("portal", client, urls, default);
         check(!portal.TrafficVerified && portal.Status == ServerHealthStatus.Offline,
@@ -147,7 +152,7 @@ internal static class QualityChecks
     }
     private sealed class Handler : HttpMessageHandler
     {
-        public bool Portal, SlowCanceled;
+        public bool Portal, SlowCanceled, FailFirst;
         public int Calls;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -158,6 +163,7 @@ internal static class QualityChecks
                 try { await Task.Delay(Timeout.Infinite, token); }
                 catch (OperationCanceledException) { SlowCanceled = true; throw; }
             }
+            if (FailFirst && Calls == 1) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             return new HttpResponseMessage(Portal ? HttpStatusCode.OK : HttpStatusCode.NoContent) { Content = new StringContent(Portal ? "Login required" : "") };
         }
     }
