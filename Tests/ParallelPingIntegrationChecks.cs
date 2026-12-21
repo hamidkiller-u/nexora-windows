@@ -16,7 +16,7 @@ internal static class ParallelPingIntegrationChecks
     {
         // Exercise the production checker and real isolated VPN cores through a
         // local SOCKS peer and HTTP 204 origin. No external accounts or OS routing.
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(75));
         var origin = new TcpListener(IPAddress.Loopback, 0);
         origin.Start();
         int port = ((IPEndPoint)origin.LocalEndpoint).Port;
@@ -83,6 +83,9 @@ internal static class ParallelPingIntegrationChecks
                 Name = "Synthetic local SOCKS", Host = "127.0.0.1", Port = socks, Protocol = VpnProtocol.Socks5 }).ToArray();
             var progress = new Progress();
             var timer = Stopwatch.StartNew();
+            check(HttpPingHealthChecker.MaxConcurrency is >= 2 and <= 16 &&
+                (Environment.Is64BitProcess || HttpPingHealthChecker.MaxConcurrency <= 8),
+                "Parallel ping caps concurrent core launches for each process architecture");
             var results = await checker.CheckManyAsync(servers, 16, stop.Token, progress);
             Console.WriteLine("Probe failures: " + string.Join(", ", results.Where(r => !r.TrafficVerified).Select(r => r.FailureReason)));
             Console.WriteLine($"Verified={results.Count(r => r.TrafficVerified)}, minimum latency={results.Min(r => r.Latency?.TotalMilliseconds)}, replies={replies}, progress={progress.Count}");

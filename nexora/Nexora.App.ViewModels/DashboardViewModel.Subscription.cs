@@ -170,7 +170,7 @@ public sealed partial class DashboardViewModel
         try
         {
             using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
-            probe.CancelAfter(TimeSpan.FromSeconds(20));
+            probe.CancelAfter(Nexora.Infrastructure.Network.HttpPingHealthChecker.ProbeTimeout + TimeSpan.FromSeconds(3));
             return await _connection.CheckConnectedLatencyAsync(row.Server, probe.Token).WaitAsync(probe.Token)
                 ?? await _health.CheckAsync(row.Server, probe.Token).WaitAsync(probe.Token);
         }

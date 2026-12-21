@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexora.Core.Abstractions;
 using Nexora.Core.Configuration;
+using Nexora.Core.Errors;
 using Nexora.Core.Models;
 using Nexora.Core.Vpn;
 using Nexora.Infrastructure.Vpn;
@@ -21,7 +22,10 @@ namespace Nexora.Infrastructure.Network;
 // DNS, firewall or TUN changes, and cannot replace the user's active connection.
 public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> settings) : IHealthChecker
 {
-    public const int MaxConcurrency = 16;
+    // Each worker starts a native core. Limit simultaneous process startup on x86 and smaller machines.
+    public static int MaxConcurrency { get; } = Math.Min(Environment.Is64BitProcess ? 16 : 8,
+        Math.Max(2, Environment.ProcessorCount * 2));
+    public static TimeSpan ProbeTimeout { get; } = TimeSpan.FromSeconds(24);
     private static readonly ConcurrentDictionary<int, byte> ProbePorts = new();
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
@@ -54,10 +58,10 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
                 SplitTunnelBypassApps = Array.Empty<string>(), SplitTunnelBypassSites = Array.Empty<string>(),
-                StartupTimeout = TimeSpan.FromSeconds(8)
+                StartupTimeout = TimeSpan.FromSeconds(12)
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(18));
+            timeout.CancelAfter(ProbeTimeout);
             await using var engine = new SingBoxEngine(logger, Path.Combine(directory, "core.json"));
             await engine.StartAsync(server, options, timeout.Token).ConfigureAwait(false);
             using var handler = new HttpClientHandler {
@@ -72,9 +76,15 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
-            logger.Log(LogLevel.Debug, "Configuration ping failed: " + exception.GetType().Name);
+            string reason = exception switch
+            {
+                VpnException vpn => vpn.Error.Code.ToString(),
+                OperationCanceledException => VpnErrorCode.ConnectionTimeout.ToString(),
+                _ => exception.GetType().Name
+            };
+            logger.Log(LogLevel.Debug, "Configuration ping failed: " + reason);
             return new ServerHealth { ServerId = server.Id, Status = ServerHealthStatus.Offline,
-                PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = exception.GetType().Name };
+                PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = reason };
         }
         finally
         {
