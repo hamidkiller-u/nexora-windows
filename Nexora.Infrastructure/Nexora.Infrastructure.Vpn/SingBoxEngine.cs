@@ -428,8 +428,11 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		DataReceivedEventHandler ready = (_, args) =>
 		{
             if (args.Data is not { } line) return;
-            const string opening = "TAP-WIN32 device [";
-            int start = line.IndexOf(opening, StringComparison.Ordinal);
+            const string currentOpening = "tap-windows6 device [";
+            const string legacyOpening = "TAP-WIN32 device [";
+            string opening = line.Contains(currentOpening, StringComparison.OrdinalIgnoreCase)
+                ? currentOpening : legacyOpening;
+            int start = line.IndexOf(opening, StringComparison.OrdinalIgnoreCase);
             if (start >= 0)
             {
                 start += opening.Length;
@@ -461,7 +464,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
             var taps = NetworkInterface.GetAllNetworkInterfaces().Where(adapter =>
                 adapter.Description.Contains("tap-windows", StringComparison.OrdinalIgnoreCase)).ToArray();
             var tap = tapName.Task.IsCompletedSuccessfully
-                ? taps.FirstOrDefault(adapter => adapter.Name == tapName.Task.Result)
+                ? taps.FirstOrDefault(adapter => adapter.Name.Equals(tapName.Task.Result, StringComparison.OrdinalIgnoreCase))
                 : taps.Where(adapter => adapter.OperationalStatus == OperationalStatus.Up && !before.Contains(adapter.Id))
                     .Take(2).ToArray() is [var newTap] ? newTap : null;
             if (tap is null)
