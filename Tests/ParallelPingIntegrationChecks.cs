@@ -27,7 +27,11 @@ internal static class ParallelPingIntegrationChecks
             {
                 while (!stop.IsCancellationRequested)
                 {
-                    var connection = await origin.AcceptTcpClientAsync(stop.Token);
+                    TcpClient connection;
+                    try { connection = await origin.AcceptTcpClientAsync(stop.Token); }
+                    catch (SocketException error) when (!stop.IsCancellationRequested &&
+                        error.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted)
+                    { continue; }
                     responses.Add(Task.Run(async () => {
                         try
                         {
@@ -103,10 +107,18 @@ internal static class ParallelPingIntegrationChecks
         finally
         {
             for (int i = 0; i < previous.Length; i++) HttpPingHealthChecker.ProbeEndpoints[i] = previous[i];
-            await stop.CancelAsync(); origin.Stop(); await accept;
-            try { await Task.WhenAll(responses); } catch (OperationCanceledException) { }
-            if (!peer.HasExited) peer.Kill(true);
-            await peer.WaitForExitAsync(); await stdout; await stderr;
+            await stop.CancelAsync();
+            origin.Stop();
+            try
+            {
+                await accept;
+                try { await Task.WhenAll(responses); } catch (OperationCanceledException) { }
+            }
+            finally
+            {
+                if (!peer.HasExited) peer.Kill(true);
+                await peer.WaitForExitAsync(); await stdout; await stderr;
+            }
         }
     }
     private sealed class Progress : IProgress<ServerHealth>
