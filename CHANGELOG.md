@@ -6,6 +6,7 @@
 
 - Use the active theme for the language confirmation dialog and refresh theme labels immediately when the language changes.
 - Verify whole-system HTTPS traffic using the adapter created by the active Xray or sing-box session.
+- Recognize the TAP adapter used by OpenVPN 2.7 after the tunnel initializes.
 - Use native Windows PowerShell for the kill switch when the x86 app runs on 64-bit Windows.
 - Show the disconnecting state immediately and wait only for the session's own adapter to release.
 - Measure an active server through its live connection and display that measurement in the list and connection panel.
