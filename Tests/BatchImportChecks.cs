@@ -89,8 +89,7 @@ internal static class BatchImportChecks
         check(dashboard.Servers.Any(r => r.SourceId == single.SourceId) && handler.Requests == beforeRequests,
             "Adding a manual config is immediately visible and never refetches existing subscriptions");
         handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var refresh = (Task)typeof(DashboardViewModel).GetMethod("LoadServersAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(dashboard, new object?[] { false, false, null })!;
+        var refresh = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync("offline-url");
         var concurrent = await uiSources.AddConfigurationsAsync(new[] { links[998] }, null, "Added during refresh");
         for(int i=0;i<100 && !dashboard.Servers.Any(r=>r.SourceId==concurrent.SourceId);i++) await Task.Delay(10);
         handler.Pending.SetResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content=new StringContent(links[997]) });
@@ -98,8 +97,7 @@ internal static class BatchImportChecks
         check(dashboard.Servers.Any(r=>r.SourceId==concurrent.SourceId),
             "A subscription response cannot erase a manual group added while it was downloading");
         handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        refresh = (Task)typeof(DashboardViewModel).GetMethod("LoadServersAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(dashboard, new object?[] { false, false, "offline-url" })!;
+        refresh = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync("offline-url");
         await uiSources.RemoveAsync("offline-url");
         handler.Pending.SetResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content=new StringContent(links[997]) });
         await refresh;
@@ -174,8 +172,11 @@ internal static class BatchImportChecks
             "Confirmed deletion disconnects the active configuration before removing its source");
         for (int i = 0; i < 200 && dashboard.Servers.Any(r => r.SourceId == wgSource.Id); i++) await Task.Delay(10);
         check(dashboard.SelectedSourceId == null && dashboard.SourceFilters.Single(f => f.SourceId == null).IsSelected &&
-            dashboard.Servers.Count > 0 && dashboard.Servers.All(r => r.SourceId != wgSource.Id),
-            "Deleting the selected source immediately shows All and the remaining configurations");
+            dashboard.Servers.Count == 0 && !dashboard.HasSubscriptionCards &&
+            allRows.Any(row => row.IsLocation) && allRows.All(row => row.SourceId != wgSource.Id),
+            "Deleting the selected source returns to an empty All view while preserving the other groups");
+        var remainingGroup = dashboard.SourceFilters.First(f => f.SourceId != null && f.Count > 0);
+        dashboard.SelectSourceCommand.Execute(remainingGroup.SourceId);
         var survivor = dashboard.Servers.First();
         await manager.ConnectAsync(survivor.Server, default);
         var otherFilter = dashboard.SourceFilters.First(f => f.SourceId != null && f.SourceId != survivor.SourceId);

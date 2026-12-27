@@ -64,10 +64,45 @@ internal static class SubscriptionInfoChecks
         var namedProvider=new SubscriptionServerProvider(namedHttp,new Logger()){Sources=new[]{source}};
         await namedProvider.GetServersAsync(default);
         check(namedProvider.LastInfo[source.Id].AccountName=="hamidand", "HTTP filename* supplies the account name when the panel sends a generic profile title");
+        using var errorsHttp = new HttpClient(new FailureHandler());
+        var unavailable = new SubscriptionServerProvider(errorsHttp, new Logger()) { Sources = new[]
+        {
+            source with { Value = "https://example.invalid/removed" },
+            source with { Id = "exhausted", Value = "https://example.invalid/exhausted" },
+            source with { Id = "expired", Value = "https://example.invalid/expired" },
+            source with { Id = "upstream", Value = "https://example.invalid/upstream" }
+        }};
+        var retained = await unavailable.GetServersAsync(default);
+        check(retained.Count == 2 && unavailable.LastFailures[source.Id].Account == SubscriptionAccountStatus.UserMissing,
+            "An account removal is reported even when there are saved configurations");
+        check(unavailable.LastFailures["exhausted"].Account == SubscriptionAccountStatus.QuotaExhausted &&
+            unavailable.LastFailures["expired"].Account == SubscriptionAccountStatus.Expired,
+            "Expired days and exhausted quota are distinguished in empty provider responses");
+        check(unavailable.LastFailures["upstream"].HttpStatus == 503 &&
+            unavailable.LastFailures["upstream"].Account == SubscriptionAccountStatus.ActiveOrUnknown,
+            "A temporary provider failure stays separate from inactive account status");
         provider.Sources=new[]{source with {Id="manual",Kind=SubscriptionKind.Manual,Value="vless://12345678-1234-1234-1234-123456789012@local.invalid:443#Germany1"}};
         await provider.GetServersAsync(default);
         check(provider.LastInfo.Count==0,"Manual configuration imports never receive subscription metadata");
     }
+    private sealed class FailureHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var response = request.RequestUri!.AbsolutePath switch
+            {
+                "/removed" => new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{\"detail\":\"User not found\"}") },
+                "/upstream" => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+                _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("") }
+            };
+            if (request.RequestUri.AbsolutePath == "/exhausted")
+                response.Headers.TryAddWithoutValidation("Subscription-Userinfo", "upload=20;download=80;total=100");
+            if (request.RequestUri.AbsolutePath == "/expired")
+                response.Headers.TryAddWithoutValidation("Subscription-Userinfo", "expire=1700000000");
+            return Task.FromResult(response);
+        }
+    }
+
     private sealed class Handler(string label,string header,string? profileTitle=null,string? disposition=null):HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)

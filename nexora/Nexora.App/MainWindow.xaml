@@ -286,7 +286,7 @@
                 <Expander Grid.Row="3" Margin="0,6,0,0" Style="{StaticResource Settings.Group}" Tag="↻" Visibility="{Binding AllowOwnSources, Converter={StaticResource BoolToVisibility}}">
                   <HeaderedContentControl.Header>
                     <StackPanel Orientation="Horizontal">
-                      <CheckBox Style="{StaticResource Switch}" Margin="0" VerticalAlignment="Center" IsChecked="{Binding AutoUpdateEnabled, Mode=TwoWay}" Content="{loc:Str Update.Title}" />
+                      <CheckBox Style="{StaticResource Switch}" Margin="0" VerticalAlignment="Center" IsChecked="{Binding AutoUpdateEnabled, Mode=OneWay}" Command="{Binding SetAutoUpdateCommand}" Content="{loc:Str Update.Title}" />
                       <Border Background="{DynamicResource Brush.AccentDeep}" CornerRadius="3" Padding="6,1" Margin="9,0,0,0" VerticalAlignment="Center">
                         <TextBlock FontSize="10" Foreground="{DynamicResource Brush.Text}" Text="{loc:Str Update.Recommended}" />
                       </Border>
@@ -331,6 +331,9 @@
                           </WrapPanel>
                           <TextBlock Text="{Binding Countries}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                           <StackPanel Orientation="Horizontal" Margin="0,4,0,0"><TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Caption}"/><TextBlock Text="{Binding Updated}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0"/></StackPanel>
+                          <TextBlock Text="{Binding AccountWarning}" Style="{StaticResource Text.Caption}"
+                                     Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                     Visibility="{Binding AccountWarning, Converter={StaticResource NullToVisibility}}" />
                           <Grid Margin="0,14,0,0" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Border Background="{DynamicResource Surface.Raised}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,10" Margin="0,0,8,0">
@@ -380,6 +383,8 @@
                   <Border Background="{DynamicResource Surface.Raised}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel><Button DockPanel.Dock="Right" Content="{loc:Str Subs.CancelRefresh}" Style="{StaticResource Button.Secondary}" Command="{Binding CancelSubscriptionUpdateCommand}" Visibility="{Binding IsUpdatingSubscriptions, Converter={StaticResource BoolToVisibility}}"/><Button DockPanel.Dock="Right" Content="{loc:Str Ping.Cancel}" Style="{StaticResource Button.Secondary}" Command="{Binding CancelPingCommand}" Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibility}}"/><TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Text="{Binding BusyMessage}" /></DockPanel>
                   </Border>
+                  <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding LastRefreshText}" Margin="0,8,0,0"
+                             Visibility="{Binding LastRefreshText, Converter={StaticResource NullToVisibility}}" />
                   <Border Background="{DynamicResource Surface.Danger}" CornerRadius="{DynamicResource Radius.Input}" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibility}}">
                     <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Text="{Binding ErrorMessage}" />
                   </Border>

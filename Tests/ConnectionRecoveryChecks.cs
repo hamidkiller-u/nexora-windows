@@ -10,15 +10,19 @@ internal static class ConnectionRecoveryChecks
     {
         await CancelPending(check);
         var engine = new Engine();
-        await using var manager = new ConnectionManager(engine, new Proxy(), new Verifier(), new Logger());
+        var guard = new KillSwitch();
+        await using var manager = new ConnectionManager(engine, new Proxy(), new Verifier(), new Logger(), killSwitch: guard);
+        manager.UseTunnelPrograms(new[] { "nexora-test-core.exe" });
         manager.UpdateSettings(AppSettings.Default with { Mode=TunnelMode.SystemProxy, AutoReconnect=true, MaxReconnectAttempts=3 });
         var server = new VpnServer { Id="recovery", Host="example.invalid", Port=443, Name="Recovery", Protocol=VpnProtocol.Trojan, Credential="synthetic" };
         await manager.ConnectAsync(server, default);
+        check(guard.Active && guard.Mode == TunnelMode.SystemProxy, "Proxy connection engages the default kill switch");
         engine.FailNext=1;
         engine.Crash();
         await Until(() => engine.Starts >= 3 && manager.State == ConnectionState.Connected, TimeSpan.FromSeconds(12));
         check(engine.Starts==3 && engine.IsRunning && manager.Snapshot.Server?.Id==server.Id,
             "Automatic reconnection retries after a failed attempt and uses normal startup");
+        check(guard.Active && guard.ReleaseCount == 0, "A failed automatic retry keeps the kill switch engaged");
         engine.Crash();
         await Until(() => manager.State == ConnectionState.Reconnecting, TimeSpan.FromSeconds(2));
         await manager.DisconnectAsync(default);
@@ -28,7 +32,16 @@ internal static class ConnectionRecoveryChecks
         await Task.Delay(2800);
         check(manager.State==ConnectionState.Connected && manager.Snapshot.Server?.Id==other.Id && engine.Starts==starts && engine.Stops==stops,
             "Canceling delayed reconnect never stops or replaces the next user connection");
+        int releasesBeforeSwitch = guard.ReleaseCount;
+        manager.UpdateSettings(AppSettings.Default with { Mode = TunnelMode.Tun, AutoReconnect = false });
+        check(await manager.ReconnectAsync(other) && guard.Active && guard.Mode == TunnelMode.Tun &&
+            guard.ReleaseCount == releasesBeforeSwitch,
+            "Switching from the proxy to the whole-system route retains the kill switch until the new tunnel is ready");
+        engine.Crash();
+        await Until(() => manager.State == ConnectionState.Faulted, TimeSpan.FromSeconds(2));
+        check(guard.Active && manager.IsKillSwitchEngaged, "An unexpected core exit stays blocked when automatic reconnect is disabled");
         await manager.DisconnectAsync(default);
+        check(!guard.Active && !manager.IsKillSwitchEngaged, "An explicit disconnect restores internet after a failed connection");
     }
     internal static async Task CancelPending(Action<bool,string> check)
     {
@@ -73,6 +86,25 @@ internal static class ConnectionRecoveryChecks
         }
         public Task StopAsync(CancellationToken token) { Stops++;IsRunning=false;return Task.CompletedTask; }
         public ValueTask DisposeAsync()=>ValueTask.CompletedTask;
+    }
+    private sealed class KillSwitch : IKillSwitch
+    {
+        public TunnelMode Mode { get; private set; }
+        public bool Active { get; private set; }
+        public int ReleaseCount { get; private set; }
+        public bool HasOrphanedBackup => false;
+        public Task EngageAsync(IReadOnlyList<string> programs, TunnelMode mode, CancellationToken token)
+        {
+            Mode = mode;
+            Active = true;
+            return Task.CompletedTask;
+        }
+        public Task ReleaseAsync(CancellationToken token)
+        {
+            ReleaseCount++;
+            Active = false;
+            return Task.CompletedTask;
+        }
     }
     private sealed class Logger:IAppLogger {public void Log(LogLevel level,string message,Exception? e=null){}}
     private sealed class Proxy:ISystemProxyManager {public bool HasOrphanedBackup=>false;public Task ApplyAsync(int p,IReadOnlyList<string>b,CancellationToken ct)=>Task.CompletedTask;public Task RestoreAsync(CancellationToken ct)=>Task.CompletedTask;}

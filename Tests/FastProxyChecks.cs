@@ -147,7 +147,7 @@ internal static class FastProxyChecks
     }
     private sealed class CountingFirewall : IKillSwitch {
         public int Engaged, Released; public bool HasOrphanedBackup => false;
-        public Task EngageAsync(IReadOnlyList<string> programs, CancellationToken ct) { Engaged++; return Task.CompletedTask; }
+        public Task EngageAsync(IReadOnlyList<string> programs, TunnelMode mode, CancellationToken ct) { Engaged++; return Task.CompletedTask; }
         public Task ReleaseAsync(CancellationToken ct) { Released++; return Task.CompletedTask; }
     }
     private sealed class Engine:IVpnEngine {public bool IsRunning{get;private set;} public event EventHandler<string>? Crashed{add{} remove{}} public Task StartAsync(VpnServer s,VpnOptions o,CancellationToken ct){IsRunning=true;return Task.CompletedTask;}public Task StopAsync(CancellationToken ct){IsRunning=false;return Task.CompletedTask;}public ValueTask DisposeAsync()=>ValueTask.CompletedTask;}

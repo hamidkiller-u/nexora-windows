@@ -41,11 +41,14 @@ internal static class SelectionUiChecks
         var healthChecker=new Health();
         using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http,logger), healthChecker, coordinator,logger,settings,subscriptions);
         var effective = AppSettings.Default with { Mode=TunnelMode.SystemProxy, SplitTunnelEnabled=false };
-        check(effective.ToVpnOptions().EquivalentForConnection((effective with {KillSwitch=!effective.KillSwitch,FakeDns=true,
+        check(effective.ToVpnOptions().EquivalentForConnection((effective with {FakeDns=true,
             SplitTunnelBypassApps=new[]{"inactive.exe"}}).ToVpnOptions()),
             "Disabled TUN features and disabled split-tunnel lists do not create a false reconnect warning in proxy mode");
         check(!(effective with {Mode=TunnelMode.Tun}).ToVpnOptions().EquivalentForConnection((effective with {Mode=TunnelMode.Tun,KillSwitch=!effective.KillSwitch}).ToVpnOptions()),
             "Disabling an active TUN safety option still requires reconnection");
+        check(effective.ToVpnOptions().KillSwitch && !effective.ToVpnOptions()
+                .EquivalentForConnection((effective with { KillSwitch = false }).ToVpnOptions()),
+            "The default kill switch works in proxy mode and changing it requires reconnection");
         check(AppSettings.Default.CloseBehaviour==CloseBehaviour.MinimiseToTray, "Fresh settings close to the tray by default");
         foreach(var layout in Enum.GetValues<ServerListLayout>())
         {
@@ -55,13 +58,16 @@ internal static class SelectionUiChecks
         var a = new VpnServer { Id="select-a",Name="A",Host="192.0.2.1",Port=443,Protocol=VpnProtocol.Trojan,Credential="synthetic" };
         var b = a with { Id="select-b",Name="B" };
         var rows=(List<ServerRowViewModel>)typeof(DashboardViewModel).GetField("_allRows",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(dashboard)!;
-        var pingRow=new ServerRowViewModel(a);rows.Add(pingRow); dashboard.Servers.Add(pingRow);
+        var manual = new SubscriptionSource { Id = "card-manual", Name = "manual", Kind = SubscriptionKind.Manual, Value = "", FromSubscription = dashboard.IsSubscription };
+        coordinator.UpdateAsync(current => current with { Subscriptions = new[] { manual } }).GetAwaiter().GetResult();
+        var pingRow = new ServerRowViewModel(a) { SourceId = manual.Id };
+        rows.Add(pingRow);
+        dashboard.SelectSourceCommand.Execute(manual.Id);
         dashboard.PingOneCommand.ExecuteAsync(pingRow).GetAwaiter().GetResult();
         check(healthChecker.Calls==1 && pingRow.LatencyText.StartsWith("42 ") && engine.Started==0,"Single ping command displays latency using only the health checker");
         dashboard.RefreshServersCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         check(healthChecker.Calls==2 && pingRow.LatencyMilliseconds==42 && engine.Started==0,"Bulk ping checks saved configurations without fetching subscriptions or starting a VPN");
-        var source=new SubscriptionSource {Id="card-sub",Name="subscription",Kind=SubscriptionKind.Url,Value="https://example.invalid/sub",Info=new(){AccountName="demo-account",RemainingBytes=1024*1024*1024,ExpiresUtc=DateTimeOffset.UtcNow.AddDays(83)}};
-        var manual=new SubscriptionSource {Id="card-manual",Name="manual",Kind=SubscriptionKind.Manual,Value=""};
+        var source=new SubscriptionSource {Id="card-sub",Name="subscription",Kind=SubscriptionKind.Url,FromSubscription=dashboard.IsSubscription,Value="https://example.invalid/sub",Info=new(){AccountName="demo-account",RemainingBytes=1024*1024*1024,ExpiresUtc=DateTimeOffset.UtcNow.AddDays(83)}};
         coordinator.UpdateAsync(current=>current with {Subscriptions=new[]{source,manual}}).GetAwaiter().GetResult();
         var summary=new ServerRowViewModel(a with {Id="summary",Name="🧍🏻: demo-account | ⏳: 83 𝐃𝐀𝐘 | 🔋: 41.11 GB"}){SourceId=source.Id};
         var subRow=new ServerRowViewModel(a with {Id="actual-sub",Name="Germany1"}){SourceId=source.Id};
@@ -73,15 +79,15 @@ internal static class SelectionUiChecks
         var notice = new ServerRowViewModel(a with { Id="disabled", Name="سرویس شما غیرفعال شده است، به پشتیبانی پیام دهید." }) {SourceId=source.Id};
         rows.Add(notice);
         dashboard.SelectSourceCommand.Execute(source.Id);
-        check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Tag==Nexora.App.Localization.Strings.Format("Subs.SubscriptionTag",1) && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card shows a numbered tag while retaining only real configs in the server list");
+        check(dashboard.SubscriptionCards.Count==1 && dashboard.SubscriptionCards[0].Tag == "demo-account" && dashboard.Servers.Any(r=>r.Server.Id==subRow.Server.Id) && !dashboard.Servers.Contains(summary),"Subscription card uses the provider title when the source has a generated name");
         check(dashboard.Servers.Contains(notice) && !notice.IsLocation, "Disabled-service configuration stays visible without being treated as a usable location");
         check(dashboard.SourceFilters.Single(f => f.SourceId == source.Id).Count == 1,
             "Subscription chips count usable configs and exclude account counters and service notices");
         dashboard.SelectSourceCommand.Execute(manual.Id);
         check(!dashboard.HasSubscriptionCards,"Manual configuration groups hide the subscription card");
         var tray = dashboard.TrayState();
-        check(tray.Groups.Any(g => g.Name == Nexora.App.Localization.Strings.Format("Subs.SubscriptionTag", 1) && g.Servers.Any(s => s.Id == subRow.Server.Id)) &&
-            tray.Groups.Any(g => g.Name == Nexora.App.Localization.Strings.Format("Subs.GroupTag", 1)) && tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == a.Id),
+        check(tray.Groups.Any(g => g.Name == "demo-account" && g.Servers.Any(s => s.Id == subRow.Server.Id)) &&
+            tray.Groups.Any(g => g.Name == manual.Name) && tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == a.Id),
             "Tray includes every subscription and personal configs regardless of the visible source filter");
         check(!tray.Groups.SelectMany(g => g.Servers).Any(s => s.Id == notice.Server.Id || s.Id == summary.Server.Id),
             "Tray excludes subscription metadata and service notices from connectable servers");
@@ -94,10 +100,10 @@ internal static class SelectionUiChecks
             presence.ModeRequested += (_, mode) => requestedMode = mode;
             typeof(TrayPresence).GetMethod("Populate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(presence, null);
             var menu = (System.Windows.Forms.ToolStripMenuItem)typeof(TrayPresence).GetField("_serversItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(presence)!;
-            var group = menu.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == Nexora.App.Localization.Strings.Format("Subs.GroupTag", 1));
+            var group = menu.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == manual.Name);
             var pages = group.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
             var last = pages[2].DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Last();
-            check(last.Text.StartsWith(Nexora.App.Localization.Strings.Format("Tray.ConfigTag", 65)) &&
+            check(last.Text.StartsWith(Nexora.App.Localization.Strings.Format("Tray.ConfigTag", 66)) &&
                 !last.ToolTipText.Contains("Server 65"), "Tray entries show a numbered tag and keep the provider name out of the tooltip");
             last.PerformClick();
             check(pages.Length == 3 && requestedServer == "tray-page-65", "Tray pages preserve access to configurations beyond the first thirty");
@@ -109,6 +115,8 @@ internal static class SelectionUiChecks
         }
         SynchronizationContext.SetSynchronizationContext(previousContext);
         dashboard.SelectSourceCommand.Execute(null);
+        check(dashboard.Servers.Count == 0 && !dashboard.HasSubscriptionCards,
+            "All hides both the subscription cards and configuration rows");
         settings.TranslateServerNames=true;
         settings.ConfirmPresentationChange = _ => false;
         var originalTranslation = settings.TranslateServerNames;

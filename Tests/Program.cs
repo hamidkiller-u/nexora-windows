@@ -25,6 +25,7 @@ static class Program
     {
         if (args.Length == 2 && args[0] == "--usage-design-check") { ProductVisualChecks.CheckUsageDesign(args[1]); return; }
         if (args.Length == 2 && args[0] == "--parallel-ping-integration-check") { Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1])); ParallelPingIntegrationChecks.Run(Check).GetAwaiter().GetResult(); return; }
+        if (args.Length == 2 && args[0] == "--proxy-kill-switch-live-check") { Directory.CreateDirectory(args[1]); Environment.SetEnvironmentVariable("NEXORA_DATA_DIR", Path.GetFullPath(args[1])); WireGuardTrafficChecks.RunProxyGuard(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--wireguard-tun-check") { Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));WireGuardTrafficChecks.Run(Check,true).GetAwaiter().GetResult();return; }
         if (args.Length == 2 && args[0] == "--wireguard-traffic-check") { Directory.CreateDirectory(args[1]);Environment.SetEnvironmentVariable("NEXORA_DATA_DIR",Path.GetFullPath(args[1]));WireGuardTrafficChecks.Run(Check).GetAwaiter().GetResult();return; }
         if (args.Length == 2 && args[0] == "--openvpn-workflow-check") { ProductVisualChecks.CheckOpenVpnWorkflow(args[1]); return; }
@@ -32,6 +33,7 @@ static class Program
         if (args.Length == 2 && args[0] == "--openvpn-connection-check") { OpenVpnConnectionChecks.Run(args[1]).GetAwaiter().GetResult(); return; }
         if (args.Length == 3 && args[0] == "--private-language-check") { PrivateLanguageChecks.Run(args[1], args[2]).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--presentation-file-check") { ProductVisualChecks.CheckPresentationFiles(args[1]); return; }
+        if (args.Length == 1 && args[0] == "--connection-recovery-check") { ConnectionRecoveryChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 1 && args[0] == "--traffic-recovery-check") { TrafficRecoveryChecks.Run(Check).GetAwaiter().GetResult(); return; }
         if (args.Length == 2 && args[0] == "--automatic-update-check") { ProductVisualChecks.CheckAutomaticUpdates(args[1]); return; }
         if (args.Length == 5 && args[0] == "--live-update-download") { UpdateTransferChecks.Live(args[1],long.Parse(args[2]),args[3],args[4]).GetAwaiter().GetResult();return; }
@@ -269,7 +271,7 @@ static class Program
         Check(connection.State == ConnectionState.Connected && engine.Mode == TunnelMode.SystemProxy, "Proxy selection reaches the engine as proxy mode");
         for (int i = 0; i < 40 && verifier.Port == 0; i++) await Task.Delay(10).ConfigureAwait(false);
         Check(proxy.Applied == settings.HttpPort && verifier.Port == settings.HttpPort, "Background proxy verification uses the local HTTP proxy");
-        Check(dns.Applied == 0 && firewall.Engaged == 0, "Proxy connection leaves system DNS and the TUN firewall inactive");
+        Check(dns.Applied == 0 && firewall.Engaged == 1, "Proxy connection engages the kill switch while leaving system DNS intact");
         await connection.DisconnectAsync(default);
         Check(!engine.IsRunning && proxy.Restored > 0, "Disconnect stops the core and restores proxy settings");
 
@@ -406,7 +408,7 @@ static class Program
     {
         public int Engaged;
         public bool HasOrphanedBackup => false;
-        public Task EngageAsync(IReadOnlyList<string> programs, CancellationToken ct) { Engaged++; return Task.CompletedTask; }
+        public Task EngageAsync(IReadOnlyList<string> programs, TunnelMode mode, CancellationToken ct) { Engaged++; return Task.CompletedTask; }
         public Task ReleaseAsync(CancellationToken ct) => Task.CompletedTask;
     }
     sealed class Verifier : IConnectivityVerifier

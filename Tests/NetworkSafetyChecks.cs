@@ -17,24 +17,20 @@ internal static class NetworkSafetyChecks
             if (fail && command.Contains("firewallpolicy")) throw new IOException("Synthetic access denied");
             return "Ok";
         }
-        using (var firewall = new WindowsKillSwitch(logger) { ExecuteCommand=Execute, TunnelInterfaces=()=>new[]{"Synthetic Nexora"}, ExecutePowerShell=(c,t)=> {commands.Add(c);return Task.CompletedTask;} }) {
-            bool failed=false;
-            try { await firewall.EngageAsync(new[] {Environment.ProcessPath!},default); } catch(IOException) {failed=true;}
-            check(failed && firewall.HasOrphanedBackup,"Kill switch propagates a failed apply and retains the original policy backup");
-            commands.Clear(); failed=false;
-            try { await firewall.ReleaseAsync(default); } catch(IOException) {failed=true;}
-            check(failed && firewall.HasOrphanedBackup,"Failed firewall restoration retains its backup for a later retry");
-            fail=false;
+        using (var firewall = new WindowsKillSwitch(logger) { ExecuteCommand = Execute }) {
+            var policies = new[] { "domainprofile", "privateprofile", "publicprofile" };
+            await File.WriteAllTextAsync(AppPaths.FirewallBackupFile, JsonSerializer.Serialize(
+                policies.Select(policy => new FirewallBackupEntry(policy, "blockinboundalways", "allowoutbound"))));
+            bool failed = false;
+            try { await firewall.ReleaseAsync(default); } catch (IOException) { failed = true; }
+            check(failed && firewall.HasOrphanedBackup,"Failed legacy firewall restoration retains its backup for a later retry");
+            fail = false;
             await firewall.ReleaseAsync(default);
-            check(!firewall.HasOrphanedBackup && commands.Any(c=>c.Contains("blockinboundalways,allowoutbound")),"Firewall retry preserves the original block-all inbound policy instead of weakening it");
-            commands.Clear();
-            await firewall.EngageAsync(new[] {Environment.ProcessPath!},default);
-            check(commands.Any(c=>c.Contains("New-NetFirewallRule") && c.Contains("-InterfaceAlias 'Synthetic Nexora'") && !c.Contains("-Program")),
-                "Kill switch allows application packets only on the named VPN interface before blocking physical egress");
-            await firewall.ReleaseAsync(default);
-            check(commands.Any(c=>c.Contains("delete rule name=\"nexora-killswitch-interface\"")),
-                "Disconnect removes the VPN-interface exception as well as core exceptions");
-            check(commands.Any(c=>c.Contains("add rule name=\"nexora-killswitch-tunnel\"")) && commands.Any(c=>c.Contains("delete rule name=\"nexora-killswitch-tunnel\"")),"Every tunnel executable uses a rule name that cleanup actually removes");
+            check(!firewall.HasOrphanedBackup && commands.Any(c => c.Contains("blockinboundalways,allowoutbound")),
+                "Legacy firewall recovery preserves the original block-all inbound policy");
+            check(commands.Any(c => c.Contains("delete rule name=\"nexora-killswitch-interface\"")) &&
+                commands.Any(c => c.Contains("delete rule name=\"nexora-killswitch-tunnel\"")),
+                "Recovery removes the legacy interface and core exceptions");
             await File.WriteAllTextAsync(AppPaths.FirewallBackupFile,"not json"); commands.Clear(); failed=false;
             try { await firewall.ReleaseAsync(default); } catch(IOException) {failed=true;}
             check(failed && firewall.HasOrphanedBackup && commands.Count==0,"Corrupt firewall backups cannot silently replace the user's policy with defaults");

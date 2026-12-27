@@ -364,8 +364,13 @@ public partial class App : Application
 		});
 		services.AddHttpClient<SubscriptionServerProvider>((HttpClient client) =>
 		{
-			client.Timeout = TimeSpan.FromSeconds(30L);
-		}).ConfigurePrimaryHttpMessageHandler(sp => new SubscriptionHttpHandler(() => sp.GetRequiredService<SettingsCoordinator>().Current.HttpPort));
+			client.Timeout = TimeSpan.FromSeconds(42);
+		}).ConfigurePrimaryHttpMessageHandler(sp => new SubscriptionHttpHandler(() =>
+        {
+            var connection = sp.GetRequiredService<ConnectionManager>();
+            return connection.State == ConnectionState.Connected && connection.ActiveOptions is { Mode: TunnelMode.SystemProxy } options
+                ? options.HttpPort : null;
+        }, (HttpPingHealthChecker)sp.GetRequiredService<IHealthChecker>()));
 		services.AddSingleton<ISettingsStore, JsonSettingsStore>();
 		services.AddSingleton<SettingsCoordinator>();
 		services.AddSingleton<ISecureStorage, DpapiSecureStorage>();
@@ -378,7 +383,8 @@ public partial class App : Application
 		services.AddSingleton<ITrafficMeter, CoreTrafficMeter>();
 		services.AddSingleton<IAppTrafficMeter, ClashAppTrafficMeter>();
 		services.AddSingleton<IDnsManager, WindowsDnsManager>();
-		services.AddSingleton<IKillSwitch, WindowsKillSwitch>();
+		services.AddSingleton<IKillSwitch>(sp => new WindowsKillSwitch(sp.GetRequiredService<IAppLogger>(),
+            () => ((SingBoxEngine)sp.GetRequiredService<IVpnEngine>()).ActiveTunAdapterId));
 		services.AddSingleton<WindowsStartupRegistration>();
 		AdRules.OverridePath = Path.Combine(AppPaths.DataDirectory, "filter.rules");
 		services.AddSingleton<ConnectionManager>();

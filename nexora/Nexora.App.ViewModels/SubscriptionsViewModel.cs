@@ -210,6 +210,9 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 				Kind = kind,
                 Info = x.Value == text && x.Kind == kind ? x.Info : null,
                 LastUpdatedUtc = x.Value == text && x.Kind == kind ? x.LastUpdatedUtc : null,
+                AccountStatus = x.Value == text && x.Kind == kind ? x.AccountStatus : Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown,
+                WeakPingSinceUtc = x.Value == text && x.Kind == kind ? x.WeakPingSinceUtc : null,
+                WeakPingPrompted = x.Value == text && x.Kind == kind && x.WeakPingPrompted,
                 ServerCount = x.Value == text && x.Kind == kind ? x.ServerCount : kind == SubscriptionKind.Manual ? ConfigTextExtractor.Extract(text).Links.Count : 0
 			}));
 			appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list) };
@@ -291,24 +294,32 @@ public sealed class SubscriptionsViewModel(SettingsCoordinator settings, IAppLog
 		if (notify) SourcesChanged?.Invoke(this, EventArgs.Empty);
 	}
 
-	public async Task RecordCountsAsync(IReadOnlyDictionary<string, int> countsBySourceId, IReadOnlyDictionary<string, Nexora.Core.Models.SubscriptionInfo>? info = null)
-	{
-		ArgumentNullException.ThrowIfNull(countsBySourceId, "countsBySourceId");
-		foreach (SubscriptionSource source in (await _settingsCoordinator.UpdateAsync((AppSettings current) =>
-		{
-			AppSettings appSettings = current with { };
-			List<SubscriptionSource> list = new List<SubscriptionSource>();
-			list.AddRange(current.Subscriptions.Select((SubscriptionSource s) => (!countsBySourceId.TryGetValue(s.Id, out var value)) ? s : s with
-			{
-				ServerCount = value,
-				LastUpdatedUtc = DateTimeOffset.UtcNow,
-                Info = info != null && info.TryGetValue(s.Id, out var details) ? details : s.Info
-			}));
-			appSettings = appSettings with { Subscriptions = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list) };
-			return appSettings;
-		}).ConfigureAwait(continueOnCapturedContext: true)).Subscriptions)
-		{
-			Items.FirstOrDefault((SubscriptionRowViewModel i) => i.Id == source.Id)?.Update(source);
-		}
-	}
+    public async Task RecordRefreshAsync(Nexora.Infrastructure.Network.SubscriptionServerProvider provider,
+        IReadOnlySet<string> loadedIds)
+    {
+        if (loadedIds.Count == 0) return;
+        var now = DateTimeOffset.UtcNow;
+        var fetched = provider.Sources.Where(s => loadedIds.Contains(s.Id)).ToDictionary(s => s.Id);
+        var saved = await _settingsCoordinator.UpdateAsync(current =>
+        {
+            var sources = current.Subscriptions.Select(source =>
+            {
+                if (!source.IsEnabled || !fetched.TryGetValue(source.Id, out var original) ||
+                    original.Value != source.Value || original.Kind != source.Kind) return source;
+                var info = provider.LastInfo.GetValueOrDefault(source.Id);
+                if (provider.LastFailures.TryGetValue(source.Id, out var failure))
+                {
+                    if (failure.Account == Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown) return source;
+                    return source with { AccountStatus = failure.Account, Info = info ?? source.Info,
+                        WeakPingSinceUtc = null, WeakPingPrompted = false };
+                }
+                return source with { ServerCount = provider.LastCounts.GetValueOrDefault(source.Id),
+                    LastUpdatedUtc = now, Info = info,
+                    AccountStatus = info?.StatusAt(now) ?? Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown };
+            }).ToArray();
+            return current.Subscriptions.SequenceEqual(sources) ? current : current with { Subscriptions = sources };
+        });
+        foreach (var source in saved.Subscriptions) Items.FirstOrDefault(i => i.Id == source.Id)?.Update(source);
+    }
+
 }

@@ -45,11 +45,14 @@ internal static partial class ProductVisualChecks
         using var dashboard = new DashboardViewModel(manager, new SubscriptionServerProvider(http, logger), health, coordinator, logger,
             settings, new SubscriptionsViewModel(coordinator, logger));
         var all = (List<ServerRowViewModel>)typeof(DashboardViewModel).GetField("_allRows", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dashboard)!;
+        var testGroup = new SubscriptionSource { Id = "ping-fixtures", Name = "Ping fixtures", Kind = SubscriptionKind.Manual, FromSubscription = dashboard.IsSubscription };
+        coordinator.UpdateAsync(current => current with { Subscriptions = new[] { testGroup } }).GetAwaiter().GetResult();
         var rows = Enumerable.Range(1, 40).Select(i => new ServerRowViewModel(new VpnServer {
             Id = "ping-" + i.ToString("00"), Name = "آلمان " + i.ToString("00"), Host = "example.invalid", Port = 443,
-            Protocol = VpnProtocol.VLess, Credential = "synthetic", CountryCode = "de" })).ToArray();
-        all.AddRange(rows.Reverse());
-        foreach (var row in rows) dashboard.Servers.Add(row);
+            Protocol = VpnProtocol.VLess, Credential = "synthetic", CountryCode = "de" }) { SourceId = testGroup.Id }).ToArray();
+        all.AddRange(rows);
+        dashboard.SelectSourceCommand.Execute(testGroup.Id);
+        int slots = HttpPingHealthChecker.MaxConcurrency;
         AppTheme.Apply("ocean", null);
         var window = new MainWindow { DataContext = dashboard, FlowDirection = language == AppLanguage.Persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Width = 1280, Height = 800,
             Title = live ? "Nexora 0.9.10 — UI test" : "Nexora" };
@@ -69,21 +72,21 @@ internal static partial class ProductVisualChecks
         SelectRows(20);
         Assert(list.SelectedItems.Count == 20 && dashboard.PingButtonText.Contains("20"), "Selection shows the exact ping scope");
         var firstRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
-        Assert(health.Starts.SequenceEqual(rows.Take(16).Select(r => r.Server.Id)) && rows.Count(r => r.IsPinging) == 20 &&
+        Assert(health.Starts.SequenceEqual(rows.Take(slots).Select(r => r.Server.Id)) && rows.Count(r => r.IsPinging) == 20 &&
             rows.Take(20).All(r=>r.LatencyText==Strings.Get("Servers.Pinging")),
-            "Sixteen probes start together and every selected row immediately shows testing");
+            "The available workers start together and every selected row immediately shows testing");
         health.Complete(42, rows[1].Server.Id);
-        PumpUntil(() => health.Starts.Count == 17);
+        PumpUntil(() => health.Starts.Count == slots + 1);
         Assert(rows[1].LatencyMilliseconds == 42 && !rows[1].IsPinging && rows[0].IsPinging && !firstRun.IsCompleted &&
             dashboard.ServerView.Cast<ServerRowViewModel>().First() == rows[1],
             "A fast second response is ranked immediately while the first server is still stalled");
         health.Complete(420, rows[0].Server.Id);
-        PumpUntil(() => health.Starts.Count == 18);
-        Assert(health.MaximumActive == 16, "Completed probes refill available slots without exceeding sixteen active probes");
+        PumpUntil(() => health.Starts.Count == slots + 2);
+        Assert(health.MaximumActive == slots, "Completed probes refill available slots within the worker limit");
         Draw(root, 1280, 800, Path.Combine(directory, "ping-progress.png"));
         dashboard.CancelPingCommand.Execute(null);
         PumpUntil(() => firstRun.IsCompleted);
-        Assert(!dashboard.IsRefreshing && !dashboard.IsBusy && rows.All(r => !r.IsPinging) && health.Starts.Count == 18,
+        Assert(!dashboard.IsRefreshing && !dashboard.IsBusy && rows.All(r => !r.IsPinging) && health.Starts.Count == slots + 2,
             "Cancel stops all active probes and prevents queued servers from starting");
         Assert(rows[0].LatencyMilliseconds == 420 && rows[1].LatencyMilliseconds == 42 && !rows[2].HasBeenTested,
             "Cancel preserves completed results and leaves untested rows untested");
@@ -92,9 +95,11 @@ internal static partial class ProductVisualChecks
         var expected = dashboard.ServerView.Cast<ServerRowViewModel>().Take(15).Select(r => r.Server.Id).ToArray();
         int before = health.Starts.Count;
         var secondRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
-        Assert(health.Starts.Skip(before).SequenceEqual(expected), "The selected fifteen all start together in captured visible order");
+        Assert(health.Starts.Skip(before).SequenceEqual(expected.Take(slots)), "The first workers start in captured visible order");
         for (int i = 0; i < 15; i++)
         {
+            int index = i;
+            PumpUntil(() => health.Starts.Skip(before).Contains(expected[index]));
             health.Complete(100 + i, expected[i]);
             int ms = 100 + i;
             PumpUntil(() => rows.Single(r => r.Server.Id == expected[i]).LatencyMilliseconds == ms);
@@ -161,7 +166,7 @@ internal static partial class ProductVisualChecks
         var resilient = dashboard.ServerView.Cast<ServerRowViewModel>().Take(3).ToArray();
         before = health.Starts.Count;
         var thirdRun = dashboard.RefreshServersCommand.ExecuteAsync(null);
-        Assert(health.Starts.Count == before + 3, "Independent failure tests start in parallel");
+        Assert(health.Starts.Count == before + Math.Min(3, slots), "Independent failure tests start in parallel");
         health.Fail(new IOException("Synthetic probe failure"));
         PumpUntil(() => !resilient[0].IsPinging);
         Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Last() == resilient[0],
@@ -200,8 +205,8 @@ internal static partial class ProductVisualChecks
         dashboard.SelectSourceCommand.Execute(source.Id);
         list.UnselectAll(); dashboard.SetPingSelection(Array.Empty<ServerRowViewModel>());
         var subscriptionRows = dashboard.ServerView.Cast<ServerRowViewModel>().ToArray();
-        Assert(subscriptionRows.Length == 3 && dashboard.SubscriptionCards.Single().Tag == Strings.Format("Subs.SubscriptionTag", 1),
-            "A refreshed subscription shows a numbered tag on its usage card");
+        Assert(subscriptionRows.Length == 3 && dashboard.SubscriptionCards.Single().Tag == source.Name,
+            "A refreshed subscription shows its saved name on the usage card");
         before = health.Starts.Count;
         var protectedPing = dashboard.RefreshServersCommand.ExecuteAsync(null);
         var queuedUpdate = dashboard.UpdateOneSubscriptionCommand.ExecuteAsync(source.Id);
@@ -248,16 +253,40 @@ internal static partial class ProductVisualChecks
         PumpUntil(() => failedPing.IsCompleted && failedUpdate.IsCompleted);
         failedPing.GetAwaiter().GetResult(); failedUpdate.GetAwaiter().GetResult();
         Assert(dashboard.ServerView.Cast<ServerRowViewModel>().Count() == 3 && !dashboard.IsBusy &&
-            dashboard.SubscriptionCards.Single().Tag == Strings.Format("Subs.SubscriptionTag", 1) && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
+            dashboard.SubscriptionCards.Single().Tag == source.Name && coordinator.Current.Subscriptions.Single().Name == "Local group" &&
             coordinator.Current.Subscriptions.Single().LastUpdatedUtc == lastSuccessfulRefresh,
             "Failed queued refresh retains saved servers, the visible tag and the saved group name");
-        Assert(dashboard.ErrorMessage != null && dashboard.ErrorMessage.Contains(Strings.Format("Subs.SubscriptionTag", 1)) && !dashboard.ErrorMessage.Contains("Local group"),
-            "Subscription failure names the subscription that was not updated");
+        Assert(dashboard.ErrorMessage != null && dashboard.ErrorMessage.Contains("Local group") && dashboard.ErrorMessage.Contains("503"),
+            "Subscription failure names the subscription and gives the provider HTTP status");
         var now = DateTimeOffset.UtcNow;
         Assert(UpdateTime.Format(now.AddHours(-2), now).Contains("2") && UpdateTime.Format(now.AddDays(-2), now).Contains("2") &&
             !UpdateTime.Format(now.AddDays(-2), now).Contains(now.ToLocalTime().ToString("HH:mm:ss")),
             "Subscription timestamp includes hours and elapsed minutes, hours or days, without seconds");
         Draw(root, 1280, 800, Path.Combine(directory, "subscription-after-ping.png"));
+        subscriptionHttp.Fail = false;
+        var fresh = source with { Id = "fresh", Value = "https://example.invalid/fresh",
+            LastUpdatedUtc = DateTimeOffset.UtcNow.AddHours(-2) };
+        var expired = source with { Id = "expired", Value = "https://example.invalid/expired",
+            AccountStatus = SubscriptionAccountStatus.Expired };
+        var retryAfter = (Dictionary<string, DateTimeOffset>)typeof(DashboardViewModel).GetField("_subscriptionRetryAfter",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dashboard)!;
+        retryAfter[source.Id] = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var stale = coordinator.Current.Subscriptions.Single() with { LastUpdatedUtc = DateTimeOffset.UtcNow.AddHours(-7) };
+        var schedule = coordinator.UpdateAsync(current => current with { Subscriptions = new[] { stale, fresh, expired },
+            AutoUpdateIntervalHours = 6, AutoUpdateSubscriptions = true });
+        PumpUntil(() => schedule.IsCompleted); schedule.GetAwaiter().GetResult();
+        int requests = subscriptionHttp.Requests;
+        var scheduled = (Task)typeof(DashboardViewModel).GetMethod("AutoUpdateAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(dashboard, null)!;
+        PumpUntil(() => scheduled.IsCompleted); scheduled.GetAwaiter().GetResult();
+        Assert(subscriptionHttp.Requests == requests + 1 &&
+            coordinator.Current.Subscriptions.Single(s => s.Id == stale.Id).LastUpdatedUtc > stale.LastUpdatedUtc &&
+            coordinator.Current.Subscriptions.Single(s => s.Id == fresh.Id).LastUpdatedUtc == fresh.LastUpdatedUtc &&
+            coordinator.Current.Subscriptions.Single(s => s.Id == expired.Id).LastUpdatedUtc == null,
+            "The schedule refreshes only subscriptions past their individual interval and skips inactive accounts");
+        dashboard.SelectSourceCommand.Execute(null);
+        Assert(dashboard.Servers.Count == 0 && !dashboard.HasSubscriptionCards, "All hides subscription cards and configuration rows");
+        dashboard.SelectSourceCommand.Execute(source.Id);
         var connectedRow = dashboard.ServerView.Cast<ServerRowViewModel>().First();
         connectedRow.ApplyHealth(new ServerHealth { ServerId = connectedRow.Server.Id, Status = ServerHealthStatus.Offline });
         var adoptLatency = typeof(DashboardViewModel).GetMethod("AdoptConnectedLatency", BindingFlags.Instance | BindingFlags.NonPublic)!;

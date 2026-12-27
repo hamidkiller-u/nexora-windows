@@ -175,10 +175,21 @@ public sealed class ServerRowViewModel : ObservableObject
 
 	public bool HasBeenTested { get; private set; }
     private string? _probeKind;
+    private string? _failureReason;
 
     public bool TrafficVerified { get; private set; }
-    public string LatencyTip => _probeKind == null ? LatencyText
-        : Strings.Format("Ping.EndpointOnly", _probeKind);
+    public string LatencyTip => _probeKind != null ? Strings.Format("Ping.EndpointOnly", _probeKind)
+        : IsPinging || IsReachable ? LatencyText
+        : _failureReason switch
+        {
+            "ConnectionTimeout" => Strings.Get("Error.Timeout"),
+            "DnsResolutionFailed" => Strings.Get("Error.Dns"),
+            "TlsHandshakeFailed" => Strings.Get("Error.Tls"),
+            "InvalidConfiguration" => Strings.Get("Error.BadConfig"),
+            "LocalPortUnavailable" => Strings.Get("Error.PortBusy"),
+            "NoVerifiedHttpResponse" => Strings.Get("Error.TrafficVerification"),
+            _ => LatencyText
+        };
 	public string LatencyText
 	{
 		get
@@ -346,6 +357,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		HasBeenTested = true;
         TrafficVerified = health.TrafficVerified;
         _probeKind = health.ProbeKind;
+        _failureReason = health.FailureReason;
 		TimeSpan? latency = health.Latency;
 		LatencyMilliseconds = ((!latency.HasValue) ? ((int?)null) : new int?((int)latency.GetValueOrDefault().TotalMilliseconds));
 		IsReachable = health.Status != ServerHealthStatus.Offline;
@@ -379,6 +391,7 @@ public sealed class ServerRowViewModel : ObservableObject
 		HasBeenTested = false;
         TrafficVerified = false;
         _probeKind = null;
+        _failureReason = null;
 		LatencyMilliseconds = null;
 		SignalBars = 0;
 		IsReachable = true;

@@ -28,6 +28,8 @@ public sealed record VpnOptions
 
 	public bool FakeDns { get; init; }
 
+    public bool TrackApplicationTraffic { get; init; } = true;
+
 	public DomainStrategy DirectDomainStrategy { get; init; }
 
 	public IReadOnlyList<string> ProxyBypass { get; init; } = new _003C_003Ez__ReadOnlyArray<string>(new string[6] { "localhost", "127.*", "10.*", "172.16.*", "192.168.*", "<local>" });
@@ -73,7 +75,6 @@ public sealed record VpnOptions
         VpnOptions Effective(VpnOptions value) => value with
         {
             // Disabled features do not affect a live connection.
-            KillSwitch = value.Mode == TunnelMode.Tun && value.KillSwitch,
             FakeDns = value.Mode == TunnelMode.Tun && value.FakeDns,
             ProxyBypass = value.ProxyBypass.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             SplitTunnelBypassApps = value.SplitTunnelBypassApps.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),

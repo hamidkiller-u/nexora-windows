@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -8,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexora.Core.Abstractions;
 using Nexora.Core.Configuration;
-using Nexora.Core.Errors;
 using Nexora.Core.Models;
 using Nexora.Core.Parsing;
 
@@ -35,78 +35,136 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 
     public SubscriptionServerProvider ForSources(IReadOnlyList<SubscriptionSource> sources) => new(_httpClient, _logger) { Sources = sources };
 
-    public IReadOnlyDictionary<string, string> LastFailures { get; private set; } = new Dictionary<string, string>();
-    public Dictionary<string, SubscriptionInfo> LastInfo { get; } = new(StringComparer.Ordinal);
+    public enum FailureReason { InvalidAddress, Network, Timeout, Http, WebPage, Empty, Unreadable }
+    public sealed record RefreshFailure(FailureReason Reason, int? HttpStatus = null,
+        SubscriptionAccountStatus Account = SubscriptionAccountStatus.ActiveOrUnknown);
+    private sealed class RefreshException(RefreshFailure failure) : Exception(failure.Reason.ToString())
+    {
+        public RefreshFailure Failure { get; } = failure;
+    }
+
+    public IReadOnlyDictionary<string, RefreshFailure> LastFailures { get; private set; } =
+        new Dictionary<string, RefreshFailure>();
+    public ConcurrentDictionary<string, SubscriptionInfo> LastInfo { get; } = new(StringComparer.Ordinal);
 
     public async Task<IReadOnlyList<VpnServer>> GetServersAsync(CancellationToken cancellationToken)
     {
         LastInfo.Clear();
         var enabled = Sources.Where(s => s.IsEnabled).ToList();
-        if (enabled.Count == 0) { LastFailures = new Dictionary<string, string>(); return Adopt(Array.Empty<VpnServer>()); }
+        if (enabled.Count == 0) { LastFailures = new Dictionary<string, RefreshFailure>(); return Adopt(Array.Empty<VpnServer>()); }
         var cached = await LoadCacheAsync(cancellationToken).ConfigureAwait(false) ?? Array.Empty<VpnServer>();
-        var all = new List<VpnServer>();
-        var refreshed = new List<SubscriptionSource>();
-        var failures = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var source in enabled)
+        var results = new IReadOnlyList<VpnServer>[enabled.Count];
+        var refreshed = new ConcurrentBag<SubscriptionSource>();
+        var failures = new ConcurrentDictionary<string, RefreshFailure>(StringComparer.Ordinal);
+        await Parallel.ForEachAsync(Enumerable.Range(0, enabled.Count), new ParallelOptions
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            MaxDegreeOfParallelism = 4,
+            CancellationToken = cancellationToken
+        }, async (index, token) =>
+        {
+            var source = enabled[index];
             try
             {
                 var servers = source.Kind == SubscriptionKind.Url
-                    ? await FetchUrlAsync(source, cancellationToken).ConfigureAwait(false) : ParseManual(source);
-                if (servers.Count == 0) throw new VpnException(VpnErrorCode.ServerListEmpty, "The source returned no usable configurations.");
-                all.AddRange(servers.Select(server => server with { Id = Qualify(server.Id, source.Id), Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }));
+                    ? await FetchUrlAsync(source, cached, token).ConfigureAwait(false) : ParseManual(source);
+                if (servers.Count == 0) throw new RefreshException(new(FailureReason.Empty));
+                results[index] = servers.Select(server => server with { Id = Qualify(server.Id, source.Id),
+                    Source = source.Kind == SubscriptionKind.Url ? ServerSource.Subscription : ServerSource.Manual }).ToArray();
                 refreshed.Add(source);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception exception)
             {
-                failures[source.Id] = exception is VpnException vpn ? vpn.Error.Code.ToString() : exception.GetType().Name;
-                all.AddRange(BelongingTo(cached, new[] { source }));
-                _logger.Log(LogLevel.Warning, "A subscription could not refresh; retaining its saved configurations.", exception);
+                var failure = exception switch
+                {
+                    RefreshException refresh => refresh.Failure,
+                    OperationCanceledException => new(FailureReason.Timeout),
+                    HttpRequestException => new(FailureReason.Network),
+                    _ => new(FailureReason.Unreadable)
+                };
+                failures[source.Id] = failure;
+                results[index] = BelongingTo(cached, new[] { source });
+                _logger.Log(LogLevel.Warning, "A subscription could not refresh; retaining its saved configurations. " +
+                    failure.Reason + (failure.HttpStatus is { } status ? $" (HTTP {status})" : string.Empty));
             }
-        }
+        }).ConfigureAwait(false);
         LastFailures = failures;
-        var result = all.DistinctBy(s => s.Id, StringComparer.Ordinal).ToList();
+        var result = results.SelectMany(rows => rows).DistinctBy(s => s.Id, StringComparer.Ordinal).ToList();
         Adopt(result);
-        if (result.Count == 0) throw new VpnException(failures.Count > 0 ? VpnErrorCode.BackendUnavailable : VpnErrorCode.ServerListEmpty, "No servers could be loaded from any source.");
-        await SaveCacheAsync(result, refreshed, cancellationToken).ConfigureAwait(false);
+        if (refreshed.Count > 0) await SaveCacheAsync(result, refreshed.ToArray(), cancellationToken).ConfigureAwait(false);
         _logger.Log(LogLevel.Information, $"Loaded {result.Count} configurations; {failures.Count} source(s) retained their saved data.");
         return result;
     }
 
-	private async Task<IReadOnlyList<VpnServer>> FetchUrlAsync(SubscriptionSource source, CancellationToken cancellationToken)
-	{
-		if (!Uri.TryCreate(source.Value, UriKind.Absolute, out Uri result) || (result.Scheme != Uri.UriSchemeHttp && result.Scheme != Uri.UriSchemeHttps))
-		{
-			throw new VpnException(VpnErrorCode.InvalidConfiguration, "The subscription address is not a valid http or https URL.");
-		}
-		if (result.Scheme == Uri.UriSchemeHttp)
-		{
-			_logger.Log(LogLevel.Warning, "A subscription URL uses plain HTTP, so its contents are not protected in transit.");
-		}
-		using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, result);
-		request.Headers.TryAddWithoutValidation("User-Agent", "nexora");
-		using HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-		if (!response.IsSuccessStatusCode)
-		{
-			throw new VpnException(VpnErrorCode.BackendUnavailable, $"The subscription server answered HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).");
-		}
-		string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-		if (body.TrimStart().StartsWith('<'))
-		{
-			throw new VpnException(VpnErrorCode.InvalidConfiguration, "The subscription answered with a web page instead of configurations (the link may have expired or is behind a login).");
-		}
-        var parsed = ParseText(body);
-        string? header=response.Headers.TryGetValues("Subscription-Userinfo",out var values)?string.Join(";",values):null;
+    private async Task<IReadOnlyList<VpnServer>> FetchUrlAsync(SubscriptionSource source, IReadOnlyList<VpnServer> cached, CancellationToken token)
+    {
+        if (!Uri.TryCreate(source.Value, UriKind.Absolute, out var address) ||
+            address.Scheme is not ("http" or "https"))
+            throw new RefreshException(new(FailureReason.InvalidAddress));
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.UserAgent.ParseAdd("nexora");
+        if (address.Scheme == Uri.UriSchemeHttps)
+        {
+            var routes = BelongingTo(cached, new[] { source }).Where(server =>
+                server.Protocol != VpnProtocol.OpenVPN && !SubscriptionInfoParser.IsSummaryLabel(server.Name) &&
+                ClassifyAccountNotice(server.Name) == SubscriptionAccountStatus.ActiveOrUnknown)
+                .DistinctBy(server => (server.Host, server.Port, server.Protocol)).Take(2).ToArray();
+            if (routes.Length > 0) request.Options.Set(SubscriptionHttpHandler.CachedRoutes, routes);
+        }
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        var metadata = Base64Text.TryDecodeUtf8(body, out var decoded) ? decoded : body;
         string? profileTitle = HeaderValue(response, "Profile-Title") ?? HeaderValue(response, "X-Profile-Title") ??
             HeaderValue(response, "X-Subscription-Name") ?? HeaderValue(response, "X-Subscription-Title");
-        string metadataText=Base64Text.TryDecodeUtf8(body,out var decoded)?decoded:body;
         System.Net.Http.Headers.ContentDispositionHeaderValue.TryParse(HeaderValue(response, "Content-Disposition"), out var disposition);
-        string? fileName = disposition?.FileNameStar ?? disposition?.FileName;
-        LastInfo[source.Id]=SubscriptionInfoParser.Parse(parsed.Select(s=>s.Name).Concat(metadataText.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Where(line=>!line.Contains("://"))),header,profileTitle:profileTitle,fileName:fileName);
-		return parsed;
-	}
+
+        bool webPage = metadata.TrimStart().StartsWith('<');
+        var parsed = response.IsSuccessStatusCode && !webPage ? ParseText(body) : Array.Empty<VpnServer>();
+        var status = parsed.Any(server => !SubscriptionInfoParser.IsSummaryLabel(server.Name) &&
+            ClassifyAccountNotice(server.Name) == SubscriptionAccountStatus.ActiveOrUnknown)
+            ? SubscriptionAccountStatus.ActiveOrUnknown
+            : ClassifyAccountNotice(string.Join("\n", parsed.Select(s => s.Name).Append(metadata)));
+        var info = SubscriptionInfoParser.Parse(parsed.Select(s => s.Name).Concat(
+                metadata.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(line => !line.Contains("://"))),
+            HeaderValue(response, "Subscription-Userinfo"), profileTitle: profileTitle,
+            fileName: disposition?.FileNameStar ?? disposition?.FileName);
+
+        if (status == SubscriptionAccountStatus.ActiveOrUnknown)
+            status = info.StatusAt(DateTimeOffset.UtcNow);
+        if (!response.IsSuccessStatusCode)
+            throw new RefreshException(new(FailureReason.Http, (int)response.StatusCode, status));
+        if (webPage)
+            throw new RefreshException(new(FailureReason.WebPage, Account: status));
+
+        if (parsed.Count == 0 || (status != SubscriptionAccountStatus.ActiveOrUnknown &&
+            parsed.All(s => SubscriptionInfoParser.IsSummaryLabel(s.Name) ||
+                ClassifyAccountNotice(s.Name) != SubscriptionAccountStatus.ActiveOrUnknown)))
+        {
+            if (info.HasDetails && status != SubscriptionAccountStatus.ActiveOrUnknown) LastInfo[source.Id] = info;
+            throw new RefreshException(new(string.IsNullOrWhiteSpace(body) ? FailureReason.Empty : FailureReason.Unreadable, Account: status));
+        }
+
+        LastInfo[source.Id] = info;
+        return parsed;
+    }
+
+    internal static SubscriptionAccountStatus ClassifyAccountNotice(string message)
+    {
+        string normalized = message.ToLowerInvariant().Replace('_', ' ').Replace('-', ' ');
+        if (normalized.Contains("user not found") || normalized.Contains("account not found") ||
+            normalized.Contains("کاربر یافت نشد") ||
+            normalized.Contains("کاربر پیدا نشد"))
+            return SubscriptionAccountStatus.UserMissing;
+        if (normalized.Contains("traffic limit reached") || normalized.Contains("quota exceeded") ||
+            normalized.Contains("traffic exhausted") || normalized.Contains("حجم شما تمام") ||
+            normalized.Contains("حجم اشتراک به پایان"))
+            return SubscriptionAccountStatus.QuotaExhausted;
+        if (normalized.Contains("subscription expired") || normalized.Contains("account expired") ||
+            normalized.Contains("اشتراک منقضی") || normalized.Contains("اعتبار اشتراک به پایان"))
+            return SubscriptionAccountStatus.Expired;
+        return SubscriptionAccountStatus.ActiveOrUnknown;
+    }
 
     private static string? HeaderValue(HttpResponseMessage response, string name)
     {
@@ -148,7 +206,8 @@ public sealed class SubscriptionServerProvider(HttpClient httpClient, IAppLogger
 			});
 			List<VpnServer> list = new List<VpnServer>();
 			list.AddRange(servers);
-			list.AddRange(collection.Where(old => !servers.Any(current => current.Id == old.Id)));
+            var ids = servers.Select(server => server.Id).ToHashSet(StringComparer.Ordinal);
+			list.AddRange(collection.Where(old => !ids.Contains(old.Id)));
 			string contents = JsonSerializer.Serialize((IReadOnlyList<VpnServer>)new _003C_003Ez__ReadOnlyList<VpnServer>(list), (JsonSerializerOptions?)null);
 			string temporary = AppPaths.ServerCacheFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try

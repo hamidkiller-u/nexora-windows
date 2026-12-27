@@ -25,6 +25,16 @@ public sealed record SubscriptionSource
 
     public Nexora.Core.Models.SubscriptionInfo? Info { get; init; }
 
+    public Nexora.Core.Models.SubscriptionAccountStatus AccountStatus { get; init; }
+
+    public DateTimeOffset? WeakPingSinceUtc { get; init; }
+    public bool WeakPingPrompted { get; init; }
+
+    public bool IsInactiveAt(DateTimeOffset now) =>
+        AccountStatus != Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown ||
+        (Info?.StatusAt(now) ?? Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown) !=
+            Nexora.Core.Models.SubscriptionAccountStatus.ActiveOrUnknown;
+
 	[JsonIgnore]
 	public bool LastAttemptFailed { get; init; }
 

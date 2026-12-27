@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net.NetworkInformation;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexora.Core.Abstractions;
+using Nexora.Core.Models;
 
 namespace Nexora.Infrastructure.Network;
 
-public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposable
+public sealed class WindowsKillSwitch(IAppLogger logger, Func<string?>? activeTunnelAdapter = null) : IKillSwitch, IDisposable
 {
 	private readonly IAppLogger _logger = logger ?? throw new ArgumentNullException("logger");
 
@@ -27,61 +26,44 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 	private const string RulePrefix = "nexora-killswitch";
 
     internal Func<string, bool, string>? ExecuteCommand { get; init; }
-    internal Func<string, CancellationToken, Task>? ExecutePowerShell { get; init; }
-    internal Func<IReadOnlyList<string>> TunnelInterfaces { get; init; } = () => NetworkInterface.GetAllNetworkInterfaces()
-        .Where(n => n.OperationalStatus == OperationalStatus.Up &&
-            (n.Name.Equals("Nexora", StringComparison.OrdinalIgnoreCase) ||
-             n.Description.Contains("TAP-Windows", StringComparison.OrdinalIgnoreCase) ||
-             n.Description.Contains("OpenVPN", StringComparison.OrdinalIgnoreCase)))
-        .Select(n => n.Name).ToArray();
+    private WindowsTrafficGuard? _guard;
 
 	private bool _disposed;
 
 	public bool HasOrphanedBackup => File.Exists(AppPaths.FirewallBackupFile);
 
-	public async Task EngageAsync(IReadOnlyList<string> allowedPrograms, CancellationToken cancellationToken)
-	{
-		ArgumentNullException.ThrowIfNull(allowedPrograms, "allowedPrograms");
-		ObjectDisposedException.ThrowIf(_disposed, this);
-		await _gate.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-		try
-		{
-			if (File.Exists(AppPaths.FirewallBackupFile))
-			{
-				_logger.Log(LogLevel.Debug, "The kill switch is already engaged.");
-				return;
-			}
-			List<FirewallBackupEntry> entries = new List<FirewallBackupEntry>();
-			string[] profiles = Profiles;
-			foreach (string profile in profiles)
-			{
-				var (inbound, outbound) = await ReadPolicyAsync(profile, cancellationToken).ConfigureAwait(false);
-				entries.Add(new FirewallBackupEntry(profile, inbound, outbound));
-			}
-			await File.WriteAllTextAsync(AppPaths.FirewallBackupFile, JsonSerializer.Serialize(entries, Format), cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-            // Applications must be allowed onto the VPN interface, while physical
-            // interfaces remain blocked. Allowing only the core executable blocks
-            // the browser and DNS client before their packets can enter the TUN.
-            var aliases = TunnelInterfaces();
-            if (aliases.Count == 0) throw new IOException("No active VPN interface was found for the kill switch.");
-            string quotedAliases = string.Join(",", aliases.Select(a => "'" + a.Replace("'", "''") + "'"));
-            await RunPowerShellAsync("New-NetFirewallRule -DisplayName 'nexora-killswitch-interface' -Direction Outbound -Action Allow -InterfaceAlias " +
-                quotedAliases + " -Profile Any -ErrorAction Stop | Out-Null", cancellationToken).ConfigureAwait(false);
-			foreach (string item in allowedPrograms.Where(File.Exists))
-			{
-				await RunNetshAsync($"advfirewall firewall add rule name=\"{"nexora-killswitch"}-tunnel\" dir=out action=allow program=\"{item}\" enable=yes profile=any", false, cancellationToken).ConfigureAwait(false);
-			}
-			foreach (FirewallBackupEntry item2 in entries)
-			{
-				await RunNetshAsync($"advfirewall set {item2.Profile} firewallpolicy {item2.Inbound},blockoutbound", false, cancellationToken).ConfigureAwait(false);
-			}
-			_logger.Log(LogLevel.Information, $"Kill switch engaged: outbound traffic is refused except for {allowedPrograms.Count} program(s).");
-		}
-		finally
-		{
-			_gate.Release();
-		}
-	}
+    public async Task EngageAsync(IReadOnlyList<string> allowedPrograms, TunnelMode mode, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(allowedPrograms);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (HasOrphanedBackup) throw new IOException("Windows firewall settings from a previous session must be restored first.");
+            Guid? adapterId = null;
+            if (mode == TunnelMode.Tun)
+            {
+                if (!Guid.TryParse(activeTunnelAdapter?.Invoke(), out var id))
+                    throw new IOException("The active Nexora tunnel interface could not be identified.");
+                adapterId = id;
+            }
+
+            var guard = _guard;
+            try
+            {
+                guard ??= new WindowsTrafficGuard(allowedPrograms);
+                guard.AllowInterface(adapterId);
+                _guard = guard;
+            }
+            catch
+            {
+                if (_guard == null) guard?.Dispose();
+                throw;
+            }
+            _logger.Log(LogLevel.Information, $"Kill switch enabled for {mode}.");
+        }
+        finally { _gate.Release(); }
+    }
 
 	public async Task ReleaseAsync(CancellationToken cancellationToken)
 	{
@@ -92,6 +74,8 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
+            _guard?.Dispose();
+            _guard = null;
 			if (!File.Exists(AppPaths.FirewallBackupFile))
 			{
 				return;
@@ -133,16 +117,6 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
 		}
 	}
 
-	private async Task<(string Inbound, string Outbound)> ReadPolicyAsync(string profile, CancellationToken cancellationToken)
-	{
-		string? obj = await RunNetshAsync("advfirewall show " + profile + " firewallpolicy", false, cancellationToken).ConfigureAwait(false) ?? string.Empty;
-		if (!obj.Contains("allowoutbound", StringComparison.OrdinalIgnoreCase) && !obj.Contains("blockoutbound", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("The existing firewall policy could not be identified safely.");
-        string item = obj.Contains("blockinboundalways", StringComparison.OrdinalIgnoreCase) ? "blockinboundalways" : (obj.Contains("allowinbound", StringComparison.OrdinalIgnoreCase) ? "allowinbound" : "blockinbound");
-		string item2 = (obj.Contains("blockoutbound", StringComparison.OrdinalIgnoreCase) ? "blockoutbound" : "allowoutbound");
-		return (Inbound: item, Outbound: item2);
-	}
-
 	private async Task RemoveOwnRulesAsync(CancellationToken cancellationToken)
 	{
 		string[] array = new string[5] { "sing-box", "xray", "nexora", "tunnel", "interface" };
@@ -165,19 +139,12 @@ public sealed class WindowsKillSwitch(IAppLogger logger) : IKillSwitch, IDisposa
         }
     }
 
-    private async Task RunPowerShellAsync(string command, CancellationToken token)
-    {
-        if (ExecutePowerShell != null) { await ExecutePowerShell(command, token).ConfigureAwait(false); return; }
-        string encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("$ErrorActionPreference='Stop'; " + command));
-        await WindowsNetworkCommand.RunAsync("-NoProfile -NonInteractive -EncodedCommand " + encoded, false, token,
-            WindowsNetworkCommand.NativePowerShell).ConfigureAwait(false);
-    }
-
 	public void Dispose()
 	{
 		if (!_disposed)
 		{
 			_disposed = true;
+            _guard?.Dispose();
 			_gate.Dispose();
 		}
 	}

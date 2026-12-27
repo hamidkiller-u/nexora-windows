@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -34,7 +36,8 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 
 	private bool _disposed;
     private string? _activeTunAdapterId;
-    internal string? ActiveTunAdapterId => Volatile.Read(ref _activeTunAdapterId);
+    private (string Host, IPAddress[] Addresses) _lastEndpoint;
+    public string? ActiveTunAdapterId => Volatile.Read(ref _activeTunAdapterId);
 
     private static bool IsNexoraAdapter(NetworkInterface adapter) =>
         string.Equals(adapter.Name, SingBoxConfigBuilder.TunInterfaceName, StringComparison.OrdinalIgnoreCase);
@@ -104,31 +107,29 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 				throw new VpnException(VpnErrorCode.ElevationDenied, "TUN mode needs administrator rights, and this process is not elevated.");
 			}
 			if (options.ExclusiveConnection) await Nexora.Infrastructure.Network.ExclusiveVpnSession.DisconnectOthersAsync(_logger, cancellationToken).ConfigureAwait(false);
-            if (options.Mode == TunnelMode.Tun && server.Protocol != VpnProtocol.OpenVPN)
-            {
+            if (options.Mode == TunnelMode.Tun || server.Protocol == VpnProtocol.WireGuard)
                 options = options with { LoopbackInterface = NetworkInterface.GetAllNetworkInterfaces()
                     .FirstOrDefault(adapter => adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)?.Name ?? string.Empty };
+            if ((options.Mode == TunnelMode.Tun || options.KillSwitch) &&
+                server.Protocol != VpnProtocol.OpenVPN)
+            {
                 // Exclude the remote transport before installing TUN routes. Xray is
                 // another process; relying only on process detection can loop its own
                 // encrypted connection back into the SOCKS bridge.
-                var host = server.Host.Trim('[', ']');
-                using var resolve = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                resolve.CancelAfter(TimeSpan.FromSeconds(8));
-                try
+                var addresses = await ResolveTransportAsync(server.Host.Trim('[', ']'), options.Mode == TunnelMode.Tun, cancellationToken).ConfigureAwait(false);
+                if (addresses.Length > 0)
                 {
-                    var addresses = System.Net.IPAddress.TryParse(host, out var literal) ? new[] { literal }
-                        : await System.Net.Dns.GetHostAddressesAsync(host, resolve.Token).ConfigureAwait(false);
-                    if (addresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
-                    var chosen = addresses.FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork) ?? addresses.First();
-                    options = options with {
-                        TunnelRouteExclusions = options.TunnelRouteExclusions.Concat(addresses.Select(ip => ip +
-                            (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32"))).Distinct().ToArray(),
-                        ResolvedServerAddress = chosen.ToString(),
-                        TransportInterface = InterfaceFor(chosen)
-                    };
+                    var chosen = addresses.FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork) ?? addresses[0];
+                    options = options with { ResolvedServerAddress = chosen.ToString() };
+                    if (options.Mode == TunnelMode.Tun)
+                    {
+                        options = options with {
+                            TunnelRouteExclusions = options.TunnelRouteExclusions.Concat(addresses.Select(ip => ip +
+                                (ip.AddressFamily == AddressFamily.InterNetworkV6 ? "/128" : "/32"))).Distinct().ToArray(),
+                            TransportInterface = InterfaceFor(chosen)
+                        };
+                    }
                 }
-                catch (Exception exception) when (exception is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
-                { throw new VpnException(VpnErrorCode.DnsResolutionFailed, "The VPN server address could not be resolved before creating the tunnel.", exception); }
             }
 			if (server.Protocol == VpnProtocol.OpenVPN)
 			{
@@ -152,10 +153,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
                 var address = options.Mode == TunnelMode.SystemProxy && options.ShareOnLocalNetwork &&
                     (port == options.HttpPort || port == options.SocksPort)
                     ? System.Net.IPAddress.Any : System.Net.IPAddress.Loopback;
-                var probe = new TcpListener(address, port);
-                try { probe.Server.ExclusiveAddressUse = true; probe.Start(); }
-                catch (SocketException e) { throw new VpnException(VpnErrorCode.LocalPortUnavailable, $"Local port {port} is already in use or unavailable.", e); }
-                finally { probe.Stop(); }
+                await WaitForLocalPortAsync(address, port, cancellationToken).ConfigureAwait(false);
             }
 			_stopping = false;
 			_job = new Win32JobObject();
@@ -209,18 +207,72 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
 		}
 	}
 
-    private static string InterfaceFor(System.Net.IPAddress remote)
+    private static async Task WaitForLocalPortAsync(IPAddress address, int port, CancellationToken token)
     {
+        for (int attempt = 0; ; attempt++)
+        {
+            var probe = new TcpListener(address, port);
+            try
+            {
+                probe.Server.ExclusiveAddressUse = true;
+                probe.Start();
+                return;
+            }
+            catch (SocketException error) when (error.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+            {
+                if (attempt >= 5)
+                    throw new VpnException(VpnErrorCode.LocalPortUnavailable, $"Local port {port} is already in use or unavailable.", error);
+            }
+            finally { probe.Stop(); }
+
+            // Immediately after closing another Nexora core, Windows can still
+            // hold its listeners during the proxy-to-tunnel handoff.
+            await Task.Delay(TimeSpan.FromMilliseconds(240), token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<IPAddress[]> ResolveTransportAsync(string host, bool required, CancellationToken token)
+    {
+        if (IPAddress.TryParse(host, out var address)) return new[] { address };
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
         try
         {
-            using var socket = new Socket(remote.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
-            socket.Connect(new System.Net.IPEndPoint(remote, 9));
-            var local = ((System.Net.IPEndPoint)socket.LocalEndPoint!).Address;
-            return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
-                n.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(local)))?.Name ?? string.Empty;
+            var addresses = await Dns.GetHostAddressesAsync(host, limit.Token).ConfigureAwait(false);
+            if (addresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
+            _lastEndpoint = (host, addresses);
+            return addresses;
         }
-        catch (SocketException) { return string.Empty; }
+        catch (Exception exception) when ((exception is SocketException or OperationCanceledException) && !token.IsCancellationRequested)
+        {
+            if (_lastEndpoint.Host == host && _lastEndpoint.Addresses is { Length: > 0 } previous)
+                return previous;
+            if (!required) return Array.Empty<IPAddress>();
+            throw new VpnException(VpnErrorCode.DnsResolutionFailed,
+                "The VPN server address could not be resolved before creating the connection.", exception);
+        }
     }
+
+    private static string InterfaceFor(IPAddress remote)
+    {
+        // Query the route without opening a socket. An active kill switch can
+        // reject socket-based route discovery by the UI process.
+        var address = new IPEndPoint(remote, 0).Serialize();
+        var bytes = new byte[address.Size];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = address[i];
+        if (GetBestInterfaceEx(bytes, out uint index) != 0) return string.Empty;
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            var properties = adapter.GetIPProperties();
+            int? candidate = remote.AddressFamily == AddressFamily.InterNetwork
+                ? properties.GetIPv4Properties()?.Index : properties.GetIPv6Properties()?.Index;
+            if (candidate == index) return adapter.Name;
+        }
+        return string.Empty;
+    }
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetBestInterfaceEx([In] byte[] destination, out uint index);
 
 	private async Task StartBridgedAsync(VpnServer server, VpnOptions options, CancellationToken cancellationToken)
 	{
@@ -284,7 +336,7 @@ public sealed class SingBoxEngine(IAppLogger logger, string? isolatedConfigPath 
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new VpnException(VpnErrorCode.ConnectionTimeout, "The network adapter did not appear in time.");
+            throw new VpnException(VpnErrorCode.TunAdapterUnavailable, "The network adapter did not appear in time.");
         }
     }
 

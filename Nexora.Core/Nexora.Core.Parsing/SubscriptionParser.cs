@@ -18,7 +18,7 @@ public static class SubscriptionParser
 		}
 		bool wasEncoded = false;
 		string text = body;
-		if (Base64Text.LooksLikeBase64(body) && Base64Text.TryDecodeUtf8(body, out string decoded) && decoded.Contains("://", StringComparison.Ordinal))
+		if (Base64Text.LooksLikeBase64(body) && Base64Text.TryDecodeUtf8(body, out string decoded))
 		{
 			text = decoded;
 			wasEncoded = true;

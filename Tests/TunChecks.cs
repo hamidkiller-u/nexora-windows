@@ -94,9 +94,9 @@ internal static class TunChecks
                 await File.WriteAllTextAsync(Path.Combine(directory,"dns-preflight-results.json"),JsonSerializer.Serialize(preflight));
             }
             using var dns=new WindowsDnsManager(logger);
-            using var firewall=new WindowsKillSwitch(logger);
             var tunnelEngine = new SingBoxEngine(logger);
             using var verifier = new HttpConnectivityVerifier(logger, tunnelEngine);
+            using var firewall = new WindowsKillSwitch(logger, () => tunnelEngine.ActiveTunAdapterId);
             await using var manager=new ConnectionManager(tunnelEngine,new Proxy(),verifier,logger,dns:dns,killSwitch:firewall);
             manager.UseTunnelPrograms(new[]{AppPaths.CoreExecutable,AppPaths.XrayExecutable,AppPaths.DnsttClientExecutable});
             manager.UpdateSettings(settings with {Mode=TunnelMode.Tun,ExclusiveConnection=false,KillSwitch=true,AutoReconnect=false,

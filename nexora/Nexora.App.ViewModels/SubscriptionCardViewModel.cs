@@ -35,7 +35,22 @@ public sealed class SubscriptionCardViewModel(SubscriptionSource source, Subscri
         ? Strings.Format("SubCard.Used",Size(info.UsedBytes.Value),Size(info.TotalBytes.Value))
         : info.RemainingBytes.HasValue?Strings.Format("SubCard.Remaining",Size(info.RemainingBytes.Value)):Strings.Get("SubCard.NoVolume");
     public string Expiry => FormatExpiry(info, DateTimeOffset.UtcNow);
-    public void RefreshExpiry() { OnPropertyChanged(nameof(Expiry)); OnPropertyChanged(nameof(Updated)); }
+    public string? AccountWarning
+    {
+        get
+        {
+            var status = source.AccountStatus != SubscriptionAccountStatus.ActiveOrUnknown
+                ? source.AccountStatus : info.StatusAt(DateTimeOffset.UtcNow);
+            return status == SubscriptionAccountStatus.ActiveOrUnknown ? null : DashboardViewModel.DescribeSubscriptionAccount(status);
+        }
+    }
+
+    public void RefreshExpiry()
+    {
+        OnPropertyChanged(nameof(Expiry));
+        OnPropertyChanged(nameof(Updated));
+        OnPropertyChanged(nameof(AccountWarning));
+    }
     public static string FormatExpiry(SubscriptionInfo info, DateTimeOffset now)
     {
         if (info.ExpiresUtc is not {} expiry) return Strings.Get("SubCard.NoExpiry");

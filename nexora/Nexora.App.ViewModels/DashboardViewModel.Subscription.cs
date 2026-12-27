@@ -8,6 +8,8 @@ using Nexora.App.Localization;
 using Nexora.Core.Configuration;
 using Nexora.Core.Parsing;
 using Nexora.Core.Models;
+using Nexora.Infrastructure.Network;
+using Nexora.Infrastructure.Storage;
 
 namespace Nexora.App.ViewModels;
 
@@ -53,14 +55,13 @@ public sealed partial class DashboardViewModel
     {
         SubscriptionCards.Clear();
         var sources=_settingsCoordinator.Current.Subscriptions.Where(s=>s.Kind==SubscriptionKind.Url && s.IsEnabled);
-        string? scope=SelectedSourceId ?? SelectedServer?.SourceId;
-        if(scope!=null)sources=sources.Where(s=>s.Id==scope);
+        sources = sources.Where(s => s.Id == SelectedSourceId);
         foreach(var source in sources)
         {
             var rows=_allRows.Where(r=>r.SourceId==source.Id).ToArray();
             var info=source.Info ?? SubscriptionInfoParser.Parse(rows.Select(r=>r.Server.Name));
             // A subscription card remains useful when its provider omits usage metadata.
-            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation),rows,SourceTag(source)));
+            SubscriptionCards.Add(new(source,info,rows.Count(r=>r.IsLocation),rows,SourceTag(source with { Info = info })));
         }
         OnPropertyChanged(nameof(HasSubscriptionCards));
     }
@@ -74,17 +75,57 @@ public sealed partial class DashboardViewModel
     }
     public CommunityToolkit.Mvvm.Input.IRelayCommand CancelPingCommand => new CommunityToolkit.Mvvm.Input.RelayCommand(() => _refreshCts?.Cancel());
     public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand<string?> UpdateOneSubscriptionCommand =>
-        new CommunityToolkit.Mvvm.Input.AsyncRelayCommand<string>(id => LoadServersAsync(false, false, id));
+        new CommunityToolkit.Mvvm.Input.AsyncRelayCommand<string>(id => id == null ? Task.CompletedTask : LoadServersAsync(id));
 
     private async Task PingCurrentServersAsync()
     {
-        if (IsRefreshing || IsUpdatingSubscriptions) return;
+        if (IsUpdatingSubscriptions) return;
         if (_allRows.Count == 0) await ShowSavedConfigsAsync();
         // Snapshot visible/grouped order before results start moving rows.
         var rows = ServerView.Cast<ServerRowViewModel>().Where(r => r.IsLocation &&
             (_pingSelection.Count == 0 || _pingSelection.Contains(r.Server.Id))).ToArray();
         if (rows.Length == 0) { ErrorMessage = Strings.Get("Error.LoadFirst"); return; }
+        var source = _pingSelection.Count == 0 ? EditionSources.FirstOrDefault(s =>
+            s.Id == SelectedSourceId && s.Kind == SubscriptionKind.Url) : null;
+        var started = DateTimeOffset.UtcNow;
+        bool joinedInProgress = IsRefreshing;
         await RunPingRowsAsync(rows);
+        if (!joinedInProgress && source != null && !IsRefreshing &&
+            rows.All(row => _healthByServerId.TryGetValue(row.Server.Id, out var health) &&
+                health.LastCheckedUtc >= started && PingCache.Matches(health, row.Server)))
+            await OfferRefreshAfterWeakPingsAsync(source, rows);
+    }
+
+    private async Task OfferRefreshAfterWeakPingsAsync(SubscriptionSource source, ServerRowViewModel[] rows)
+    {
+        if (_disposed || SelectedSourceId != source.Id ||
+            _allRows.Count(r => r.SourceId == source.Id && r.IsLocation) != rows.Length) return;
+        var now = DateTimeOffset.UtcNow;
+        int available = rows.Count(row => row.IsReachable && row.LatencyMilliseconds.HasValue);
+        bool weak = available == 0 || available * 4 <= rows.Length;
+        var current = _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == source.Id);
+        if (current == null || !current.IsEnabled || current.IsInactiveAt(now) ||
+            current.Value != source.Value || current.LastUpdatedUtc != source.LastUpdatedUtc) return;
+        if ((!weak && current.WeakPingSinceUtc == null) || (weak && current.WeakPingPrompted)) return;
+
+        var owner = OwnerWindow();
+        bool prompt = false;
+        await _settingsCoordinator.UpdateAsync(settings =>
+        {
+            var next = settings.Subscriptions.Select(s =>
+            {
+                if (s != current) return s;
+                if (!weak) return s with { WeakPingSinceUtc = null, WeakPingPrompted = false };
+                prompt = owner is { IsVisible: true } && s.WeakPingSinceUtc is { } first && now - first >= TimeSpan.FromDays(1);
+                return s with { WeakPingSinceUtc = s.WeakPingSinceUtc ?? now, WeakPingPrompted = prompt };
+            }).ToArray();
+            return next.SequenceEqual(settings.Subscriptions) ? settings : settings with { Subscriptions = next };
+        });
+        if (!prompt || _disposed || owner is not { IsVisible: true }) return;
+        var dialog = new Nexora.App.Views.ConfirmWindow("Subs.WeakPingTitle", "Subs.WeakPingBody",
+            "Subs.WeakPingYes", "Subs.WeakPingNo", allowDoNotAskAgain: false) { Owner = owner };
+        dialog.ShowDialog();
+        if (dialog.Confirmed) await LoadServersAsync(source.Id);
     }
 
     private readonly System.Collections.Generic.Queue<ServerRowViewModel> _pendingPings = new();
@@ -146,8 +187,9 @@ public sealed partial class DashboardViewModel
                     _pingCompleted++;
                 }
                 BusyMessage = Strings.Format("Ping.Progress", _pingCompleted, _pingTotal);
-                ApplyFilter();
+                ApplyFilter(updateSummary: false);
             }
+            ShowQuickServers();
             LastRefreshText = Strings.Format("Servers.LastPing", DateTime.Now.ToString("HH:mm"));
         }
         catch (OperationCanceledException) { LastRefreshText = Strings.Format("Ping.Canceled", _pingCompleted, _pingTotal); }
@@ -182,18 +224,34 @@ public sealed partial class DashboardViewModel
                 PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = ex.GetType().Name };
         }
     }
-    private string SubscriptionFailures(System.Collections.Generic.IEnumerable<string> ids) => string.Join(Environment.NewLine,
-        ids.Distinct().Select(id =>
-        {
-            var source = _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == id);
-            return Strings.Format("Subs.RefreshFailedName", source == null ? Strings.Get("Subs.DefaultName") : SourceTag(source));
-        }));
-    private void UpdateSubscriptionTimestamp()
+    internal static string DescribeSubscriptionAccount(SubscriptionAccountStatus status) => Strings.Get(status switch
     {
-        var sources = _settingsCoordinator.Current.Subscriptions.Where(s => s.IsEnabled && s.Kind == SubscriptionKind.Url &&
-            (SelectedSourceId == null || s.Id == SelectedSourceId)).ToArray();
-        var latest = sources.Select(s => s.LastUpdatedUtc).Max();
-        if (!IsRefreshing && latest is { } time)
-            LastRefreshText = Strings.Format("Subs.LastUpdated", UpdateTime.Format(time, DateTimeOffset.UtcNow));
+        SubscriptionAccountStatus.UserMissing => "Subs.RefreshUserMissing",
+        SubscriptionAccountStatus.Expired => "Subs.RefreshExpired",
+        SubscriptionAccountStatus.QuotaExhausted => "Subs.RefreshQuota",
+        _ => "Subs.RefreshUnreadable"
+    });
+
+    private static string DescribeSubscriptionFailure(SubscriptionServerProvider.RefreshFailure failure)
+    {
+        if (failure.Account != SubscriptionAccountStatus.ActiveOrUnknown) return DescribeSubscriptionAccount(failure.Account);
+        return failure.Reason switch
+        {
+            SubscriptionServerProvider.FailureReason.Http => Strings.Format("Subs.RefreshHttp", failure.HttpStatus ?? 0),
+            SubscriptionServerProvider.FailureReason.InvalidAddress => Strings.Get("Subs.RefreshInvalidAddress"),
+            SubscriptionServerProvider.FailureReason.Network => Strings.Get("Subs.RefreshNetwork"),
+            SubscriptionServerProvider.FailureReason.Timeout => Strings.Get("Subs.RefreshTimeout"),
+            SubscriptionServerProvider.FailureReason.WebPage => Strings.Get("Subs.RefreshWebPage"),
+            SubscriptionServerProvider.FailureReason.Empty => Strings.Get("Subs.RefreshEmpty"),
+            _ => Strings.Get("Subs.RefreshUnreadable")
+        };
     }
+
+    private string SubscriptionFailures(IEnumerable<(string Id, string Reason)> issues) =>
+        string.Join(Environment.NewLine, issues.Select(issue =>
+        {
+            var source = _settingsCoordinator.Current.Subscriptions.FirstOrDefault(s => s.Id == issue.Id);
+            return Strings.Format("Subs.RefreshReason", source == null ? Strings.Get("Subs.DefaultName") : SourceTag(source), issue.Reason);
+        }));
+
 }

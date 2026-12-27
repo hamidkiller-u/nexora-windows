@@ -13,6 +13,7 @@ public enum VpnErrorCode
 	ProxyApplyFailed = 203,
 	ElevationDenied = 204,
 	TunAdapterUnavailable = 205,
+    KillSwitchFailed = 206,
 	NoInternet = 300,
 	ServerUnreachable = 301,
 	ConnectionTimeout = 302,

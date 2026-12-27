@@ -25,18 +25,43 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
     // Each worker starts a native core. Limit simultaneous process startup on x86 and smaller machines.
     public static int MaxConcurrency { get; } = Math.Min(Environment.Is64BitProcess ? 16 : 8,
         Math.Max(2, Environment.ProcessorCount));
-    public static TimeSpan ProbeTimeout { get; } = TimeSpan.FromSeconds(30);
+    public static TimeSpan ProbeTimeout { get; } = TimeSpan.FromSeconds(25);
     private static readonly ConcurrentDictionary<int, byte> ProbePorts = new();
     private readonly SemaphoreSlim _workers = new(MaxConcurrency, MaxConcurrency);
     public async Task<ServerHealth> CheckAsync(VpnServer server, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (server.Protocol == VpnProtocol.OpenVPN)
+                return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
+
+            return await WithIsolatedProxyAsync(server, (client, token) =>
+                MeasureWithRetryAsync(server.Id, client, ProbeEndpoints, token, limitSlowRetry: true),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            string reason = exception switch
+            {
+                VpnException vpn => vpn.Error.Code.ToString(),
+                OperationCanceledException => VpnErrorCode.ConnectionTimeout.ToString(),
+                _ => exception.GetType().Name
+            };
+            logger.Log(LogLevel.Debug, "Configuration ping failed: " + reason);
+            return new ServerHealth { ServerId = server.Id, Status = ServerHealthStatus.Offline,
+                PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = reason };
+        }
+    }
+
+    internal async Task<TResult> WithIsolatedProxyAsync<TResult>(VpnServer server,
+        Func<HttpClient, CancellationToken, Task<TResult>> send, CancellationToken cancellationToken)
     {
         await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
         string directory = Path.Combine(AppPaths.DataDirectory, "ping", Guid.NewGuid().ToString("N"));
         var ports = new List<int>(4);
         try
         {
-            if (server.Protocol == VpnProtocol.OpenVPN)
-                return await OpenVpnEndpointProbe.CheckAsync(server, logger, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(directory);
             var configured = settings();
             var appPorts = new[] { configured.SocksPort, configured.HttpPort, configured.StatsPort, configured.BridgeStatsPort };
@@ -55,7 +80,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
             }
             var options = configured with {
                 Mode = TunnelMode.SystemProxy, SocksPort = Port(), HttpPort = Port(), StatsPort = Port(), BridgeStatsPort = Port(),
-                ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false,
+                ContentFilter = ContentFilterCategories.None, ShareOnLocalNetwork = false, TrackApplicationTraffic = false,
                 RouteIranDirect = false, KillSwitch = false, ExclusiveConnection = false,
                 SplitTunnelBypassApps = Array.Empty<string>(), SplitTunnelBypassSites = Array.Empty<string>(),
                 StartupTimeout = TimeSpan.FromSeconds(12)
@@ -69,22 +94,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
                 AllowAutoRedirect = false, UseCookies = false
             };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
-            // Report the actual HTTPS response through this configuration,
-            // including its first connection handshake. No synthetic host RTT.
-            return await MeasureWithRetryAsync(server.Id, client, ProbeEndpoints, timeout.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception exception)
-        {
-            string reason = exception switch
-            {
-                VpnException vpn => vpn.Error.Code.ToString(),
-                OperationCanceledException => VpnErrorCode.ConnectionTimeout.ToString(),
-                _ => exception.GetType().Name
-            };
-            logger.Log(LogLevel.Debug, "Configuration ping failed: " + reason);
-            return new ServerHealth { ServerId = server.Id, Status = ServerHealthStatus.Offline,
-                PacketLoss = 1, LastCheckedUtc = DateTimeOffset.UtcNow, FailureReason = reason };
+            return await send(client, timeout.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -100,12 +110,17 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
         new("https://cp.cloudflare.com/generate_204") };
 
     internal static async Task<ServerHealth> MeasureWithRetryAsync(string id, HttpClient client,
-        IReadOnlyList<Uri> endpoints, CancellationToken token)
+        IReadOnlyList<Uri> endpoints, CancellationToken token, bool limitSlowRetry = false)
     {
+        var started = Stopwatch.StartNew();
         var result = await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
         if (result.TrafficVerified) return result;
         await Task.Delay(TimeSpan.FromMilliseconds(250), token).ConfigureAwait(false);
-        return await MeasureAsync(id, client, endpoints, token).ConfigureAwait(false);
+        using var retry = CancellationTokenSource.CreateLinkedTokenSource(token);
+        if (limitSlowRetry && started.Elapsed >= TimeSpan.FromSeconds(2))
+            retry.CancelAfter(TimeSpan.FromSeconds(3));
+        try { return await MeasureAsync(id, client, endpoints, retry.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return result; }
     }
 
     // Exclude cold DNS/TCP/TLS setup from the displayed latency. Both list and
@@ -136,7 +151,7 @@ public sealed class HttpPingHealthChecker(IAppLogger logger, Func<VpnOptions> se
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return null; }
         }
-        var pending = endpoints.Select(Probe).ToList();
+        var pending = endpoints.Distinct().Select(Probe).ToList();
         TimeSpan? latency = null;
         while (pending.Count > 0)
         {

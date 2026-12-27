@@ -2,6 +2,15 @@
 
 [تغییرات به فارسی](CHANGELOG_fa.md) · [English guide](README_en.md)
 
+## 0.9.31
+
+- Show subscription names on source tabs and usage cards. The All view hides subscription cards and configuration rows.
+- Refresh each subscription when its own interval expires. Try alternate routes for unreachable subscription URLs and distinguish account, quota, expiration, and network failures.
+- Offer a subscription refresh after repeated group tests with few responsive configurations.
+- Use DNS from imported WireGuard profiles and wait for listener and route readiness on first connection and mode changes.
+- Enable the kill switch by default in proxy and whole-system modes and retain protection through reconnects and mode changes.
+- Stream group ping results and bound retries for unresponsive configurations.
+
 ## 0.9.30
 
 - Use the active theme for the language confirmation dialog and refresh theme labels immediately when the language changes.

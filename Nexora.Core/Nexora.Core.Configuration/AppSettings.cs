@@ -138,7 +138,12 @@ public sealed record AppSettings
 
 	public AppSettings Migrated()
 	{
-		AppSettings appSettings = SafetyPreferenceVersion == 0 ? this with { KillSwitch = true, ExclusiveConnection = true, SafetyPreferenceVersion = 1 } : this;
+		AppSettings appSettings = SafetyPreferenceVersion switch
+        {
+            0 => this with { KillSwitch = true, ExclusiveConnection = true, SafetyPreferenceVersion = 2 },
+            1 => this with { KillSwitch = Mode == TunnelMode.SystemProxy || KillSwitch, SafetyPreferenceVersion = 2 },
+            _ => this
+        };
 		if (!string.IsNullOrWhiteSpace(ConnectButtonText))
 		{
 			appSettings = appSettings with

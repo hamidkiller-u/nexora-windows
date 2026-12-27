@@ -56,6 +56,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 	public ConnectionSnapshot Snapshot => _snapshot;
     public bool HasRunningCore => _engine.IsRunning;
     public VpnOptions? ActiveOptions { get; private set; }
+    public bool IsKillSwitchEngaged { get; private set; }
 
 	public event EventHandler<IReadOnlyList<AppUsage>>? AppUsageIncreased;
 
@@ -117,24 +118,23 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 	}
 
-	public async Task<bool> ReassertProxyAsync(CancellationToken cancellationToken)
-	{
-		VpnOptions vpnOptions = _settings.ToVpnOptions();
-		if (vpnOptions.Mode != TunnelMode.SystemProxy || State != ConnectionState.Connected)
-		{
-			return true;
-		}
-		try
-		{
-			await _proxy.ApplyAsync(vpnOptions.HttpPort, vpnOptions.ProxyBypass, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			return true;
-		}
-		catch (Exception exception)
-		{
-			_logger.Log(LogLevel.Warning, "The system proxy could not be taken back.", exception);
-			return false;
-		}
-	}
+    public async Task<bool> ReassertProxyAsync(CancellationToken cancellationToken)
+    {
+        await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var options = ActiveOptions;
+            if (options?.Mode != TunnelMode.SystemProxy || State != ConnectionState.Connected) return true;
+            await _proxy.ApplyAsync(options.HttpPort, options.ProxyBypass, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.Log(LogLevel.Warning, "The system proxy could not be taken back.", exception);
+            return false;
+        }
+        finally { _operationGate.Release(); }
+    }
 
     public async Task<ServerHealth?> CheckConnectedLatencyAsync(VpnServer server, CancellationToken token)
     {
@@ -287,7 +287,16 @@ public sealed class ConnectionManager : IAsyncDisposable
         finally { IsChoosingBestServer = false; }
     }
 
-	public async Task<bool> DisconnectAsync(CancellationToken cancellationToken)
+    public Task<bool> DisconnectAsync(CancellationToken cancellationToken) =>
+        DisconnectCurrentAsync(cancellationToken, keepKillSwitch: false);
+
+    public async Task<bool> ReconnectAsync(VpnServer server)
+    {
+        if (!await DisconnectCurrentAsync(CancellationToken.None, keepKillSwitch: true).ConfigureAwait(false)) return false;
+        return await ConnectAsync(server, CancellationToken.None).ConfigureAwait(false);
+    }
+
+	private async Task<bool> DisconnectCurrentAsync(CancellationToken cancellationToken, bool keepKillSwitch)
 	{
 		ObjectDisposedException.ThrowIf(_disposed, this);
 		cancellationToken.ThrowIfCancellationRequested();
@@ -300,7 +309,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 		await _operationGate.WaitAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
-			await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+			await CleanUpAsync(CancellationToken.None, keepKillSwitch).ConfigureAwait(continueOnCapturedContext: false);
 			_machine.TryTransition(ConnectionState.Disconnected);
 			UpdateSnapshot(_snapshot with
 			{
@@ -336,6 +345,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 			Latency = null,
             TrafficVerified = false, IsCheckingTraffic = false, TrafficCheckedAtUtc = null
 		});
+        bool guardAlreadyActive = IsKillSwitchEngaged;
 		try
 		{
 			if (!_machine.TryTransition(ConnectionState.Connecting))
@@ -354,10 +364,23 @@ public sealed class ConnectionManager : IAsyncDisposable
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 { throw new VpnException(VpnErrorCode.ConnectionTimeout, "The connection core did not become ready within 60 seconds."); }
             }
-			if (options.Mode == TunnelMode.Tun && _killSwitch != null && options.KillSwitch && _tunnelPrograms.Count > 0)
-			{
-				await _killSwitch.EngageAsync(_tunnelPrograms, token).ConfigureAwait(continueOnCapturedContext: false);
-			}
+            if (_killSwitch != null && options.KillSwitch && _tunnelPrograms.Count > 0)
+            {
+                try
+                {
+                    await _killSwitch.EngageAsync(_tunnelPrograms, options.Mode, token).ConfigureAwait(false);
+                    IsKillSwitchEngaged = true;
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    throw new VpnException(VpnErrorCode.KillSwitchFailed, "Windows could not enable Nexora's traffic guard.", exception);
+                }
+            }
+            else if (_killSwitch != null && IsKillSwitchEngaged)
+            {
+                await _killSwitch.ReleaseAsync(token).ConfigureAwait(false);
+                IsKillSwitchEngaged = false;
+            }
             // sing-tun assigns the resolver to its own Windows adapter. Strict
             // routing blocks port 53 on other interfaces, so their DNS must stay intact.
             TimeSpan? latency = null;
@@ -369,7 +392,14 @@ public sealed class ConnectionManager : IAsyncDisposable
                 // and routing have been applied, without using the system proxy.
                 using var verification = CancellationTokenSource.CreateLinkedTokenSource(token);
                 verification.CancelAfter(TimeSpan.FromSeconds(20));
-                try { latency = await _verifier.VerifyAsync(0, verification.Token).ConfigureAwait(false); }
+                try
+                {
+                    for (int attempt = 0; attempt < 4 && !latency.HasValue; attempt++)
+                    {
+                        if (attempt != 0) await Task.Delay(TimeSpan.FromMilliseconds(500), verification.Token).ConfigureAwait(false);
+                        latency = await _verifier.VerifyAsync(0, verification.Token).ConfigureAwait(false);
+                    }
+                }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
                 if (!latency.HasValue)
                     throw new VpnException(VpnErrorCode.NoInternet, "The whole-system adapter started, but internet traffic through the tunnel could not be verified.");
@@ -418,11 +448,11 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 		catch (VpnException ex2)
 		{
-			await FailAsync(ex2.Error, ex2).ConfigureAwait(continueOnCapturedContext: false);
+			await FailAsync(ex2.Error, ex2, guardAlreadyActive).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		catch (Exception ex3)
 		{
-			await FailAsync(VpnError.From(VpnErrorCode.Unexpected, ex3.Message), ex3).ConfigureAwait(continueOnCapturedContext: false);
+			await FailAsync(VpnError.From(VpnErrorCode.Unexpected, ex3.Message), ex3, guardAlreadyActive).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		finally
 		{
@@ -431,10 +461,10 @@ public sealed class ConnectionManager : IAsyncDisposable
 		}
 	}
 
-	private async Task FailAsync(VpnError error, Exception exception)
+	private async Task FailAsync(VpnError error, Exception exception, bool keepKillSwitch)
 	{
 		_logger.Log(LogLevel.Error, $"Connection failed: {error.Code}.", exception);
-		await CleanUpAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+		await CleanUpAsync(CancellationToken.None, keepKillSwitch).ConfigureAwait(continueOnCapturedContext: false);
 		Fault(error);
 	}
 
@@ -454,7 +484,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 		});
 	}
 
-	private async Task CleanUpAsync(CancellationToken cancellationToken)
+	private async Task CleanUpAsync(CancellationToken cancellationToken, bool keepKillSwitch = false)
 	{
         ActiveOptions = null;
         var monitor = Interlocked.Exchange(ref _monitorCts, null);
@@ -464,17 +494,6 @@ public sealed class ConnectionManager : IAsyncDisposable
             if (_monitorTask != null) try { await _monitorTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
             monitor.Dispose(); _monitorTask = null;
         }
-		if (_killSwitch != null)
-		{
-			try
-			{
-				await _killSwitch.ReleaseAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			catch (Exception exception)
-			{
-				_logger.Log(LogLevel.Error, "The kill switch could not be released.", exception);
-			}
-		}
 		if (_dns != null)
 		{
 			try
@@ -524,6 +543,18 @@ public sealed class ConnectionManager : IAsyncDisposable
 		{
 			_logger.Log(LogLevel.Error, "Failed to stop the tunnel core during cleanup.", exception6);
 		}
+		if (!keepKillSwitch && _killSwitch != null)
+		{
+			try
+			{
+				await _killSwitch.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+                IsKillSwitchEngaged = false;
+			}
+			catch (Exception exception)
+			{
+				_logger.Log(LogLevel.Error, "The kill switch could not be released.", exception);
+			}
+		}
 	}
 
 	private async Task CancelCurrentOperationAsync()
@@ -552,7 +583,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 		_logger.Log(LogLevel.Warning, "The tunnel core exited unexpectedly: " + reason);
 		if (!_settings.AutoReconnect)
 		{
-            string? failedId = _snapshot.Server?.Id;
+            var failedSession = _snapshot;
             Task.Run(async () =>
             {
                 if (_disposed) return;
@@ -560,8 +591,9 @@ public sealed class ConnectionManager : IAsyncDisposable
                 catch (ObjectDisposedException) { return; }
                 try
                 {
-                    if (_disposed || State != ConnectionState.Connected || _snapshot.Server?.Id != failedId || _engine.IsRunning) return;
-                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    if (_disposed || State != ConnectionState.Connected ||
+                        _snapshot.ConnectedAtUtc != failedSession.ConnectedAtUtc || _snapshot.Server?.Id != failedSession.Server?.Id) return;
+                    await CleanUpAsync(CancellationToken.None, keepKillSwitch: true).ConfigureAwait(false);
                     Fault(VpnError.From(VpnErrorCode.ConnectionLost, reason));
                 }
                 finally { _operationGate.Release(); }
@@ -594,7 +626,7 @@ public sealed class ConnectionManager : IAsyncDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     if (_disposed || State != ConnectionState.Reconnecting || _snapshot.Server?.Id != server.Id) return;
-                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    await CleanUpAsync(CancellationToken.None, keepKillSwitch: true).ConfigureAwait(false);
                     // Reuse normal startup: timeout, DNS, firewall, traffic meters and verification.
                     await RunConnectAsync(server, token).ConfigureAwait(false);
                     if (State == ConnectionState.Connected) { _reconnectAttempt = 0; return; }
@@ -609,7 +641,7 @@ public sealed class ConnectionManager : IAsyncDisposable
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    await CleanUpAsync(CancellationToken.None).ConfigureAwait(false);
+                    await CleanUpAsync(CancellationToken.None, keepKillSwitch: true).ConfigureAwait(false);
                     Fault(VpnError.From(VpnErrorCode.ConnectionLost, "Automatic reconnection was exhausted."));
                 }
                 finally { _operationGate.Release(); }

@@ -34,7 +34,7 @@ public static partial class SingBoxConfigBuilder
 				["level"] = "warn",
 				["timestamp"] = true
 			},
-			["dns"] = WithFakeDns(BuildDns(options), options),
+			["dns"] = WithFakeDns(BuildDns(options, server), options),
 			["inbounds"] = BuildInbounds(options)
 		};
 		JsonArray outbounds = new JsonArray();
@@ -57,7 +57,7 @@ public static partial class SingBoxConfigBuilder
 		{
 			jsonObject["endpoints"] = new JsonArray((JsonNode)BuildWireGuardEndpoint(server, options));
 		}
-		jsonObject["route"] = BuildRoute(options);
+		jsonObject["route"] = BuildRoute(options, server);
 		jsonObject["experimental"] = BuildExperimental(options);
 		return jsonObject.ToJsonString(WriteOptions);
 	}
@@ -293,15 +293,19 @@ public static partial class SingBoxConfigBuilder
 		return new JsonObject { ["clash_api"] = new JsonObject { ["external_controller"] = $"127.0.0.1:{options.StatsPort}" } };
 	}
 
-	private static JsonObject BuildDns(VpnOptions options)
-	{
+    private static JsonObject BuildDns(VpnOptions options, VpnServer server)
+    {
+        var peerDns = server.Protocol == VpnProtocol.WireGuard
+            ? Transport(server, "dns", string.Empty).Split(',', StringSplitOptions.TrimEntries)
+                .FirstOrDefault(address => IPAddress.TryParse(address, out _))
+            : null;
 		JsonObject jsonObject = new JsonObject();
 		InlineArray2<JsonNode> buffer = default;
 		buffer[0] = new JsonObject
 		{
 			["tag"] = "remote",
-			["type"] = options.Mode == TunnelMode.Tun ? "https" : "udp",
-			["server"] = options.TunnelDns,
+			["type"] = options.Mode == TunnelMode.Tun && peerDns == null ? "https" : "udp",
+			["server"] = peerDns ?? options.TunnelDns,
 			["detour"] = "proxy"
 		};
 		buffer[1] = new JsonObject
@@ -315,9 +319,16 @@ public static partial class SingBoxConfigBuilder
             servers.Add(new JsonObject { ["type"] = "local", ["tag"] = "bootstrap" });
 		jsonObject["servers"] = servers;
 		jsonObject["final"] = "remote";
-		jsonObject["strategy"] = StrategyFor(options);
+		jsonObject["strategy"] = server.Protocol == VpnProtocol.WireGuard &&
+            WireGuardSupportsIpv6(server) && !Transport(server, "address", "").Split(',')
+                .Any(prefix => IPAddress.TryParse(prefix.Split('/')[0].Trim(), out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            ? "ipv6_only" : StrategyFor(options);
 		return jsonObject;
 	}
+
+    private static bool WireGuardSupportsIpv6(VpnServer server) =>
+        Transport(server, "address", "").Contains(':') &&
+        Transport(server, "allowed_ips", "0.0.0.0/0,::/0").Contains(':');
 
     private static bool UseSystemBootstrapDns(VpnOptions options) =>
         options.Mode == TunnelMode.SystemProxy && options.DirectDns == VpnOptions.Default.DirectDns;
@@ -419,7 +430,7 @@ public static partial class SingBoxConfigBuilder
 		};
 	}
 
-	private static JsonObject BuildRoute(VpnOptions options)
+	private static JsonObject BuildRoute(VpnOptions options, VpnServer server)
 	{
 		JsonArray jsonArray = new JsonArray();
 		JsonArray jsonArray2 = new JsonArray();
@@ -515,23 +526,32 @@ public static partial class SingBoxConfigBuilder
 				["outbound"] = "direct"
 			});
 		}
+        bool wireGuard = server.Protocol == VpnProtocol.WireGuard;
+        if (wireGuard)
+        {
+            var allowedSubnets = Transport(server, "allowed_ips", "").Split(',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(prefix => prefix is not ("0.0.0.0/0" or "::/0")).ToArray();
+            if (allowedSubnets.Length > 0) jsonArray.Add(new JsonObject
+            {
+                ["ip_cidr"] = new JsonArray(allowedSubnets.Select(prefix => (JsonNode?)JsonValue.Create(prefix)).ToArray()),
+                ["outbound"] = "proxy"
+            });
+        }
 		jsonArray.Add(new JsonObject
 		{
 			["ip_is_private"] = true,
 			["outbound"] = "direct"
 		});
-		jsonArray.Add(new JsonObject
-		{
-			["ip_version"] = 6,
-			["outbound"] = "block"
-		});
+        if (!wireGuard || !WireGuardSupportsIpv6(server))
+            jsonArray.Add(new JsonObject { ["ip_version"] = 6, ["outbound"] = "block" });
 		JsonObject jsonObject = new JsonObject
 		{
 			["rules"] = jsonArray,
-			["find_process"] = true,
+			["find_process"] = options.TrackApplicationTraffic || options.SplitTunnelBypassApps.Count > 0,
 			["final"] = "proxy",
 			["auto_detect_interface"] = true,
-			["default_domain_resolver"] = new JsonObject { ["server"] = "local" }
+			["default_domain_resolver"] = new JsonObject { ["server"] = wireGuard ? "remote" : "local" }
 		};
 		if (jsonArray2.Count > 0)
 		{
@@ -674,8 +694,7 @@ public static partial class SingBoxConfigBuilder
 			["private_key"] = FirstNonEmpty(Transport(server, "private_key", string.Empty), Transport(server, "privatekey", string.Empty), server.Credential),
 			["peers"] = new JsonArray((JsonNode)peer)
 		};
-        if (UseSystemBootstrapDns(options))
-            endpoint["domain_resolver"] = "bootstrap";
+        endpoint["domain_resolver"] = UseSystemBootstrapDns(options) ? "bootstrap" : "local";
         string effectiveHost = string.IsNullOrWhiteSpace(options.ResolvedServerAddress) ? server.Host : options.ResolvedServerAddress;
         string bind = IPAddress.TryParse(effectiveHost, out var endpointAddress) && IPAddress.IsLoopback(endpointAddress)
             ? options.LoopbackInterface : options.TransportInterface;

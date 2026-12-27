@@ -189,7 +189,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private readonly HashSet<string> _failoverTried = new HashSet<string>(StringComparer.Ordinal);
 
 	[ObservableProperty]
-	private bool _killSwitch;
+	private bool _killSwitch = true;
 
 	[ObservableProperty]
 	private string _statusText = Strings.Get("Status.Disconnected");
@@ -583,7 +583,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	public ICollectionView ServerView { get; }
 
-	public bool CanUseKillSwitch => Settings.IsTunMode;
 
 	public ObservableCollection<ServerRowViewModel> QuickServers { get; } = new ObservableCollection<ServerRowViewModel>();
 
@@ -625,7 +624,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
-	private IReadOnlyList<SubscriptionSource> EditionSources => _settings.SourcesFor(CurrentEdition);
+	private IReadOnlyList<SubscriptionSource> EditionSources => _settingsCoordinator.Current.SourcesFor(CurrentEdition);
 
 
 
@@ -770,6 +769,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 				return Strings.Get("Connect.Cancel");
 			case ConnectionState.Disconnecting:
 				return Strings.Get("Disconnecting");
+            case ConnectionState.Faulted when _connection.IsKillSwitchEngaged:
+                return Strings.Get("KillSwitch.Release");
 			default:
 				return Strings.Get("Connect");
 			}
@@ -1479,7 +1480,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			{
 				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.KillSwitch);
 				_killSwitch = value;
-				OnKillSwitchChanged(value);
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.KillSwitch);
 			}
 		}
@@ -1831,7 +1831,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			{
 				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AutoUpdateEnabled);
 				_autoUpdateEnabled = value;
-				OnAutoUpdateEnabledChanged(value);
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AutoUpdateEnabled);
 			}
 		}
@@ -2400,7 +2399,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			OnPropertyChanged("SessionDuration");
             foreach (var card in SubscriptionCards) card.RefreshExpiry();
-            UpdateSubscriptionTimestamp();
             RefreshExitAddressIfSettled(State);
 		};
 		_sessionTimer.Start();
@@ -2422,29 +2420,28 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private async Task GuardProxyAsync()
 	{
-		if (State != ConnectionState.Connected || Settings.IsTunMode)
+        var active = _connection.ActiveOptions;
+		if (State != ConnectionState.Connected || active?.Mode != TunnelMode.SystemProxy)
 		{
 			_proxyLost = 0;
 			return;
 		}
-		if (!ProxyOwnership.IsTakenOver(_settings.HttpPort))
+		if (!ProxyOwnership.IsTakenOver(active.HttpPort))
 		{
 			_proxyLost = 0;
 			return;
 		}
 		_logger.Log(LogLevel.Warning, "Another program has taken the system proxy. Taking it back.");
-		if (await _connection.ReassertProxyAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true))
-		{
-			_proxyLost = 0;
-			ErrorMessage = Strings.Get("Proxy.TakenBack");
-		}
-		else if (++_proxyLost >= 3)
-		{
-			_proxyLost = 0;
-			_logger.Log(LogLevel.Error, "The system proxy could not be held, so the tunnel is being stopped.");
-			ErrorMessage = Strings.Get("Proxy.Lost");
-			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-		}
+        if (await _connection.ReassertProxyAsync(CancellationToken.None))
+        {
+            _proxyLost = 0;
+            ErrorMessage = Strings.Get("Proxy.TakenBack");
+        }
+        else if (++_proxyLost == 3)
+        {
+            _logger.Log(LogLevel.Error, "Another application is preventing Nexora from owning the system proxy.");
+            ErrorMessage = Strings.Get("Proxy.Retrying");
+        }
 	}
 
 	private void RecordUsage(long downloaded, long uploaded)
@@ -2851,16 +2848,19 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         finally { _exitNetworkRefreshPending = false; }
     }
 
-    private string SourceTag(SubscriptionSource source)
+    private static string SourceTag(SubscriptionSource source)
     {
-        int position = 1;
-        foreach (var other in EditionSources.Where(s => s.Kind == source.Kind))
-        {
-            if (other.Id == source.Id) break;
-            position++;
-        }
-        return Strings.Format(source.Kind == SubscriptionKind.Url ? "Subs.SubscriptionTag" : "Subs.GroupTag", position);
+        var name = source.Name.Trim();
+        bool generatedName = name.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(name,
+            @"^(?:اشتراک|Subscription)(?:\s*\d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (source.Kind == SubscriptionKind.Url && generatedName && !string.IsNullOrWhiteSpace(source.Info?.AccountName))
+            return source.Info.AccountName;
+        return name.Length > 0 ? name : Strings.Get(source.Kind == SubscriptionKind.Url ? "Subs.DefaultName" : "Group.DefaultName");
     }
+
+    private IEnumerable<ServerRowViewModel> VisibleSourceRows() => SelectedSourceId == null
+        ? Enumerable.Empty<ServerRowViewModel>()
+        : _allRows.Where(r => r.SourceId == SelectedSourceId && (r.IsLocation || r.Kind == ServerRowKind.Notice));
 
 	public TrayMenuState TrayState()
 	{
@@ -3037,8 +3037,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		IsBusy = true;
 		try
 		{
-			await _connection.DisconnectAsync(CancellationToken.None).ConfigureAwait(continueOnCapturedContext: true);
-            bool connected = await _connection.ConnectAsync(server, CancellationToken.None).ConfigureAwait(true);
+            _connection.UpdateSettings(_settingsCoordinator.Current);
+            bool connected = await _connection.ReconnectAsync(server);
             RefreshReconnectRequirement();
             return connected;
 		}
@@ -3056,25 +3056,17 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	}
 
 	[RelayCommand]
-	private async Task ToggleKillSwitchAsync()
-	{
-		if (!CanUseKillSwitch)
-		{
-			KillSwitchQuestionWindow killSwitchQuestionWindow = new KillSwitchQuestionWindow();
-			killSwitchQuestionWindow.Owner = OwnerWindow();
-			killSwitchQuestionWindow.ShowDialog();
-			if (killSwitchQuestionWindow.GoToSettings)
-			{
-				ShowSettings();
-			}
-			OnPropertyChanged("KillSwitch");
-		}
-		else
-		{
-			KillSwitch = !KillSwitch;
-			await ApplyNeedsReconnectAsync().ConfigureAwait(continueOnCapturedContext: true);
-		}
-	}
+    private async Task ToggleKillSwitchAsync()
+    {
+        KillSwitch = !KillSwitch;
+        await SaveRoutingAsync();
+        if (State == ConnectionState.Faulted && _connection.IsKillSwitchEngaged && !KillSwitch)
+        {
+            await _connection.DisconnectAsync(CancellationToken.None);
+            return;
+        }
+        await ApplyNeedsReconnectAsync();
+    }
 
 	private void ShowQuickServers()
 	{
@@ -3253,7 +3245,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         foreach (var health in await Nexora.Infrastructure.Storage.PingCache.LoadAsync(_logger))
             _healthByServerId[health.ServerId] = health;
         Subscriptions.Load(_settings);
-        UpdateSubscriptionTimestamp();
         _servers.Sources = EditionSources;
 		_connection.UpdateSettings(_settings);
 		IsSharingEnabled = _settings.ShareOnLocalNetwork;
@@ -3361,11 +3352,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private async Task AutoConnectIfAskedAsync()
 	{
-		if (_settings.AutoConnectOnStartup && Servers.Count != 0)
+		if (_settings.AutoConnectOnStartup && _allRows.Count != 0)
 		{
-			ServerRowViewModel serverRowViewModel = SelectedServer ?? Servers.FirstOrDefault((ServerRowViewModel s) => string.Equals(s.Server.Id, _settings.LastServerId, StringComparison.Ordinal)) ?? Servers.FirstOrDefault((ServerRowViewModel s) => s.IsReachable);
+			ServerRowViewModel serverRowViewModel = SelectedServer ?? _allRows.FirstOrDefault(s => s.IsLocation && s.Server.Id == _settings.LastServerId) ?? _allRows.FirstOrDefault(s => s.IsLocation && s.IsReachable);
 			if (serverRowViewModel != null)
 			{
+                SelectSource(serverRowViewModel.SourceId);
 				SelectedServer = serverRowViewModel;
 				_logger.Log(LogLevel.Information, "Connecting on start-up, as configured.");
 				await ToggleConnectionAsync().ConfigureAwait(continueOnCapturedContext: true);
@@ -3387,21 +3379,21 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         string? chosen = sources.Length == 1 ? sources[0].Id : SelectedSourceId;
         if (sources.Length > 1)
         {
-            var choices = sources.Select(x => new ChooseSourceWindow.Choice(x.Id, x.Name, Strings.Get("Subs.RefreshDetail"))).ToList();
+            var choices = sources.Select(x => new ChooseSourceWindow.Choice(x.Id, SourceTag(x), Strings.Get("Subs.RefreshDetail"))).ToList();
             choices.Add(new ChooseSourceWindow.Choice(null, Strings.Get("Subs.RefreshAll"), Strings.Get("Subs.RefreshDetail")));
             var dialog = new ChooseSourceWindow(choices, "Subs.RefreshTitle", "Subs.RefreshBody") { Owner = OwnerWindow() };
             dialog.ShowDialog();
             if (!dialog.Confirmed) return;
             chosen = dialog.ChosenId;
         }
-        await LoadServersAsync(probe: false, scoped: false, explicitSourceId: chosen);
+        await LoadServersAsync(chosen);
     }
 
     private readonly SemaphoreSlim _subscriptionLoadGate = new(1, 1);
     private CancellationTokenSource? _subscriptionUpdateCts;
     public IRelayCommand CancelSubscriptionUpdateCommand => new RelayCommand(() => _subscriptionUpdateCts?.Cancel());
     public bool IsUpdatingSubscriptions { get; private set; }
-	private async Task LoadServersAsync(bool probe, bool scoped, string? explicitSourceId = null)
+	private async Task LoadServersAsync(string? explicitSourceId = null, bool automatic = false)
 	{
         await _subscriptionLoadGate.WaitAsync();
         if (_disposed) { _subscriptionLoadGate.Release(); return; }
@@ -3410,41 +3402,28 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         using var updateCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         _subscriptionUpdateCts = updateCts;
         CancellationToken token = updateCts.Token;
+        if (!automatic) LastRefreshText = "";
 		ErrorMessage = null;
 		IsBusy = true;
 
 		BusyMessage = Strings.Get("Servers.Loading");
 		try
 		{
-			string scopeId = explicitSourceId ?? (scoped ? SelectedSourceId : null);
-			IReadOnlyList<SubscriptionSource> editionSources = EditionSources;
-			IReadOnlyList<SubscriptionSource> readOnlyList2;
-			if (scopeId != null)
-			{
-				List<SubscriptionSource> list = new List<SubscriptionSource>();
-				list.AddRange(editionSources.Where((SubscriptionSource x) => string.Equals(x.Id, scopeId, StringComparison.Ordinal)));
-				IReadOnlyList<SubscriptionSource> readOnlyList = new _003C_003Ez__ReadOnlyList<SubscriptionSource>(list);
-				readOnlyList2 = readOnlyList;
-			}
-			else
-			{
-				readOnlyList2 = editionSources;
-			}
-			IReadOnlyList<SubscriptionSource> readOnlyList3 = readOnlyList2;
-			if (readOnlyList3.Count == 0)
-			{
-                if (scopeId != null) return;
-				readOnlyList3 = editionSources;
-				scopeId = null;
-			}
-			var provider = _servers.ForSources(readOnlyList3);
+            var now = DateTimeOffset.UtcNow;
+            var sources = (automatic ? _settingsCoordinator.Current.Subscriptions : EditionSources)
+                .Where(source => source.IsEnabled && source.Kind == SubscriptionKind.Url &&
+                    (explicitSourceId == null || source.Id == explicitSourceId) &&
+                    (!automatic || IsRefreshDue(source, now))).ToArray();
+            if (sources.Length == 0) return;
+            var provider = _servers.ForSources(sources);
 			IReadOnlyList<VpnServer> readOnlyList4 = ApplyOverrides(await provider.GetServersAsync(token).ConfigureAwait(continueOnCapturedContext: true));
             token.ThrowIfCancellationRequested();
             if (_disposed) return;
-            var currentSources = EditionSources.Where(s => s.IsEnabled).ToDictionary(s => s.Id, StringComparer.Ordinal);
+            var currentSources = _settingsCoordinator.Current.Subscriptions.Where(s => s.IsEnabled).ToDictionary(s => s.Id, StringComparer.Ordinal);
             var loadedIds = provider.Sources.Where(s => currentSources.TryGetValue(s.Id, out var current) &&
                 current.Value == s.Value && current.Kind == s.Kind).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
-            readOnlyList4 = readOnlyList4.Where(s => loadedIds.Contains(provider.SourceByServerId.GetValueOrDefault(s.Id) ?? "")).ToArray();
+            readOnlyList4 = readOnlyList4.Where(s => loadedIds.Contains(provider.SourceByServerId.GetValueOrDefault(s.Id) ?? "") &&
+                EditionSources.Any(source => source.Id == provider.SourceByServerId.GetValueOrDefault(s.Id))).ToArray();
             // A slow fetch must not erase newly imported groups or resurrect removed/edited sources.
             var collection = _allRows.Where(r => r.SourceId == null ||
                 (currentSources.ContainsKey(r.SourceId) && !loadedIds.Contains(r.SourceId))).ToList();
@@ -3460,20 +3439,26 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			}
 			foreach (var row in _allRows) row.ApplyConnection(_connection.Snapshot);
 			ApplyFilter();
-			if (_allRows.Count == 0)
-			{
-				ErrorMessage = Strings.Get(IsSubscription ? "Error.EmptySubscription" : "Error.EmptyOwnSources");
-				return;
-			}
-			await Subscriptions.RecordCountsAsync(provider.LastCounts.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value), provider.LastInfo.Where(p => loadedIds.Contains(p.Key) && !provider.LastFailures.ContainsKey(p.Key)).ToDictionary(p => p.Key, p => p.Value)).ConfigureAwait(continueOnCapturedContext: true);
-            if (provider.LastFailures.Count > 0)
-                ErrorMessage = SubscriptionFailures(provider.LastFailures.Keys);
+            await Subscriptions.RecordRefreshAsync(provider, loadedIds);
+            foreach (var id in loadedIds)
+            {
+                if (provider.LastFailures.ContainsKey(id)) _subscriptionRetryAfter[id] = DateTimeOffset.UtcNow.AddMinutes(15);
+                else _subscriptionRetryAfter.Remove(id);
+            }
+            var failures = loadedIds.Where(provider.LastFailures.ContainsKey)
+                .Select(id => (id, DescribeSubscriptionFailure(provider.LastFailures[id])));
+            var inactive = loadedIds.Where(id => !provider.LastFailures.ContainsKey(id) &&
+                    provider.LastInfo.TryGetValue(id, out var info) && info.StatusAt(now) != SubscriptionAccountStatus.ActiveOrUnknown)
+                .Select(id => (id, DescribeSubscriptionAccount(provider.LastInfo[id].StatusAt(now))));
+            var reasons = failures.Concat(inactive).ToArray();
+            if (reasons.Length > 0) ErrorMessage = SubscriptionFailures(reasons);
+            int updated = loadedIds.Count - provider.LastFailures.Keys.Count(loadedIds.Contains);
+            if (updated > 0 && !automatic) LastRefreshText = Strings.Format("Subs.RefreshSucceeded", updated);
 
 			RebuildSourceFilters();
             foreach (var row in _allRows)
                 if (_healthByServerId.TryGetValue(row.Server.Id, out var cached) && Nexora.Infrastructure.Storage.PingCache.Matches(cached, row.Server)) row.ApplyHealth(cached);
             ApplyFilter(); RestoreSelection();
-            UpdateSubscriptionTimestamp();
         }
 
 		catch (OperationCanceledException)
@@ -3484,7 +3469,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		{
 			_logger.Log(LogLevel.Error, "Refreshing the server list failed.", ex2);
             ErrorMessage = SubscriptionFailures(EditionSources.Where(s => s.IsEnabled &&
-                (explicitSourceId == null || s.Id == explicitSourceId)).Select(s => s.Id));
+                (explicitSourceId == null || s.Id == explicitSourceId)).Select(s => (s.Id, Strings.Get("Subs.RefreshSaveError"))));
 		}
 		finally
 		{
@@ -3599,6 +3584,11 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		ErrorMessage = null;
 		try
 		{
+            if (State == ConnectionState.Faulted && _connection.IsKillSwitchEngaged)
+            {
+                await _connection.DisconnectAsync(CancellationToken.None);
+                return;
+            }
             if (CanCancelConnecting)
             {
                 await _connection.DisconnectAsync(CancellationToken.None);
@@ -4304,6 +4294,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private void SelectSource(string? sourceId)
 	{
 		SelectedSourceId = string.IsNullOrEmpty(sourceId) || !EditionSources.Any(s => s.Id == sourceId) ? null : sourceId;
+        if (SelectedServer?.SourceId != SelectedSourceId) SelectedServer = null;
 		foreach (SourceFilterViewModel sourceFilter in SourceFilters)
 		{
 			sourceFilter.IsSelected = string.Equals(sourceFilter.SourceId, SelectedSourceId, StringComparison.Ordinal);
@@ -4331,7 +4322,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 		if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
 		{
-			AutoUpdateHours = Math.Clamp(result, 1, 48);
+			AutoUpdateHours = Math.Clamp(result, 1, 168);
 			AutoUpdateEnabled = true;
 		}
 		else
@@ -4352,11 +4343,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private void ApplyButtonAppearance(AppSettings settings)
 	{
 		IsTunSelected = settings.Mode == TunnelMode.Tun;
-		OnPropertyChanged("CanUseKillSwitch");
-		if (!Settings.IsTunMode && KillSwitch)
-		{
-			KillSwitch = false;
-		}
 		ConnectShape = settings.ConnectButtonShape;
 		ConnectSize = Math.Clamp(settings.ConnectButtonSize, 96.0, 260.0);
 		BestServerOnTop = settings.BestServerOnTop;
@@ -4464,7 +4450,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             SelectedSourceId = null;
 		OnPropertyChanged("HasSeveralSources");
 		SourceFilters.Clear();
-		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), _allRows.Count(r => r.IsLocation))
+		SourceFilters.Add(new SourceFilterViewModel(null, Strings.Get("Subs.All"), 0)
 		{
 			IsSelected = (SelectedSourceId == null)
 		});
@@ -4485,27 +4471,29 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		}
 	}
 
-	private void ApplyFilter()
+	private void ApplyFilter(bool updateSummary = true)
 	{
 		if (IsArranging)
 		{
 			return;
 		}
 		string chosenId = SelectedServer?.Server.Id;
-		ApplyFilterCore();
+		ApplyFilterCore(updateSummary);
 		if (chosenId != null && SelectedServer == null)
 		{
 			SelectedServer = Servers.FirstOrDefault((ServerRowViewModel r) => string.Equals(r.Server.Id, chosenId, StringComparison.Ordinal));
 		}
 	}
 
-	private void ApplyFilterCore()
+	private void ApplyFilterCore(bool updateSummary)
 	{
-        ServerRowViewModel.NumberDuplicateNames(_allRows);
-        RefreshSubscriptionCards();
-		ShowQuickServers();
-		IEnumerable<ServerRowViewModel> enumerable = _allRows.Where(r => r.IsLocation || r.Kind == ServerRowKind.Notice || !EditionSources.Any(s => s.Id == r.SourceId && s.Kind == SubscriptionKind.Url));
-		IEnumerable<ServerRowViewModel> source = ((SelectedSourceId == null) ? enumerable : enumerable.Where((ServerRowViewModel r) => string.Equals(r.SourceId, SelectedSourceId, StringComparison.Ordinal)));
+        if (updateSummary)
+        {
+            ServerRowViewModel.NumberDuplicateNames(_allRows);
+            RefreshSubscriptionCards();
+            ShowQuickServers();
+        }
+        IEnumerable<ServerRowViewModel> source = VisibleSourceRows();
 		if (UseCustomOrder && _customOrder.Count > 0)
 		{
 			Dictionary<string, int> position = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -4564,6 +4552,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
 	private async Task AnswerAutoUpdateAsync(bool enable)
 	{
+        AutoUpdateEnabled = enable;
 		_settings = await _settingsCoordinator.UpdateAsync((AppSettings current) => current with
 		{
 			AutoUpdateSubscriptions = enable,
@@ -4574,32 +4563,36 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		ConfigureAutoUpdate();
 	}
 
-	private void ConfigureAutoUpdate()
-	{
-		_autoUpdateTimer.Stop();
-		if (_settings.AutoUpdateSubscriptions && EditionSources.Count != 0)
-		{
-			int hours = Math.Clamp(_settings.AutoUpdateIntervalHours, 1, 48);
-			_autoUpdateTimer.Interval = TimeSpan.FromHours(hours);
-			_autoUpdateTimer.Start();
-		}
-	}
+    private readonly Dictionary<string, DateTimeOffset> _subscriptionRetryAfter = new(StringComparer.Ordinal);
 
-	private async Task AutoUpdateAsync()
-	{
-		bool flag = IsRefreshing;
-		if (!flag)
-		{
-			ConnectionState state = State;
-			bool flag2 = (uint)(state - 1) <= 1u;
-			flag = flag2;
-		}
-		if (!flag)
-		{
-			_logger.Log(LogLevel.Information, "Refreshing subscriptions on schedule.");
-			await LoadServersAsync(probe: true, scoped: false).ConfigureAwait(continueOnCapturedContext: true);
-		}
-	}
+    private bool IsRefreshDue(SubscriptionSource source, DateTimeOffset now) =>
+        !source.IsInactiveAt(now) &&
+        (!_subscriptionRetryAfter.TryGetValue(source.Id, out var retry) || now >= retry) &&
+        (source.LastUpdatedUtc is not { } last || now - last >= TimeSpan.FromHours(Math.Clamp(_settingsCoordinator.Current.AutoUpdateIntervalHours, 1, 168)));
+
+    private void ConfigureAutoUpdate()
+    {
+        var settings = _settingsCoordinator.Current;
+        if (settings.AutoUpdateSubscriptions && settings.Subscriptions.Any(s => s.IsEnabled && s.Kind == SubscriptionKind.Url))
+        {
+            if (_autoUpdateTimer.IsEnabled) return;
+            _autoUpdateTimer.Interval = TimeSpan.FromSeconds(30);
+            _autoUpdateTimer.Start();
+        }
+        else _autoUpdateTimer.Stop();
+    }
+
+    private async Task AutoUpdateAsync()
+    {
+        var settings = _settingsCoordinator.Current;
+        if (_disposed || !settings.AutoUpdateSubscriptions || IsBusy || IsRefreshing || IsUpdatingSubscriptions ||
+            State is ConnectionState.Preparing or ConnectionState.Connecting or ConnectionState.Reconnecting or ConnectionState.Disconnecting)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        if (settings.Subscriptions.Any(s => s.Kind == SubscriptionKind.Url && s.IsEnabled && IsRefreshDue(s, now)))
+            await LoadServersAsync(automatic: true);
+    }
 
 	private async void OnSourcesChanged(object? sender, EventArgs e)
 	{
@@ -4614,7 +4607,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             // Manual configs and saved groups appear immediately, without fetching or probing other subscriptions.
             await ReloadImportedGroupAsync(target);
             foreach (var source in changed)
-                await LoadServersAsync(probe: false, scoped: false, explicitSourceId: source.Id);
+                await LoadServersAsync(source.Id);
         }
         catch (Exception exception)
         {
@@ -4626,6 +4619,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private void OnSettingsChanged(object? sender, AppSettings settings)
 	{
 		_settings = settings;
+        AutoUpdateEnabled = settings.AutoUpdateSubscriptions;
+        AutoUpdateHours = settings.AutoUpdateIntervalHours;
 		IsSharingEnabled = settings.ShareOnLocalNetwork;
 		ApplyButtonAppearance(settings);
 		UpdateShareAddress();
@@ -4643,7 +4638,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 		RaiseLanguageDependent();
         OnPropertyChanged(nameof(PingButtonText));
         Subscriptions.Load(settings);
-        UpdateSubscriptionTimestamp();
 	}
 
 	private async Task RememberServerAsync(VpnServer server)
@@ -4811,6 +4805,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			if (snapshot.State == ConnectionState.Faulted && (object)snapshot.Error != null)
 			{
 				ErrorMessage = FriendlyError(snapshot.Error);
+                if (_connection.IsKillSwitchEngaged)
+                    ErrorMessage += " " + Strings.Get("KillSwitch.Blocked");
 				LastDiagnostic = snapshot.Error.Diagnostic ?? snapshot.Error.Code.ToString();
 				if (FailoverEnabled && !_connection.IsChoosingBestServer)
 				{
@@ -4885,8 +4881,16 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 			return Strings.Get("Error.CoreMissing");
 		case VpnErrorCode.CoreStartFailed:
 			return Strings.Get("Error.CoreFailed");
+        case VpnErrorCode.KillSwitchFailed:
+            return Strings.Get("Error.KillSwitch");
 		case VpnErrorCode.ProxyApplyFailed:
 			return Strings.Get("Error.ProxyFailed");
+        case VpnErrorCode.SubscriptionExpired:
+            return Strings.Get("Subs.RefreshExpired");
+        case VpnErrorCode.TrafficQuotaExceeded:
+            return Strings.Get("Subs.RefreshQuota");
+        case VpnErrorCode.TunAdapterUnavailable:
+            return Strings.Get("Error.TunAdapter");
 		case VpnErrorCode.ServerListEmpty:
 			return Strings.Get("Error.NoServers");
 		case VpnErrorCode.BackendUnavailable:
@@ -4997,18 +5001,6 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 	private void OnFailoverEnabledChanged(bool value)
 	{
 		SaveRoutingAsync();
-	}
-
-	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	private void OnKillSwitchChanged(bool value)
-	{
-		SaveRoutingAsync();
-	}
-
-	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	private void OnAutoUpdateEnabledChanged(bool value)
-	{
-		ApplyIntervalAsync(AutoUpdateHours);
 	}
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
